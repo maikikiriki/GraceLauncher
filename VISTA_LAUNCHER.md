@@ -38,7 +38,13 @@ Acumulados en la rama sin compilar; se genera APK cuando Maik lo pida.
 - Márgenes de inicio selectivos: interruptores «Mover reloj», «Mover píldoras
   y widgets» y «Mover aplicaciones» bajo el deslizador de márgenes.
 - Vista previa real de inicio en ajustes: fondo, reloj, píldoras y favoritos
-  reales, sin lanzar ni editar nada desde ajustes.
+  reales, sin lanzar ni editar nada desde ajustes. La vista previa se
+  desplaza en vertical con el dedo (inicio y lista, sin pelearse con el
+  scroll de los controles) y tiene botón de ampliar: a pantalla completa
+  dentro de ajustes, con los controles ocultos, para ver la pantalla de
+  inicio entera tirando hacia arriba; se vuelve con el botón de cerrar o
+  con Atrás. En modo vista previa no se aplica el anclaje de línea base ni
+  el margen superior de la barra de estado, que impedían desplazarla.
 - Alto de la zona táctil A-Z regulable (30–100 %, defecto 100 %), centrado en
   las letras, también en la vista previa de edición.
 - Notificaciones y ajustes rápidos sin permiso de accesibilidad por defecto

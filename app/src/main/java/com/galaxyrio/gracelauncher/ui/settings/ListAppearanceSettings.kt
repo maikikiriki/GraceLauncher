@@ -16,12 +16,14 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.Saver
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
@@ -293,13 +295,38 @@ internal fun ListPreviewScaffold(uiState: LauncherUiState, list: ListAppearance,
         BoxWithConstraints(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()) {
             val previewWidth = maxWidth
             val previewMaxHeight = (maxHeight - LocalSettingsBottomInset.current).coerceAtLeast(0.dp) * .45f
+            // Expanded preview fills the pane so the whole home/list can be
+            // scrolled through; controls return with the button or Back.
+            var expanded by rememberSaveable { mutableStateOf(false) }
+            BackHandler(expanded) { expanded = false }
             Column(Modifier.fillMaxSize()) {
-                CompositionLocalProvider(LocalNotificationShadeBlur provides shadeBlur) {
-                    ListAppearancePreview(uiState, previewList, iconSize, desktop, previewWidth,
-                        Modifier.padding(top = 8.dp).fillMaxWidth().heightIn(max = previewMaxHeight)
-                            .animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec()), popupState = preview, home = homePreview)
+                Box(
+                    Modifier.fillMaxWidth()
+                        .then(if (expanded) Modifier.weight(1f) else Modifier.heightIn(max = previewMaxHeight))
+                        .animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec()),
+                ) {
+                    CompositionLocalProvider(LocalNotificationShadeBlur provides shadeBlur) {
+                        ListAppearancePreview(uiState, previewList, iconSize, desktop, previewWidth,
+                            Modifier.padding(top = 8.dp).fillMaxSize(), popupState = preview, home = homePreview)
+                    }
+                    Surface(
+                        Modifier.align(Alignment.TopEnd).padding(top = 12.dp, end = 12.dp),
+                        shape = MaterialTheme.shapes.extraLarge,
+                        color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = .85f),
+                    ) {
+                        IconButton(
+                            onClick = { expanded = !expanded },
+                            modifier = Modifier.size(44.dp).testTag("list_preview_expand_toggle"),
+                        ) {
+                            Icon(
+                                painterResource(if (expanded) R.drawable.ms_close else R.drawable.ms_open_in_new),
+                                stringResource(if (expanded) R.string.list_preview_collapse else R.string.list_preview_expand),
+                                Modifier.size(22.dp),
+                            )
+                        }
+                    }
                 }
-                Box(Modifier.weight(1f).fillMaxWidth().settingsPreviewScrim()
+                if (!expanded) Box(Modifier.weight(1f).fillMaxWidth().settingsPreviewScrim()
                     .padding(start = 16.dp, top = 16.dp, end = 16.dp).clipToBounds()) { controls() }
             }
         }

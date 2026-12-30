@@ -63,6 +63,7 @@ internal fun ListAppearancePreview(uiState: LauncherUiState, list: ListAppearanc
                 wideLayout = desktop.wide,
                 dualColumn = desktop == DesktopLayout.DualColumn,
                 outerMargin = desktop.outerMargin(availableWidth, list.forHome()),
+                previewMode = true,
             )
         }
         return

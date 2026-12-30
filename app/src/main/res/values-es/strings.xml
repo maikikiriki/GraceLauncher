@@ -886,6 +886,8 @@
     <string name="list_symbol_horizontal_offset">Desplazamiento horizontal del símbolo</string>
     <string name="list_appearance_tab_list">Lista</string>
     <string name="list_appearance_tab_notification">Notificación</string>
+    <string name="list_preview_expand">Ampliar vista previa</string>
+    <string name="list_preview_collapse">Cerrar vista previa ampliada</string>
     <string name="list_preview_folder">Carpeta</string>
     <string name="list_preview_notification_title">Prueba</string>
     <string name="list_preview_notification_text">Este es un mensaje de prueba para comprobar cómo se muestran las notificaciones.</string>

@@ -173,6 +173,8 @@ fun HomeScreen(
     dualColumn: Boolean = false,
     blankOnRight: Boolean = false,
     outerMargin: Dp = 0.dp,
+    /** Settings preview: free vertical scroll, no baseline anchoring or top inset. */
+    previewMode: Boolean = false,
 ) {
     val now by rememberHomeTime()
     val headphones by rememberHeadphonesConnected()
@@ -212,7 +214,7 @@ fun HomeScreen(
     val homeLayout = uiState.settings.homeLayout
     var topOffset by remember(homeLayout.topOffsetDp) { mutableFloatStateOf(homeLayout.topOffsetDp) }
     var capturedBaseline by key(wideLayout, dualColumn) { rememberSaveable { mutableStateOf<Float?>(null) } }
-    var baselinePinned by rememberSaveable { mutableStateOf(true) }
+    var baselinePinned by rememberSaveable { mutableStateOf(!previewMode) }
     val rowHeights = remember(wideLayout, dualColumn) { mutableStateMapOf<String, Int>() }
     val density = LocalDensity.current
     val context = LocalContext.current
@@ -266,7 +268,7 @@ fun HomeScreen(
     val minimumTop = stableStatusBarInset() + 8.dp
     val bottomInset = desktopBottomInset()
     LaunchedEffect(editingLayout, homeLayout.homeOrder) {
-        baselinePinned = true
+        if (!previewMode) baselinePinned = true
         if (editingLayout && !homeLayout.baselineEnabled) listState.scrollToItem(0)
     }
     val userIsEditing by rememberUpdatedState(widgetEditing || resizing || editingLayout)
@@ -275,7 +277,7 @@ fun HomeScreen(
             if (it && !userIsEditing) baselinePinned = false
         }
     }
-    val overscroll = rememberOverscrollEffect().takeUnless { homeLayout.disableStretch }
+    val overscroll = rememberOverscrollEffect().takeUnless { homeLayout.disableStretch || previewMode }
     val gesturesEnabled = widgetInputEnabled && !editingLayout && !widgetEditing && uiState.settings.homeGestures.enabled &&
         !uiState.isLoadingSettings && !uiState.settingsLoadFailed
     val doubleTapEnabled = gesturesEnabled && uiState.settings.homeGestures.doubleTap.active
@@ -313,7 +315,7 @@ fun HomeScreen(
         val prefixHeight = if (aboveHeights.all { it != null }) with(density) { aboveHeights.filterNotNull().sum().toDp() } else null
         // Once measured, use real leading space, not scrollable virtual padding.
         // A short home list must still stretch immediately at its top boundary.
-        val anchoredOrigin = if (baselineIndex >= 0 && baselineOffset != null && prefixHeight != null) baselineTop - prefixHeight else null
+        val anchoredOrigin = if (!previewMode && baselineIndex >= 0 && baselineOffset != null && prefixHeight != null) baselineTop - prefixHeight else null
         val selectedLayout = selectedWidget?.let { drafts[it] ?: entriesByKey[it]?.widget }
         var measuredToolbarHeight by remember { mutableIntStateOf(0) }
         val selectedWidgetTop by remember(selectedWidget, listState, density) {
@@ -343,7 +345,7 @@ fun HomeScreen(
         }
         val latestContentTop by rememberUpdatedState(onContentTop)
         SideEffect {
-            if (!editingLayout) {
+            if (!editingLayout && !previewMode) {
                 latestContentTop(anchoredOrigin ?: if (baselineIndex >= 0) baselineTop else resolvedTop)
             }
         }
@@ -351,7 +353,7 @@ fun HomeScreen(
         // When an off-screen prefix has not been measured yet, align by the
         // marker's key. Measured prefixes use ordinary padding and scroll bounds.
         LaunchedEffect(reorder.keys, aboveHeights, baselineTop, baselineOffset, baselinePinned, reorder.draggingKey) {
-            if (baselinePinned && baselineIndex >= 0 && baselineOffset != null && reorder.draggingKey == null) {
+            if (!previewMode && baselinePinned && baselineIndex >= 0 && baselineOffset != null && reorder.draggingKey == null) {
                 if (anchoredOrigin != null) listState.requestScrollToItem(0,
                     with(density) { (0.dp - anchoredOrigin).coerceAtLeast(0.dp).roundToPx() })
                 else listState.requestScrollToItem(baselineIndex, 0)
@@ -368,8 +370,9 @@ fun HomeScreen(
                 .overscroll(overscroll).nestedScroll(scrollConnection).testTag("home_content"),
             contentPadding = PaddingValues(
                 start = outerMargin, end = endMargin,
-                top = (anchoredOrigin ?: if (baselineIndex >= 0) baselineTop else resolvedTop).coerceAtLeast(0.dp),
-                bottom = if (baselineIndex >= 0 && (anchoredOrigin == null || anchoredOrigin < 0.dp))
+                top = if (previewMode) topSpace else
+                    (anchoredOrigin ?: if (baselineIndex >= 0) baselineTop else resolvedTop).coerceAtLeast(0.dp),
+                bottom = if (!previewMode && baselineIndex >= 0 && (anchoredOrigin == null || anchoredOrigin < 0.dp))
                     (availableHeight - baselineTop).coerceAtLeast(72.dp + bottomInset) else 72.dp + bottomInset),
             userScrollEnabled = userScrollEnabled,
             overscrollEffect = null,
