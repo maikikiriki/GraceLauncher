@@ -16,14 +16,14 @@
     <string name="private_space_empty">Keine Apps im privaten Bereich</string>
     <string name="private_space_loading">Privater Bereich wird geladen…</string>
     <string name="private_space_unavailable">Der private Bereich ist nicht verfügbar. Bitte versuche es erneut.</string>
-    <string name="private_space_default_home">Lege Grace als Standard-Launcher fest, um den privaten Bereich zu verwenden</string>
+    <string name="private_space_default_home">Lege Vista als Standard-Launcher fest, um den privaten Bereich zu verwenden</string>
     <string name="private_space_unsupported">Für den privaten Bereich ist Android 15 oder höher erforderlich</string>
     <string name="private_space_verify_title">Bestätige, dass du es bist</string>
     <string name="private_space_security_required">Richte eine Displaysperre ein, um den Passwortschutz zu aktivieren</string>
     <string name="private_space_unlock_edit">Zum Bearbeiten entsperren</string>
     <string name="private_space_lock">Privaten Bereich sperren</string>
     <!--  Core  -->
-<string name="app_name">Grace Maiki</string>
+<string name="app_name">Vista Launcher</string>
     <string name="alphabet_scroller">Alphabetisches Schnellscrollen</string>
     <string name="back_home">Zur Startseite</string>
     <string name="jump_to_letter">Apps mit %1$s</string>
@@ -49,7 +49,7 @@
     <string name="action_unavailable">Diese Aktion ist auf diesem Gerät nicht verfügbar</string>
     <string name="app_shortcuts">Verknüpfungen öffnen</string>
     <string name="app_actions">App-Aktionen</string>
-    <string name="shortcut_permission">Lege Grace als Standard-Startbildschirm-App fest, um die von dieser App bereitgestellten Verknüpfungen zu sehen.</string>
+    <string name="shortcut_permission">Lege Vista als Standard-Startbildschirm-App fest, um die von dieser App bereitgestellten Verknüpfungen zu sehen.</string>
     <string name="set_default_launcher">Als Standard-Launcher festlegen</string>
     <string name="shortcut_error">Diese Verknüpfung konnte nicht geladen oder geöffnet werden</string>
     <string name="no_shortcuts">Diese App stellt keine Verknüpfungen bereit.</string>
@@ -79,7 +79,7 @@
     <string name="popup_empty">Wähle unten Verknüpfungen, Apps oder Widgets aus.</string>
     <string name="popup_item_unavailable">Element nicht verfügbar</string>
     <string name="store_page">Store-Seite öffnen</string>
-    <string name="grace_settings">Grace-Einstellungen</string>
+    <string name="grace_settings">Vista-Einstellungen</string>
     <string name="done">Fertig</string>
     <string name="save">Speichern</string>
     <string name="cancel">Abbrechen</string>
@@ -128,11 +128,11 @@
     <string name="notification_unavailable">Diese Benachrichtigung ist nicht mehr verfügbar</string>
     <string name="notification_allow">App-Benachrichtigungen anzeigen</string>
     <!--  Media  -->
-<string name="media_service_name">Grace Launcher: Benachrichtigungen und Medien</string>
+<string name="media_service_name">Vista Launcher: Benachrichtigungen und Medien</string>
     <string name="media_player_summary">Wiedergabe auf dem Startbildschirm anzeigen</string>
     <string name="media_allow_controls">Benachrichtigungen und Medien zulassen</string>
     <string name="media_access_required">Benachrichtigungszugriff erforderlich</string>
-    <string name="media_access_explanation">Aktiviere auf dem nächsten Bildschirm den Benachrichtigungszugriff für Grace Launcher. Grace verwendet ihn, um Vorschauen von App-Benachrichtigungen und Nachrichten anzuzeigen sowie Benachrichtigungen zu öffnen oder zu schließen, wenn du es auswählst, und Mediensitzungen zu steuern. Benachrichtigungstexte und Symbole werden nur im Arbeitsspeicher gehalten, niemals gespeichert oder hochgeladen. Du kannst den Zugriff jederzeit in den Systemeinstellungen widerrufen.</string>
+    <string name="media_access_explanation">Aktiviere auf dem nächsten Bildschirm den Benachrichtigungszugriff für Vista Launcher. Vista verwendet ihn, um Vorschauen von App-Benachrichtigungen und Nachrichten anzuzeigen sowie Benachrichtigungen zu öffnen oder zu schließen, wenn du es auswählst, und Mediensitzungen zu steuern. Benachrichtigungstexte und Symbole werden nur im Arbeitsspeicher gehalten, niemals gespeichert oder hochgeladen. Du kannst den Zugriff jederzeit in den Systemeinstellungen widerrufen.</string>
     <string name="media_open_settings">Einstellungen öffnen</string>
     <string name="media_play">Wiedergabe</string>
     <string name="media_pause">Pause</string>
@@ -151,7 +151,7 @@
     <string name="settings_advanced">Erweitert</string>
     <string name="settings_advanced_summary">Weitere Optionen für deinen Launcher</string>
     <string name="settings_about">Über</string>
-    <string name="settings_about_summary">Grace Launcher, Updates und Lizenzen</string>
+    <string name="settings_about_summary">Vista Launcher, Updates und Lizenzen</string>
     <string name="settings_instant_access">Schnellzugriff</string>
     <string name="settings_calendar_agenda">Kalenderagenda</string>
     <string name="settings_calendar_agenda_summary">Nächsten Termin auf dem Startbildschirm anzeigen</string>
@@ -217,7 +217,7 @@
     <string name="font_noto_sans">Noto Sans</string>
     <string name="font_luckiest_guy">Luckiest Guy</string>
     <string name="font_apply_settings">Schriftart auf Einstellungen anwenden</string>
-    <string name="font_apply_settings_summary">Ausgewählte Schriftart in den Grace-Einstellungen verwenden</string>
+    <string name="font_apply_settings_summary">Ausgewählte Schriftart in den Vista-Einstellungen verwenden</string>
     <string name="font_import_error">Diese Schriftart konnte nicht importiert werden. Wähle eine gültige TTF-, OTF- oder TTC-Datei mit maximal 20 MB aus.</string>
     <string name="settings_text_auto">Automatisch</string>
     <string name="settings_text_light">Heller Text</string>
@@ -308,18 +308,18 @@
     <string name="weather_settings_disabled_summary">Optional · Breezy Weather erforderlich</string>
     <string name="weather_settings_enable">Wetter anzeigen</string>
     <string name="weather_settings_enable_summary">Wetter neben dem Datum und in deiner Agenda anzeigen.</string>
-    <string name="weather_settings_about">Die integrierte Wetterfunktion verwendet die in Breezy Weather gespeicherten Orte und Vorhersagen. Erlaube den Zugriff, um diese Daten mit Grace Launcher zu teilen.</string>
+    <string name="weather_settings_about">Die integrierte Wetterfunktion verwendet die in Breezy Weather gespeicherten Orte und Vorhersagen. Erlaube den Zugriff, um diese Daten mit Vista Launcher zu teilen.</string>
     <string name="weather_settings_connection">Breezy Weather</string>
     <string name="weather_settings_disabled">Aktiviere das Wetter, um Breezy Weather zu verbinden.</string>
     <string name="weather_settings_loading">Breezy Weather wird überprüft…</string>
     <string name="weather_settings_not_installed">Installiere Breezy Weather, um die integrierte Wetterfunktion zu nutzen. Ohne die App ist diese Funktion nicht verfügbar.</string>
-    <string name="weather_settings_permission">Grace Launcher erlauben, die von Breezy Weather freigegebenen Wetterdaten zu lesen.</string>
+    <string name="weather_settings_permission">Vista Launcher erlauben, die von Breezy Weather freigegebenen Wetterdaten zu lesen.</string>
     <string name="weather_settings_no_locations">Füge in Breezy Weather einen Ort hinzu und kehre dann hierher zurück.</string>
     <string name="weather_settings_no_data">Öffne Breezy Weather und aktualisiere die Vorhersage für diesen Ort. Kehre anschließend hierher zurück.</string>
-    <string name="weather_settings_incompatible">Suche nach Updates für Grace Launcher und Breezy Weather, um kompatible Versionen der Wetterfreigabe zu verwenden.</string>
+    <string name="weather_settings_incompatible">Suche nach Updates für Vista Launcher und Breezy Weather, um kompatible Versionen der Wetterfreigabe zu verwenden.</string>
     <string name="weather_settings_unavailable">Breezy Weather konnte seine Daten nicht teilen. Öffne die App, um die Vorhersage zu überprüfen, und versuche es dann erneut.</string>
     <string name="weather_settings_ready">Mit Breezy Weather verbunden.</string>
-    <string name="weather_settings_update_notifier">Aktiviere für automatische Updates: Breezy Weather → Einstellungen → Externe Module → Standort-Update-Benachrichtigung → Grace Launcher.</string>
+    <string name="weather_settings_update_notifier">Aktiviere für automatische Updates: Breezy Weather → Einstellungen → Externe Module → Standort-Update-Benachrichtigung → Vista Launcher.</string>
     <string name="weather_settings_install">Breezy Weather installieren</string>
     <string name="weather_settings_allow">Wetterzugriff erlauben</string>
     <string name="weather_settings_open">Breezy Weather öffnen</string>
@@ -361,7 +361,7 @@
     <string name="weather_agenda_action">%1$s. Agenda und Wetter öffnen</string>
     <!--  Licenses  -->
 <string name="licenses_app_license">GNU GPLv3</string>
-    <string name="licenses_app_summary">Grace Launcher ist freie Software und steht unter der GNU General Public License Version 3. Die Software wird ohne Gewährleistung bereitgestellt. Komponenten von Drittanbietern behalten ihre eigenen Lizenzen.</string>
+    <string name="licenses_app_summary">Vista Launcher (Grace Launcher) ist freie Software und steht unter der GNU General Public License Version 3. Die Software wird ohne Gewährleistung bereitgestellt. Komponenten von Drittanbietern behalten ihre eigenen Lizenzen.</string>
     <string name="licenses_third_party">Bibliotheken von Drittanbietern</string>
     <plurals name="licenses_count">
         <item quantity="one">%1$d Bibliothek</item>
@@ -416,7 +416,7 @@
 <string name="search_clear_query">Suche löschen</string>
     <string name="app_selection_fast_scroll">Schnell durch Apps scrollen</string>
     <!--  Home widgets  -->
-<string name="widget_home_menu">Grace-Widget</string>
+<string name="widget_home_menu">Vista-Widget</string>
     <string name="widget_add">Eigenes Widget hinzufügen</string>
     <string name="widget_choose">Widget auswählen</string>
     <string name="widget_search">Widgets suchen</string>
@@ -450,8 +450,8 @@
     <string name="media_fallback_app">Zu öffnende App wenn keine Medien verfügbar sind</string>
     <string name="media_idle_title">Nichts wird abgespielt</string>
     <string name="media_idle_summary">Tippe Play zum Fortsetzen</string>
-    <string name="settings_grace_button">Grace Schaltfläche</string>
-    <string name="grace_button_enable">Grace Schaltfläche aktivieren</string>
+    <string name="settings_grace_button">Vista Schaltfläche</string>
+    <string name="grace_button_enable">Vista Schaltfläche aktivieren</string>
     <string name="grace_button_tap">Einfaches Antippen</string>
     <string name="grace_button_long_press">Langes Antippen</string>
     <string name="grace_button_open_app">App öffnen</string>
@@ -473,8 +473,8 @@
     <string name="grace_button_url_error">Geben Sie eine gültige HTTP- oder HTTPS-Adresse der Webseite ein.</string>
     <string name="grace_action_unavailable">Diese Aktion ist auf diesem Gerät nicht verfügbar.</string>
     <string name="grace_accessibility_title">System-Aktionen erlauben</string>
-    <string name="grace_accessibility_description">Verwenden Sie die Grace-Schaltfläche oder Startbildschirm.Gesten, um den Bildschirm zu sperren oder um Benachrichtigungen oder das Kontrollzentrum zu öffnen. Kein Bildschirminhalt wird gelesen oder gespeichert.</string>
-    <string name="grace_accessibility_explanation">Diese Aktionen greifen auf Androids Bedienungshilfen zurück, nicht root. In den Systemeinstellungen können Sie Grace Launcher unter installierte Apps oder heruntergeladene Dienste aktivieren. Grace führt nur die Aktion aus, die Sie auslösen. E werden keine Bildschirminhalte ausgelesen oder Ihre Aktivität überwacht. Sie können jederzeit den Zugriff widerrufen.</string>
+    <string name="grace_accessibility_description">Verwenden Sie die Vista-Schaltfläche oder Startbildschirm.Gesten, um den Bildschirm zu sperren oder um Benachrichtigungen oder das Kontrollzentrum zu öffnen. Kein Bildschirminhalt wird gelesen oder gespeichert.</string>
+    <string name="grace_accessibility_explanation">Diese Aktionen greifen auf Androids Bedienungshilfen zurück, nicht root. In den Systemeinstellungen können Sie Vista Launcher unter installierte Apps oder heruntergeladene Dienste aktivieren. Vista führt nur die Aktion aus, die Sie auslösen. E werden keine Bildschirminhalte ausgelesen oder Ihre Aktivität überwacht. Sie können jederzeit den Zugriff widerrufen.</string>
     <string name="grace_accessibility_required">Erfordert Zugriff auf Bedienungshilfen für System-Aktionen.</string>
     <string name="settings_gestures">Geste</string>
     <string name="home_gestures_enable">Gesten aktivieren</string>
@@ -486,7 +486,7 @@
     <string name="work_profile_edit">Bearbeiten</string>
     <string name="work_profile_setup">Arbeitsprofileinstellungen öffnen</string>
     <string name="work_profile_setup_summary">Verwalten Sie Ihr Arbeitsprofil in Android-Einstellungen</string>
-    <string name="work_profile_default_home">Legen Sie Grace als Standard-Launcher fest, um auf Arbeits-Apps zuzugreifen</string>
+    <string name="work_profile_default_home">Legen Sie Vista als Standard-Launcher fest, um auf Arbeits-Apps zuzugreifen</string>
     <string name="work_profile_empty">Kein Android-Arbeitsprofil gefunden. Die Arbeits-Apps bleiben als normale Apps verfügbar, wenn die Gruppierung deaktiviert ist.</string>
     <string name="work_profile_no_apps">Keine Arbeits-Apps verfügbar. Ihr Arbeitsprofil ist möglicherweise angehalten.</string>
     <string name="private_space_display_normal">Normale App</string>
@@ -612,7 +612,7 @@
     <string name="search_internet_result">Im Internet suchen</string>
     <string name="search_hidden_apps">Ausgeblendete Apps durchsuchen</string>
     <string name="search_hidden_apps_summary">Apps einbeziehen, die in der App-Liste ausgeblendet sind</string>
-    <string name="grace_widgets_title">Grace-Widget</string>
+    <string name="grace_widgets_title">Vista-Widget</string>
     <string name="grace_widget_baseline">Grundlinie (unsichtbar)</string>
     <string name="popup_widget_full_width">Volle Breite</string>
     <string name="popup_widget_background">Hintergrund</string>
@@ -669,7 +669,7 @@
     <string name="widget_screen_title">Widget-Seite</string>
     <string name="widget_screen_enable">Widget-Seite aktivieren</string>
     <string name="widget_screen_swipe">Auf dem Startbildschirm nach links wischen</string>
-    <string name="widget_screen_swipe_disabled">Diese Seite kann durch eine Geste oder eine Grace-Schaltflächen-Aktion geöffnet werden</string>
+    <string name="widget_screen_swipe_disabled">Diese Seite kann durch eine Geste oder eine Vista-Schaltflächen-Aktion geöffnet werden</string>
     <string name="widget_screen_columns">Zellen pro Reihe</string>
     <string name="widget_screen_edit">Widget-Seite bearbeiten</string>
     <string name="widget_screen_open">Widget-Seite öffnen</string>
@@ -739,7 +739,7 @@
     <string name="usage_enable">Aktiviere Digitales Wohlbefinden</string>
     <string name="usage_access">Nutzungszugriff</string>
     <string name="usage_access_required">Erlaube Nutzungszugriff, um die Bildschirmzeit zu zeigen und Apps zu sortieren.</string>
-    <string name="usage_access_explanation">Erlaube Grace Launcher die Berechtigungen in den Systemeinstellungen. Nutzungsinformationen bleiben auf diesem Gerät und werden nur für die angezeigt Bildschirmzeit und Appsortierung genutzt.</string>
+    <string name="usage_access_explanation">Erlaube Vista Launcher die Berechtigungen in den Systemeinstellungen. Nutzungsinformationen bleiben auf diesem Gerät und werden nur für die angezeigt Bildschirmzeit und Appsortierung genutzt.</string>
     <string name="usage_show_favorites">Zeige die Appnutzung in den Favoriten</string>
     <string name="usage_sort">Sortiere nach Appnutzung</string>
     <string name="usage_day">Heute</string>
@@ -844,7 +844,7 @@
     <string name="media_progress">Fortschrittsbalken</string>
     <string name="restart_launcher">Launcher neustarten</string>
     <string name="remove_shortcut">Verknüpfung entfernen</string>
-    <string name="remove_shortcut_failed">Konnte Verknüpfung nicht entfernen. Sicherstellen, dass Grace als Standard-Launcher gesetzt und das Profil entsperrt ist. Danach erneut versuchen.</string>
+    <string name="remove_shortcut_failed">Konnte Verknüpfung nicht entfernen. Sicherstellen, dass Vista als Standard-Launcher gesetzt und das Profil entsperrt ist. Danach erneut versuchen.</string>
     <string name="agenda_days_ago">Vor %1$dT</string>
     <string name="tasks_no_unfinished">Keine offenen Aufgaben</string>
     <string name="tasks_mark_complete">%1$s als abgeschlossen markieren</string>

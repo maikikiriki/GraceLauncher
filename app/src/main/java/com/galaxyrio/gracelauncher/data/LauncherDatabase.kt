@@ -419,7 +419,7 @@ abstract class LauncherDatabase : RoomDatabase() {
 
         val Migration38To39 = object : Migration(38, 39) {
             override fun migrate(db: SupportSQLiteDatabase) {
-                // Grace Maiki: notifications/quick settings via StatusBarManager by
+                // Vista Launcher: notifications/quick settings via StatusBarManager by
                 // default, no accessibility permission needed. The old default was
                 // opt-in in Lab, so existing rows are switched on once; the Lab
                 // toggle can still turn it off afterwards.

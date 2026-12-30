@@ -734,7 +734,7 @@ internal fun LauncherScreen(
     // A gesture-only side page joins the pager for a direct visit. Remove it when
     // the user returns, so a disabled swipe never swallows drags on the other side.
     var settledPage by rememberSaveable { mutableStateOf(DesktopPage.Home) }
-    // Grace Maiki: do not compose/attach the widget screen until first visited.
+    // Vista Launcher: do not compose/attach the widget screen until first visited.
     var widgetScreenVisited by rememberSaveable { mutableStateOf(false) }
     var requestedPage by remember { mutableStateOf<DesktopPage?>(null) }
     val includeFeed = editingFeedHeight || (feedSettings.enabled &&

@@ -21,8 +21,12 @@ android {
         applicationId = "com.maikikiriki.gracemaiki"
         minSdk = 28
         targetSdk = 37
-        versionCode = 20
-        versionName = "1.4.0"
+        // Vista Launcher phase 1: versionName stays "1.0.0" in every APK
+        // until Maik says it is optimal; only then do visible versions start
+        // rising. versionCode is internal and must keep rising so Android
+        // accepts installing each new APK over the previous one.
+        versionCode = 21
+        versionName = "1.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

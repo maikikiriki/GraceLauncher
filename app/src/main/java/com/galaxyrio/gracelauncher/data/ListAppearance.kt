@@ -69,10 +69,10 @@ data class ListAppearance(
     val fontId: String? = null,
     val fontSize: Int = 16,
     val fontColor: IconColor? = null,
-    /** Grace Maiki: null inherits the shared list value (migration-safe). */
+    /** Vista Launcher: null inherits the shared list value (migration-safe). */
     val homeFontSize: Int? = null,
     val homeSidePadding: Int? = null,
-    /** Grace Maiki: which home blocks follow homeSidePadding; the rest keep the list margin. */
+    /** Vista Launcher: which home blocks follow homeSidePadding; the rest keep the list margin. */
     val homeMarginMovesClock: Boolean = true,
     val homeMarginMovesWidgets: Boolean = true,
     val homeMarginMovesApps: Boolean = true,

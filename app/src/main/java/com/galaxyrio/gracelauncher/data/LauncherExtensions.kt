@@ -40,7 +40,7 @@ private fun Context.queryExtensions(): List<LauncherExtension> {
         val activity = match.activityInfo ?: return@mapNotNull null
         val pkg = activity.packageName
         if (!activity.exported || pkg == packageName) return@mapNotNull null
-        // Grace Feed/Search are built into Grace Maiki now; the external
+        // Grace Feed/Search are built into Vista Launcher now; the external
         // apps are never listed or invoked.
         if (pkg == "com.galaxyrio.gracelauncher.feed" || pkg == "com.galaxyrio.gracelauncher.search")
             return@mapNotNull null

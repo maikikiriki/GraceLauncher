@@ -115,7 +115,7 @@
     <string name="media_progress_style_circular">Круговой</string>
     <string name="media_progress">Прогресс</string>
     <string name="settings_none">Нет</string>
-    <string name="settings_grace_button">Кнопка Grace</string>
+    <string name="settings_grace_button">Кнопка Vista</string>
     <string name="settings_grace_button_summary">Кнопка быстрых действий</string>
     <string name="grace_button_position_size">Положение и размер</string>
     <string name="grace_button_alignment">Выравнивание</string>
@@ -128,7 +128,7 @@
     <string name="grace_button_bottom_distance">Расстояние от нижнего края</string>
     <string name="grace_button_size">Размер кнопки</string>
     <string name="grace_button_position_hint">Перетащите кнопку, чтобы изменить её положение</string>
-    <string name="grace_button_enable">Включить кнопку Grace</string>
+    <string name="grace_button_enable">Включить кнопку Vista</string>
     <string name="grace_button_tap">Одно нажатие</string>
     <string name="grace_button_long_press">Долгое нажатие</string>
     <string name="grace_button_open_app">Открыть приложение</string>
@@ -151,8 +151,8 @@
     <string name="grace_button_url_error">Введите корректный адрес сайта с HTTP или HTTPS.</string>
     <string name="grace_action_unavailable">Это действие недоступно на этом устройстве.</string>
     <string name="grace_accessibility_title">Разрешить системные действия</string>
-    <string name="grace_accessibility_description">Используйте кнопку Grace или жесты на главном экране, чтобы заблокировать экран, открыть уведомления или быстрые настройки. Содержимое экрана не считывается и не сохраняется.</string>
-    <string name="grace_accessibility_explanation">Для этих действий требуется доступ к специальным возможностям Android, а не root-права. В настройках системы включите Grace Launcher в разделе «Установленные приложения» или «Загруженные службы». Grace выполняет только то действие, которое вы запускаете, не считывает содержимое экрана и не отслеживает вашу активность. Вы можете в любой момент отозвать доступ.</string>
+    <string name="grace_accessibility_description">Используйте кнопку Vista или жесты на главном экране, чтобы заблокировать экран, открыть уведомления или быстрые настройки. Содержимое экрана не считывается и не сохраняется.</string>
+    <string name="grace_accessibility_explanation">Для этих действий требуется доступ к специальным возможностям Android, а не root-права. В настройках системы включите Vista Launcher в разделе «Установленные приложения» или «Загруженные службы». Vista выполняет только то действие, которое вы запускаете, не считывает содержимое экрана и не отслеживает вашу активность. Вы можете в любой момент отозвать доступ.</string>
     <string name="grace_accessibility_required">Для системных действий требуется доступ к специальным возможностям.</string>
     <string name="shortcuts_title">Ярлыки</string>
     <string name="shortcuts_search">Поиск ярлыков</string>
@@ -169,7 +169,7 @@
     <string name="work_profile_edit">Изменить</string>
     <string name="work_profile_setup">Открыть настройки рабочего профиля</string>
     <string name="work_profile_setup_summary">Управляйте рабочим профилем в настройках Android</string>
-    <string name="work_profile_default_home">Назначьте Grace лаунчером по умолчанию для доступа к рабочим приложениям</string>
+    <string name="work_profile_default_home">Назначьте Vista лаунчером по умолчанию для доступа к рабочим приложениям</string>
     <string name="work_profile_empty">Рабочий профиль Android не найден. При отключённой группировке рабочие приложения доступны как обычные.</string>
     <string name="work_profile_no_apps">Нет доступных рабочих приложений. Возможно, рабочий профиль приостановлен.</string>
     <string name="private_space_title">Личное пространство</string>
@@ -196,14 +196,14 @@
     <string name="private_space_empty">В личном пространстве нет приложений</string>
     <string name="private_space_loading">Загрузка личного пространства…</string>
     <string name="private_space_unavailable">Личное пространство недоступно. Повторите попытку.</string>
-    <string name="private_space_default_home">Назначьте Grace лаунчером по умолчанию для использования личного пространства</string>
+    <string name="private_space_default_home">Назначьте Vista лаунчером по умолчанию для использования личного пространства</string>
     <string name="private_space_unsupported">Для личного пространства требуется Android 15 или новее</string>
     <string name="private_space_verify_title">Подтвердите, что это вы</string>
     <string name="private_space_security_required">Настройте блокировку экрана устройства, чтобы включить защиту паролем</string>
     <string name="private_space_unlock_edit">Разблокируйте для редактирования</string>
     <string name="private_space_lock">Заблокировать личное пространство</string>
     <!-- Core -->
-    <string name="app_name">Grace Maiki</string>
+    <string name="app_name">Vista Launcher</string>
     <string name="alphabet_scroller">Быстрая прокрутка по алфавиту</string>
     <string name="back_home">На главный экран</string>
     <string name="jump_to_letter">Приложения на букву %1$s</string>
@@ -229,7 +229,7 @@
     <string name="action_unavailable">Это действие недоступно на этом устройстве</string>
     <string name="app_shortcuts">Открыть ярлыки</string>
     <string name="app_actions">Действия приложения</string>
-    <string name="shortcut_permission">Назначьте Grace лаунчером по умолчанию, чтобы видеть ярлыки этого приложения.</string>
+    <string name="shortcut_permission">Назначьте Vista лаунчером по умолчанию, чтобы видеть ярлыки этого приложения.</string>
     <string name="set_default_launcher">Назначить лаунчером по умолчанию</string>
     <string name="choose_default_launcher">Выбрать лаунчер по умолчанию</string>
     <string name="shortcut_error">Не удалось загрузить или открыть этот ярлык</string>
@@ -265,7 +265,7 @@
     <string name="package_name_copied">Скопировано</string>
     <string name="choose_app_store">Выберите магазин приложений</string>
     <string name="app_store_unavailable">Ни один магазин приложений не может открыть страницу этого приложения.</string>
-    <string name="grace_settings">Настройки Grace</string>
+    <string name="grace_settings">Настройки Vista</string>
     <string name="done">Готово</string>
     <string name="save">Сохранить</string>
     <string name="cancel">Отмена</string>
@@ -345,11 +345,11 @@
     <string name="notification_unavailable">Это уведомление больше недоступно</string>
     <string name="notification_allow">Показывать уведомления приложений</string>
     <!-- Media -->
-    <string name="media_service_name">Уведомления и медиа Grace Launcher</string>
+    <string name="media_service_name">Уведомления и медиа Vista Launcher</string>
     <string name="media_player_summary">Показывать воспроизведение на главном экране</string>
     <string name="media_allow_controls">Разрешить уведомления и медиа</string>
     <string name="media_access_required">Требуется доступ к уведомлениям</string>
-    <string name="media_access_explanation">На следующем экране разрешите Grace Launcher доступ к уведомлениям. Grace использует его для показа уведомлений и сообщений, открытия или удаления уведомлений по вашему выбору и управления воспроизведением медиа. Текст и значки уведомлений хранятся только в оперативной памяти, не сохраняются и не отправляются на сервер. Вы можете в любой момент отозвать доступ в настройках системы.</string>
+    <string name="media_access_explanation">На следующем экране разрешите Vista Launcher доступ к уведомлениям. Vista использует его для показа уведомлений и сообщений, открытия или удаления уведомлений по вашему выбору и управления воспроизведением медиа. Текст и значки уведомлений хранятся только в оперативной памяти, не сохраняются и не отправляются на сервер. Вы можете в любой момент отозвать доступ в настройках системы.</string>
     <string name="media_open_settings">Открыть настройки</string>
     <string name="media_play">Воспроизвести</string>
     <string name="media_pause">Пауза</string>
@@ -366,7 +366,7 @@
     <string name="usage_enable">Включить цифровое благополучие</string>
     <string name="usage_access">Статтистика использования</string>
     <string name="usage_access_required">Разрешить доступ к статистике использования, чтобы отображать экранное время и сортировать приложения</string>
-    <string name="usage_access_explanation">Разрешите Grace Launcher доступ к настройкам статистики использования. Данные о статистике использовании сохраняются на этом устройстве и используются только для учета экранного времени и упорядочивания приложений.</string>
+    <string name="usage_access_explanation">Разрешите Vista Launcher доступ к настройкам статистики использования. Данные о статистике использовании сохраняются на этом устройстве и используются только для учета экранного времени и упорядочивания приложений.</string>
     <string name="usage_show_favorites">Показывать часто используемые приложения в избранных</string>
     <string name="usage_sort">Сортировать по частоте использования</string>
     <string name="usage_day">Сегодня</string>
@@ -410,9 +410,9 @@
     <string name="lab_percentage">%1$d%%</string>
     <string name="settings_advanced_summary">Дополнительные возможности лаунчера</string>
     <string name="settings_about">О приложении</string>
-    <string name="settings_about_summary">Grace Launcher, обновления и лицензии</string>
+    <string name="settings_about_summary">Vista Launcher, обновления и лицензии</string>
     <string name="settings_open_home">Перейти на главный экран</string>
-    <string name="settings_open_home_summary">Перейти сразу на главный экран, не устанавливая Grace в качестве лаунчера по умолчанию</string>
+    <string name="settings_open_home_summary">Перейти сразу на главный экран, не устанавливая Vista в качестве лаунчера по умолчанию</string>
     <string name="settings_instant_access">Быстрый доступ</string>
     <string name="settings_calendar_agenda">Календарь и повестка</string>
     <string name="settings_calendar_agenda_summary">Показывать ближайшее событие на главном экране</string>
@@ -497,7 +497,7 @@
     <string name="font_noto_sans">Noto Sans</string>
     <string name="font_luckiest_guy">Luckiest Guy</string>
     <string name="font_apply_settings">Применять шрифт в настройках</string>
-    <string name="font_apply_settings_summary">Использовать выбранную комбинацию шрифтов в настройках Grace</string>
+    <string name="font_apply_settings_summary">Использовать выбранную комбинацию шрифтов в настройках Vista</string>
     <string name="font_import_error">Не удалось импортировать шрифт. Выберите корректный файл TTF, OTF или TTC размером до 20 МБ.</string>
     <string name="settings_text_auto">Автоматически</string>
     <string name="settings_text_light">Светлый текст</string>
@@ -631,18 +631,18 @@
     <string name="weather_settings_disabled_summary">Подключить приложение погоды</string>
     <string name="weather_settings_enable">Показывать погоду</string>
     <string name="weather_settings_enable_summary">Показывать погоду рядом с датой и в повестке.</string>
-    <string name="weather_settings_about">Встроенная погода использует места и прогнозы, сохранённые в Breezy Weather. Разрешите доступ, чтобы передавать эти данные в Grace Launcher.</string>
+    <string name="weather_settings_about">Встроенная погода использует места и прогнозы, сохранённые в Breezy Weather. Разрешите доступ, чтобы передавать эти данные в Vista Launcher.</string>
     <string name="weather_settings_connection">Breezy Weather</string>
     <string name="weather_settings_disabled">Включите погоду для подключения к Breezy Weather.</string>
     <string name="weather_settings_loading">Проверка Breezy Weather…</string>
     <string name="weather_settings_not_installed">Установите Breezy Weather для встроенного прогноза погоды. Без него эта функция недоступна.</string>
-    <string name="weather_settings_permission">Разрешите Grace Launcher читать данные о погоде из Breezy Weather.</string>
+    <string name="weather_settings_permission">Разрешите Vista Launcher читать данные о погоде из Breezy Weather.</string>
     <string name="weather_settings_no_locations">Добавьте место в Breezy Weather и вернитесь сюда.</string>
     <string name="weather_settings_no_data">Откройте Breezy Weather, обновите прогноз для этого места и вернитесь сюда.</string>
-    <string name="weather_settings_incompatible">Проверьте обновления Grace Launcher и Breezy Weather, чтобы использовать совместимые версии обмена данными о погоде.</string>
+    <string name="weather_settings_incompatible">Проверьте обновления Vista Launcher и Breezy Weather, чтобы использовать совместимые версии обмена данными о погоде.</string>
     <string name="weather_settings_unavailable">Breezy Weather не удалось передать данные. Откройте приложение, проверьте прогноз и повторите попытку.</string>
     <string name="weather_settings_ready">Подключено к Breezy Weather.</string>
-    <string name="weather_settings_update_notifier">Для автоматических обновлений: Breezy Weather → Настройки → Внешние модули → Location Update Notifier → Grace Launcher.</string>
+    <string name="weather_settings_update_notifier">Для автоматических обновлений: Breezy Weather → Настройки → Внешние модули → Location Update Notifier → Vista Launcher.</string>
     <string name="weather_settings_install">Установить Breezy Weather</string>
     <string name="weather_settings_allow">Разрешить доступ к погоде</string>
     <string name="weather_settings_open">Открыть Breezy Weather</string>
@@ -667,7 +667,7 @@
     <!-- Weather UI -->
     <string name="weather_mode_location_update_notifier">Уведомление об обновлении местоположения</string>
     <string name="weather_mode_gadgetbridge">Gadgetbridge</string>
-    <string name="weather_gadgetbridge_setup">Breezy Weather: Включите отправку данных в Gadgetbridge, выберите Grace Launcher и обновите погоду.</string>
+    <string name="weather_gadgetbridge_setup">Breezy Weather: Включите отправку данных в Gadgetbridge, выберите Vista Launcher и обновите погоду.</string>
     <string name="weather_gadgetbridge_weathermaster_setup">WeatherMaster: Включите отправку данных в Gadgetbridge и фоновые обновления. Затем установите местоположение по умолчанию.</string>
     <string name="weather_gadgetbridge_waiting">Ожидание данных погоды.</string>
     <string name="weather_gadgetbridge_loading">Загрузка сохраненных данных погоды…</string>
@@ -702,7 +702,7 @@
     <string name="weather_agenda_action">%1$s. Открыть повестку и погоду</string>
     <!-- Licenses -->
     <string name="licenses_app_license">GNU GPLv3</string>
-    <string name="licenses_app_summary">Grace Launcher — свободное программное обеспечение под лицензией GNU General Public License версии 3. Распространяется без гарантий. Сторонние компоненты сохраняют собственные лицензии.</string>
+    <string name="licenses_app_summary">Vista Launcher (Grace Launcher) — свободное программное обеспечение под лицензией GNU General Public License версии 3. Распространяется без гарантий. Сторонние компоненты сохраняют собственные лицензии.</string>
     <string name="licenses_third_party">Сторонние библиотеки</string>
     <plurals name="licenses_count">
         <item quantity="one">%1$d библиотека</item>
@@ -781,7 +781,7 @@
     <string name="search_clear_query">Очистить поиск</string>
     <string name="app_selection_fast_scroll">Быстрая прокрутка приложений</string>
     <!-- Home widgets -->
-    <string name="widget_home_menu">Виджет Grace</string>
+    <string name="widget_home_menu">Виджет Vista</string>
     <string name="widget_add">Добавить виджет</string>
     <string name="widget_choose">Выберите виджет</string>
     <string name="widget_search">Поиск виджетов</string>
@@ -795,7 +795,7 @@
     <string name="widget_remove">Убрать</string>
     <string name="widget_move_home">Переместить часы и список приложений</string>
     <string name="widget_resize">Изменить размер виджета</string>
-    <string name="grace_widgets_title">Виджеты Grace</string>
+    <string name="grace_widgets_title">Виджеты Vista</string>
     <string name="grace_widget_baseline">Базовая линия (невидимая)</string>
     <string name="popup_widget_full_width">Полная ширина</string>
     <string name="popup_widget_background">Фон</string>
@@ -884,7 +884,7 @@
     <string name="widget_screen_title">Экран виджетов</string>
     <string name="widget_screen_enable">Включить экран виджетов</string>
     <string name="widget_screen_swipe">Свайп влево на главном экране</string>
-    <string name="widget_screen_swipe_disabled">Этот экран можно открыть жестом или действием кнопки Grace</string>
+    <string name="widget_screen_swipe_disabled">Этот экран можно открыть жестом или действием кнопки Vista</string>
     <string name="widget_screen_disable_scrolling_summary">Закрепить экран виджетов на начальной высоте. Часть содержимого может оказаться за пределами экрана.</string>
     <string name="widget_screen_columns">Ячеек в строке</string>
     <string name="widget_screen_edit">Изменить экран виджетов</string>
@@ -968,7 +968,7 @@
     <string name="wallpaper_brightness_light">Светлые обои</string>
     <string name="wallpaper_color_access_unavailable">Использовать цвет для темных обоев если не разрешено автоопределение</string>
     <string name="wallpaper_color_access_title">Разрешить определение цвета обоев?</string>
-    <string name="wallpaper_color_access_summary">Разрешить Grace использовать цвета обоев, предоставляемые Android, для читабельности текста? Если вы откажетесь, система будет считать обои темными.</string>
+    <string name="wallpaper_color_access_summary">Разрешить Vista использовать цвета обоев, предоставляемые Android, для читабельности текста? Если вы откажетесь, система будет считать обои темными.</string>
     <string name="wallpaper_color_access_allow">Разрешить</string>
     <string name="wallpaper_color_access_decline">Запретить</string>
     <string name="clock_tab_presets">Предустановки</string>
@@ -1038,8 +1038,8 @@
     <string name="category_open_dw">Открыть Цифровое благополучие</string>
     <string name="app_list_bottom_folders">Папки внизу списка</string>
     <string name="app_list_edit">Редактировать список приложений</string>
-    <string name="app_list_grace_settings">Настройки Grace</string>
-    <string name="app_list_add_grace">Grace Launcher</string>
+    <string name="app_list_grace_settings">Настройки Vista</string>
+    <string name="app_list_add_grace">Vista Launcher</string>
     <string name="alphabet_show_in">Где показывать</string>
     <string name="list_symbol_horizontal_offset">Горизонтальный отступ</string>
     <string name="alphabet_touch_area">Показать область касания</string>
@@ -1164,7 +1164,7 @@
     <string name="settings_remember_screen_position_summary">Возвращаться на последний экран после разблокировки или выхода из приложения. Чтобы возвращаться на главный экран, выключите эту функцию.</string>
     <string name="clock_minute_scale">Масштаб шрифта для минут</string>
     <string name="clock_second_scale">Масштаб шрифта секунд</string>
-    <string name="grace_widgets_add">Добравить виджеты Grace</string>
+    <string name="grace_widgets_add">Добравить виджеты Vista</string>
     <string name="popup_widget_background_color">Цвет фона</string>
     <string name="popup_widget_background_opacity">Непрозрачность фона</string>
     <string name="widget_screen_add_items">Добавить приложения, ярлыки и виджеты</string>
@@ -1314,8 +1314,8 @@
     <string name="search_custom_shortcut_url_hint">Открывать в браузере по умолчанию.</string>
     <string name="search_custom_shortcut_url_error">Введите корректную ссылку: http:// или https://.</string>
     <string name="remove_shortcut">Удалить ярлык</string>
-    <string name="remove_shortcut_confirmation">Удалить “%1$s” везде в Grace Launcher?</string>
-    <string name="remove_shortcut_failed">Не удалось удалить ярлык. Убедитесь, что Grace является лаунчером по умолчанию и профиль разблокирован, затем попробуйте снова.</string>
+    <string name="remove_shortcut_confirmation">Удалить “%1$s” везде в Vista Launcher?</string>
+    <string name="remove_shortcut_failed">Не удалось удалить ярлык. Убедитесь, что Vista является лаунчером по умолчанию и профиль разблокирован, затем попробуйте снова.</string>
     <string name="restart_launcher">Перезапустить лаунчер</string>
     <string name="popup_hide_during_dnd">Скрывать в режиме Не беспокоить</string>
     <string name="popup_hide_during_dnd_summary">Приложения с разрешением прерывать режим Не беспокоить будут отображаться</string>

@@ -10,7 +10,7 @@
     <string name="media_idle_title">Nada em reprodução</string>
     <string name="media_idle_summary">Toque Reproduzir para retomar</string>
     <string name="settings_none">Nada</string>
-    <string name="settings_grace_button">Botão Grace</string>
+    <string name="settings_grace_button">Botão Vista</string>
     <string name="grace_button_position_size">Posição e tamanho</string>
     <string name="grace_button_alignment">Alinhamento</string>
     <string name="grace_button_show_on">Mostrar em</string>
@@ -22,7 +22,7 @@
     <string name="grace_button_bottom_distance">Distância inferior</string>
     <string name="grace_button_size">Tamanho do botão</string>
     <string name="grace_button_position_hint">Arraste para mudar a posição do botão</string>
-    <string name="grace_button_enable">Ativar botão Grace</string>
+    <string name="grace_button_enable">Ativar botão Vista</string>
     <string name="grace_button_tap">Um toque</string>
     <string name="grace_button_long_press">Toque longo</string>
     <string name="grace_button_open_app">Abrir aplicação</string>
@@ -45,8 +45,8 @@
     <string name="grace_button_url_error">Introduza um endereço HTTP ou HTTPS válido.</string>
     <string name="grace_action_unavailable">Esta ação não está disponível neste dispositivo.</string>
     <string name="grace_accessibility_title">Permitir ações do sistema</string>
-    <string name="grace_accessibility_description">Utilize o botão Grace ou gestos no ecrã principal para bloquear o ecrã ou abrir notificações/centro de controlo. O conteúdo do ecrã não será analisado nem guardado.</string>
-    <string name="grace_accessibility_explanation">Estas ações precisam de acesso universal Android, não root. Nas definições do sistema, ative o Grace Launcher. Grace apenas executa a ação definida. Não lê conteúdo do ecrã nem monitoriza a sua atividade. Pode revogar o acesso a qualquer momento.</string>
+    <string name="grace_accessibility_description">Utilize o botão Vista ou gestos no ecrã principal para bloquear o ecrã ou abrir notificações/centro de controlo. O conteúdo do ecrã não será analisado nem guardado.</string>
+    <string name="grace_accessibility_explanation">Estas ações precisam de acesso universal Android, não root. Nas definições do sistema, ative o Vista Launcher. Vista apenas executa a ação definida. Não lê conteúdo do ecrã nem monitoriza a sua atividade. Pode revogar o acesso a qualquer momento.</string>
     <string name="grace_accessibility_required">Requer acesso de acessibilidade para ações do sistema.</string>
     <string name="shortcuts_title">Atalhos</string>
     <string name="shortcuts_search">Pesquisar atalhos</string>
@@ -63,7 +63,7 @@
     <string name="work_profile_edit">Editar</string>
     <string name="work_profile_setup">Abrir definições do perfil profissional</string>
     <string name="work_profile_setup_summary">Gerir perfil profissional nas definições Android</string>
-    <string name="work_profile_default_home">Defina Grace como aplicação padrão para aceder ao perfil profissional</string>
+    <string name="work_profile_default_home">Defina Vista como aplicação padrão para aceder ao perfil profissional</string>
     <string name="work_profile_empty">Não foi encontrado qualquer perfil profissional. As aplicações profissionais permanecem como aplicações normais.</string>
     <string name="work_profile_no_apps">Não existem aplicações profissionais. O seu perfil profissional pode ser colocado em pausa.</string>
     <string name="private_space_title">Espaço privado</string>
@@ -90,13 +90,13 @@
     <string name="private_space_empty">Não existem aplicações no espaço privado</string>
     <string name="private_space_loading">A carregar espaço privado…</string>
     <string name="private_space_unavailable">Espaço privado não disponível. Por favor, tente novamente.</string>
-    <string name="private_space_default_home">Defina Grace Launcher como aplicação padrão para aceder ao espaço privado</string>
+    <string name="private_space_default_home">Defina Vista Launcher como aplicação padrão para aceder ao espaço privado</string>
     <string name="private_space_unsupported">O Espaço privado reque Android 15+</string>
     <string name="private_space_verify_title">Verificação de identidade</string>
     <string name="private_space_security_required">Defina um bloqueio de ecrã para ativar a proteção por palavra-passe</string>
     <string name="private_space_unlock_edit">Debloquear e editar</string>
     <string name="private_space_lock">Bloquear espaço privado</string>
-    <string name="app_name">Grace Maiki</string>
+    <string name="app_name">Vista Launcher</string>
     <string name="alphabet_scroller">Deslocação por alfabeto</string>
     <string name="back_home">Voltar para o ecrã inicial</string>
     <string name="jump_to_letter">Aplicações que começam com %1$s</string>
@@ -123,7 +123,7 @@
     <string name="action_unavailable">Ação não disponível neste dispositivo</string>
     <string name="app_shortcuts">Abrir atalhos</string>
     <string name="app_actions">Ações de aplicação</string>
-    <string name="shortcut_permission">Define Grace Launcher como aplicação padrão para conseguir ver os atalhos desta aplicação.</string>
+    <string name="shortcut_permission">Define Vista Launcher como aplicação padrão para conseguir ver os atalhos desta aplicação.</string>
     <string name="set_default_launcher">Definir como aplicação padrão</string>
     <string name="choose_default_launcher">Escolher a aplicação padrão</string>
     <string name="shortcut_error">Não foi possível carregar ou abrir este atalho</string>
@@ -158,7 +158,7 @@
     <string name="package_name_copied">Copiado</string>
     <string name="choose_app_store">Escolha a loja de aplicações</string>
     <string name="app_store_unavailable">Não existem lojas que possam mostrar a página desta aplicação.</string>
-    <string name="grace_settings">Definições Grace</string>
+    <string name="grace_settings">Definições Vista</string>
     <string name="done">Feito</string>
     <string name="save">Guardar</string>
     <string name="cancel">Cancelar</string>
@@ -208,7 +208,7 @@
     <string name="notification_days">%1$d d</string>
     <string name="notification_unavailable">Esta notificação já não está disponível</string>
     <string name="notification_allow">Mostrar notificações das aplicações</string>
-    <string name="media_service_name">Notificações e multimédia Grace Launcher</string>
+    <string name="media_service_name">Notificações e multimédia Vista Launcher</string>
     <string name="media_player_summary">Mostrar reprodução no ecrã inicial</string>
     <string name="media_allow_controls">Permitir notificações e multimédia</string>
     <string name="media_access_required">Requer acesso às notificações</string>
@@ -257,8 +257,8 @@
         <item quantity="many">%1$d itens</item>
         <item quantity="other">%1$d itens</item>
     </plurals>
-    <string name="media_access_explanation">Ative o acesso às notificações no próximo ecrã. Grace Launcher utiliza esta permissão para mostrar notificações de aplicações e mensagens, abrir ou rejeitar notificações e controlar as sessões multimédia. O texto e os ícones da notificação são mantidos em memória, mas não serão guardados nem carregados para qualquer lado. Pode revogar este acesso nas definições do sistema.</string>
-    <string name="usage_access_explanation">Conceda o acesso de Grace Launcher nas definições de acesso de utilização do sistema. Os tempos de utilização permanecem neste dispositivo e apenas são para ver o tempo de utilização do ecrã e a ordenação de aplicações.</string>
+    <string name="media_access_explanation">Ative o acesso às notificações no próximo ecrã. Vista Launcher utiliza esta permissão para mostrar notificações de aplicações e mensagens, abrir ou rejeitar notificações e controlar as sessões multimédia. O texto e os ícones da notificação são mantidos em memória, mas não serão guardados nem carregados para qualquer lado. Pode revogar este acesso nas definições do sistema.</string>
+    <string name="usage_access_explanation">Conceda o acesso de Vista Launcher nas definições de acesso de utilização do sistema. Os tempos de utilização permanecem neste dispositivo e apenas são para ver o tempo de utilização do ecrã e a ordenação de aplicações.</string>
     <string name="usage_daily">Todos os dias</string>
     <string name="usage_weekly">Todas as semanas</string>
     <string name="usage_never">Nunca</string>
@@ -290,9 +290,9 @@
     <string name="lab_percentage">%1$d%%</string>
     <string name="settings_advanced_summary">Mais opções da aplicação</string>
     <string name="settings_about">Acerca</string>
-    <string name="settings_about_summary">Grace Launcher, atualizações e licenças</string>
+    <string name="settings_about_summary">Vista Launcher, atualizações e licenças</string>
     <string name="settings_open_home">Ir diretamente para o ecrã inicial</string>
-    <string name="settings_open_home_summary">Ir diretamente para o ecrã inicial sem definir Grace Launcher como aplicação padrão</string>
+    <string name="settings_open_home_summary">Ir diretamente para o ecrã inicial sem definir Vista Launcher como aplicação padrão</string>
     <string name="settings_instant_access">Acesso instantâneo</string>
     <string name="settings_calendar_agenda">Calendário e agenda</string>
     <string name="settings_calendar_agenda_summary">Mostrar próximos eventos no ecrã inicial</string>
@@ -392,7 +392,7 @@
     </plurals>
     <string name="settings_color_option">Cor %1$s</string>
     <string name="font_apply_settings">Aplicar tipo de letra às definições</string>
-    <string name="font_apply_settings_summary">Utilizar tipo de letra nas definições Grace</string>
+    <string name="font_apply_settings_summary">Utilizar tipo de letra nas definições Vista</string>
     <string name="font_import_error">Não foi possível importar o tipo de letra. Escolha um ficheiro TTF, OTF ou TTC com, no máximo, 20 MB.</string>
     <string name="settings_wallpaper_dim_color_auto">Cor principal automática</string>
     <string name="settings_about_description">Um \"launcher\" bonito e baseado em listas, criado em Kotlin e Jet Compose.</string>
@@ -479,7 +479,7 @@
     <string name="icon_designer_hex">Cor hexadecimal</string>
     <string name="weather_settings_enable">Mostrar meteorologia</string>
     <string name="weather_settings_connection">Breezy Weather</string>
-    <string name="weather_settings_permission">Permitir que Grace Launcher aceda aos dados Breezy Weather.</string>
+    <string name="weather_settings_permission">Permitir que Vista Launcher aceda aos dados Breezy Weather.</string>
     <string name="weather_settings_no_locations">Adicione uma localização em Breezy Weather e retorne aqui.</string>
     <string name="weather_settings_no_data">Aceda a Breezy Weather, atualize os dados meteorológicos desta localização e retorne aqui.</string>
     <string name="weather_settings_ready">Conectado com Breezy Weather.</string>
@@ -587,7 +587,7 @@
     <string name="search_hidden_apps_summary">Incluir aplicações ocultas nas pesquisas</string>
     <string name="search_clear_query">Limpar pesquisa</string>
     <string name="app_selection_fast_scroll">Deslocação rápida entre aplicações</string>
-    <string name="widget_home_menu">Widget Grace</string>
+    <string name="widget_home_menu">Widget Vista</string>
     <string name="widget_add">Adicionar widget</string>
     <string name="widget_choose">Escolha um widget</string>
     <string name="widget_search">Pesquisar widgets</string>
@@ -605,7 +605,7 @@
     <string name="icon_pack_load_failed">Não foi possível carregar os pacotes de ícones. Por favor, tente novamente.</string>
     <string name="weather_settings_loading">A consultar Breezy Weather…</string>
     <string name="weather_settings_not_installed">Deve instalar a aplicação Breezy Weather para usar esta funcionalidade. Se não o fizer, a funcionalidade ficará inativa.</string>
-    <string name="weather_settings_incompatible">Verifique se existem atualizações para Grace Launcher e/ou Breezy Weather para utilizar a comunicação entre ambas as aplicações.</string>
+    <string name="weather_settings_incompatible">Verifique se existem atualizações para Vista Launcher e/ou Breezy Weather para utilizar a comunicação entre ambas as aplicações.</string>
     <string name="weather_settings_unavailable">Não foi possível obter os dados meteorológicos. Aceda a Breezy Weather para ver a previsão e tente novamente.</string>
     <string name="licenses_no_results">Nenhuma biblioteca coincidente</string>
     <string name="licenses_load_failed">Não foi possível carregar as licenças.</string>
@@ -620,7 +620,7 @@
     <string name="widget_remove">Remover</string>
     <string name="widget_move_home">Mover relógio e lista de aplicações</string>
     <string name="widget_resize">Ajustar widget</string>
-    <string name="grace_widgets_title">Widgets Grace</string>
+    <string name="grace_widgets_title">Widgets Vista</string>
     <string name="grace_widget_baseline">Linha base (invisível)</string>
     <string name="popup_widget_full_width">Largura total</string>
     <string name="popup_widget_background">Fundo</string>
@@ -755,8 +755,8 @@
     <string name="category_open_dw">Abrir bem estar digital</string>
     <string name="app_list_bottom_folders">Pastas em baixo</string>
     <string name="app_list_edit">Editar lista de aplicações</string>
-    <string name="app_list_grace_settings">Definições Grace</string>
-    <string name="app_list_add_grace">Grace Launcher</string>
+    <string name="app_list_grace_settings">Definições Vista</string>
+    <string name="app_list_add_grace">Vista Launcher</string>
     <string name="alphabet_show_in">Mostrar em</string>
     <string name="list_symbol_horizontal_offset">Deslocação horizontal do símbolo</string>
     <string name="alphabet_touch_area">Mostrar área de toque</string>
@@ -1000,7 +1000,7 @@
     <string name="lab_popup">Pop-up</string>
     <string name="lab_swipe_dismiss">Resistência e distância ao deslizar para rejeitar</string>
     <string name="lab_dismiss_resistance">Resistência do deslize</string>
-    <string name="tasks_refresh_summary">Atualizar nas alterações Tasks.Org e ao retornar a Grace Launcher</string>
+    <string name="tasks_refresh_summary">Atualizar nas alterações Tasks.Org e ao retornar a Vista Launcher</string>
     <string name="calendar_open_events">Eventos em aberto</string>
     <plurals name="calendar_no_upcoming_events">
         <item quantity="one">Não existem eventos no próximo %1$d dia</item>
@@ -1021,9 +1021,9 @@
     <string name="icon_pack_description">Ícones do pacote e, se não existirem, ícones do sistema. Os designs por aplicação têm prioridade.</string>
     <string name="icon_pack_unavailable">Pacote de ícones indisponível · a utilizar ícones do sistema</string>
     <string name="icon_pack_missing">%1$s não está disponível. Serão utilizados outros pacotes de ícones ativos ou do sistema.</string>
-    <string name="weather_settings_about">A meteorologia nativa utiliza as localizações e as previsões de Breezy Weather. Deve permitir a partilha de dados entre a aplicação e Grace Launcher.</string>
+    <string name="weather_settings_about">A meteorologia nativa utiliza as localizações e as previsões de Breezy Weather. Deve permitir a partilha de dados entre a aplicação e Vista Launcher.</string>
     <string name="weather_settings_disabled">Ative para estabelecer ligação a Breezy Weather.</string>
-    <string name="weather_gadgetbridge_setup">Breezy Weather: ative a partilha Gadgetbridge, selecione Grace Launcher e recarregue a meteorologia.</string>
+    <string name="weather_gadgetbridge_setup">Breezy Weather: ative a partilha Gadgetbridge, selecione Vista Launcher e recarregue a meteorologia.</string>
     <string name="weather_gadgetbridge_unavailable">Não foi possível ler os dados meteorológicos. Recarregue os dados na aplicação vinculada para atualizar.</string>
     <string name="weather_gadgetbridge_first_location">Primeira localização recebida</string>
     <string name="weather_app">Aplicação a abrir</string>
@@ -1036,7 +1036,7 @@
     </plurals>
     <string name="weather_outdated">desatualizado · última atualização %1$s</string>
     <string name="weather_update_unknown">dados da última atualização indisponíveis</string>
-    <string name="licenses_app_summary">Grace Launcher e um software livre licenciado nos termos da GNU General Public License, versão 3. A aplicação é publicada sem qualquer garantia. Os componentes externos de terceiros mantêm as suas licenças.</string>
+    <string name="licenses_app_summary">Vista Launcher (Grace Launcher) e um software livre licenciado nos termos da GNU General Public License, versão 3. A aplicação é publicada sem qualquer garantia. Os componentes externos de terceiros mantêm as suas licenças.</string>
     <string name="clock_font_unavailable">Topo de letra indisponível · a utilizar padrão</string>
     <string name="weather_mode_location_update_notifier">Notificador de atualização de localização</string>
     <string name="widget_single_limit">Por agora, apenas é possível adicionar 1 widget personalizado. A função Pilha de widgets está para breve.</string>
@@ -1093,7 +1093,7 @@
     <string name="agenda_today_heading">Hoje</string>
     <string name="agenda_choose_create_action">Escolha o que adicionar</string>
     <string name="agenda_new_task">Nova tarefa</string>
-    <string name="weather_settings_update_notifier">Para atualização automática: Breezy Weather -&gt; Definições -&gt; Módulos externos -&gt; Notificador de atualização de localização -&gt; Grace Launcher.</string>
+    <string name="weather_settings_update_notifier">Para atualização automática: Breezy Weather -&gt; Definições -&gt; Módulos externos -&gt; Notificador de atualização de localização -&gt; Vista Launcher.</string>
     <string name="weather_gadgetbridge_weathermaster_setup">WeatherMaster: ative a partilha Gadgetbridge, as atualizações em segundo plano sharing e defina a localização padrão.</string>
     <string name="clock_font_import_error">Não foi possível importar o tipo de letra. Escolha um ficheiro TTF, OTF ou TTC com dígitos para relógio com, no máximo, 20 MB.</string>
     <string name="search_contacts_permission">Permita o acesso nas definições Android para poder pesquisar contactos.</string>
@@ -1109,10 +1109,10 @@
     <string name="app_category_all_day">Dia completo</string>
     <string name="clock_minute_scale">Escala do tipo de letra dos minutos</string>
     <string name="clock_second_scale">Escala do tipo de letra dos segundos</string>
-    <string name="grace_widgets_add">Adicionar widgets Grace</string>
+    <string name="grace_widgets_add">Adicionar widgets Vista</string>
     <string name="popup_widget_background_color">Cor de fundo</string>
     <string name="popup_widget_background_opacity">Opacidade do fundo</string>
-    <string name="widget_screen_swipe_disabled">Pode abrir este ecrã através de gestos ou como ação no botão Grace.</string>
+    <string name="widget_screen_swipe_disabled">Pode abrir este ecrã através de gestos ou como ação no botão Vista.</string>
     <string name="widget_screen_disable_scrolling_summary">Fixar o ecrã de widgets na altura inicial. Parte do conteúdo poderá ficar oculta.</string>
     <string name="widget_screen_add_items">Adicionar aplicações, atalhos e widgets</string>
     <string name="app_stack_delete_confirmation">Eliminar “%1$s”? As aplicações existentes não serão desinstaladas.</string>
@@ -1243,8 +1243,8 @@
     <string name="popup_action_dismiss_notification">Dispensar esta notificação</string>
     <string name="restart_launcher">Reiniciar aplicação</string>
     <string name="remove_shortcut">Remover atalho</string>
-    <string name="remove_shortcut_confirmation">Remover \"%1$s\" de todos os locais Grace Launcher?</string>
-    <string name="remove_shortcut_failed">Não foi possível remover o atalho. Certifique-se de que Grace Launcher é a aplicação padrão, que o seu perfil está desbloqueado e tente novamente.</string>
+    <string name="remove_shortcut_confirmation">Remover \"%1$s\" de todos os locais Vista Launcher?</string>
+    <string name="remove_shortcut_failed">Não foi possível remover o atalho. Certifique-se de que Vista Launcher é a aplicação padrão, que o seu perfil está desbloqueado e tente novamente.</string>
     <string name="popup_hide_during_dnd">Ocultar durante \"Não incomodar\"</string>
     <string name="popup_hide_during_dnd_summary">As aplicações com permissão para interromper \"Não incomodar\" serão mostradas</string>
     <string name="notification_popups_heading">Pop-ups</string>
@@ -1330,7 +1330,7 @@
     <string name="font_color_wallpaper">Cor do tipo de letra do papel de parede</string>
     <string name="font_color_follow_wallpaper">Seguir cor do tipo de letra do papel de parede</string>
     <string name="wallpaper_color_access_unavailable">Utiliza cores escuras no fundo até que a deteção automática seja permitida</string>
-    <string name="wallpaper_color_access_summary">Permite que o Grace utilize as cores do papel de parede Android para escolher um texto legível? Se recusar, Automático considera o papel de parede como escuro.</string>
+    <string name="wallpaper_color_access_summary">Permite que o Vista utilize as cores do papel de parede Android para escolher um texto legível? Se recusar, Automático considera o papel de parede como escuro.</string>
     <string name="clock_battery_status_colors">Utilizar cores de estado da bateria</string>
     <string name="clock_battery_status_colors_summary">Vermelho quando a bateria está fraca, âmbar quando a poupança de bateria está ativada</string>
     <string name="alphabet_touch_width">Largura do toque à direita</string>
@@ -1401,7 +1401,7 @@
     <string name="settings_agenda_panel_description">Título, widgets, agenda diária e meteorologia horária</string>
     <string name="settings_popup_description">Exibição de notificações, atalhos e ações de deslize</string>
     <string name="settings_advanced_description">Acessibilidade, aplicação padrão e reinício</string>
-    <string name="settings_grace_animation">Animação do botão Grace</string>
+    <string name="settings_grace_animation">Animação do botão Vista</string>
     <string name="settings_gesture_tuning">Sensibilidade dos gestos e proteção contra toques acidentais</string>
     <string name="settings_popup_tuning">Distância e ângulo do deslize em pop-ups</string>
 </resources>

@@ -49,6 +49,10 @@ internal fun AboutSettings(onBack: () -> Unit, navigate: (SettingsPage) -> Unit)
                         stringResource(R.string.settings_about_description), style = MaterialTheme.typography.bodyMedium,
                         textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    Text(
+                        stringResource(R.string.settings_about_attribution), style = MaterialTheme.typography.bodySmall,
+                        textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                     Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.secondaryContainer, contentColor = MaterialTheme.colorScheme.onSecondaryContainer) {
                         Text(stringResource(R.string.settings_version, version), Modifier.padding(horizontal = 14.dp, vertical = 7.dp), style = MaterialTheme.typography.labelLarge)
                     }

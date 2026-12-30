@@ -10,7 +10,7 @@ class SystemActionRoutingTest {
     private val panels = listOf(GraceButtonAction.Notifications, GraceButtonAction.QuickSettings)
 
     @Test fun defaultsPreferStatusBarApiForPanels() {
-        // Grace Maiki default: panels open without accessibility permission.
+        // Vista Launcher default: panels open without accessibility permission.
         assertTrue(LauncherSettings().preferNonAccessibility)
         panels.forEach { action ->
             assertFalse(action.requiresAccessibility(LauncherSettings().preferNonAccessibility))

@@ -135,7 +135,7 @@
     <string name="media_progress_style_circular">円形</string>
     <string name="media_progress">プログレスバー</string>
     <string name="settings_none">なし</string>
-    <string name="settings_grace_button">Grace ボタン</string>
+    <string name="settings_grace_button">Vista ボタン</string>
     <string name="settings_grace_button_summary">フローティングアクションボタン</string>
     <string name="grace_button_position_size">位置とサイズ</string>
     <string name="grace_button_alignment">配置</string>
@@ -148,7 +148,7 @@
     <string name="grace_button_bottom_distance">下端からの距離</string>
     <string name="grace_button_size">ボタンのサイズ</string>
     <string name="grace_button_position_hint">ボタンをドラッグして位置を変えられます</string>
-    <string name="grace_button_enable">Grace ボタンを有効にする</string>
+    <string name="grace_button_enable">Vista ボタンを有効にする</string>
     <string name="grace_button_tap">1回タップ</string>
     <string name="grace_button_long_press">長押し</string>
     <string name="grace_button_open_app">アプリを開く</string>
@@ -171,8 +171,8 @@
     <string name="grace_button_url_error">有効な HTTP または HTTPS のアドレスを入力してください。</string>
     <string name="grace_action_unavailable">この端末ではこの操作を利用できません。</string>
     <string name="grace_accessibility_title">システム操作を許可</string>
-    <string name="grace_accessibility_description">Grace ボタンやホーム画面のジェスチャーで画面をロックしたり、通知やクイック設定を開いたりできます。画面の内容は読み取りも保存もしません。</string>
-    <string name="grace_accessibility_explanation">これらの操作には Android のユーザー補助の権限が必要です。root 権限は不要です。システム設定の「インストール済みのアプリ」または「ダウンロードしたサービス」で Grace Launcher を有効にしてください。Grace は指定された操作だけを実行し、画面の内容を読み取ったり、操作を監視したりすることはありません。アクセスはいつでも取り消せます。</string>
+    <string name="grace_accessibility_description">Vista ボタンやホーム画面のジェスチャーで画面をロックしたり、通知やクイック設定を開いたりできます。画面の内容は読み取りも保存もしません。</string>
+    <string name="grace_accessibility_explanation">これらの操作には Android のユーザー補助の権限が必要です。root 権限は不要です。システム設定の「インストール済みのアプリ」または「ダウンロードしたサービス」で Vista Launcher を有効にしてください。Vista は指定された操作だけを実行し、画面の内容を読み取ったり、操作を監視したりすることはありません。アクセスはいつでも取り消せます。</string>
     <string name="grace_accessibility_required">システム操作にはユーザー補助の権限が必要です。</string>
     <string name="shortcuts_title">ショートカット</string>
     <string name="shortcuts_search">ショートカットを検索</string>
@@ -189,7 +189,7 @@
     <string name="work_profile_edit">編集</string>
     <string name="work_profile_setup">仕事用プロファイルの設定を開く</string>
     <string name="work_profile_setup_summary">Android の設定で仕事用プロファイルを管理します</string>
-    <string name="work_profile_default_home">仕事用アプリにアクセスするには、Grace を既定のランチャーに設定してください</string>
+    <string name="work_profile_default_home">仕事用アプリにアクセスするには、Vista を既定のランチャーに設定してください</string>
     <string name="work_profile_empty">Android の仕事用プロファイルが見つかりません。グループ表示を無効にすると、仕事用アプリは通常のアプリと同じように表示されます。</string>
     <string name="work_profile_no_apps">利用できる仕事用アプリがありません。仕事用プロファイルが一時停止中の可能性があります。</string>
     <string name="private_space_title">プライベート スペース</string>
@@ -216,14 +216,14 @@
     <string name="private_space_empty">プライベート スペースにアプリがありません</string>
     <string name="private_space_loading">プライベート スペースを読み込み中…</string>
     <string name="private_space_unavailable">プライベート スペースを利用できません。もう一度お試しください。</string>
-    <string name="private_space_default_home">プライベート スペースを使うには、Grace を既定のランチャーに設定してください</string>
+    <string name="private_space_default_home">プライベート スペースを使うには、Vista を既定のランチャーに設定してください</string>
     <string name="private_space_unsupported">プライベート スペースには Android 15 以降が必要です</string>
     <string name="private_space_verify_title">本人確認</string>
     <string name="private_space_security_required">パスワード保護を有効にするには、端末の画面ロックを設定してください</string>
     <string name="private_space_unlock_edit">ロックを解除して編集</string>
     <string name="private_space_lock">プライベート スペースをロック</string>
     <!-- Core -->
-    <string name="app_name">Grace Maiki</string>
+    <string name="app_name">Vista Launcher</string>
     <string name="alphabet_scroller">アルファベットでクイックスクロール</string>
     <string name="back_home">ホームに戻る</string>
     <string name="jump_to_letter">%1$s で始まるアプリ</string>
@@ -249,7 +249,7 @@
     <string name="action_unavailable">この端末ではこの操作を利用できません</string>
     <string name="app_shortcuts">ショートカットを開く</string>
     <string name="app_actions">アプリの操作</string>
-    <string name="shortcut_permission">このアプリのショートカットを表示するには、Grace を既定のホームアプリに設定してください。</string>
+    <string name="shortcut_permission">このアプリのショートカットを表示するには、Vista を既定のホームアプリに設定してください。</string>
     <string name="set_default_launcher">既定のランチャーに設定</string>
     <string name="choose_default_launcher">既定のランチャーを選択</string>
     <string name="shortcut_error">ショートカットを読み込めないか、開けませんでした</string>
@@ -285,7 +285,7 @@
     <string name="package_name_copied">コピーしました</string>
     <string name="choose_app_store">アプリストアを選択</string>
     <string name="app_store_unavailable">このアプリのページを開けるストアがありません。</string>
-    <string name="grace_settings">Grace の設定</string>
+    <string name="grace_settings">Vista の設定</string>
     <string name="done">完了</string>
     <string name="save">保存</string>
     <string name="cancel">キャンセル</string>
@@ -388,11 +388,11 @@
     <string name="notification_allow">アプリの通知を表示</string>
 
     <!-- Media -->
-    <string name="media_service_name">Grace Launcher の通知とメディア</string>
+    <string name="media_service_name">Vista Launcher の通知とメディア</string>
     <string name="media_player_summary">ホーム画面に再生情報を表示します</string>
     <string name="media_allow_controls">通知とメディアへのアクセスを許可</string>
     <string name="media_access_required">通知へのアクセス権限が必要です</string>
-    <string name="media_access_explanation">次の画面で、Grace Launcher に通知へのアクセスを許可してください。Grace はこの権限を使ってアプリの通知やメッセージのプレビューを表示し、指定された通知を開いたり消去したり、メディアの再生を操作したりします。通知の本文とアイコンはメモリ内にのみ保持し、保存やアップロードは行いません。システム設定からいつでもアクセスを取り消せます。</string>
+    <string name="media_access_explanation">次の画面で、Vista Launcher に通知へのアクセスを許可してください。Vista はこの権限を使ってアプリの通知やメッセージのプレビューを表示し、指定された通知を開いたり消去したり、メディアの再生を操作したりします。通知の本文とアイコンはメモリ内にのみ保持し、保存やアップロードは行いません。システム設定からいつでもアクセスを取り消せます。</string>
     <string name="media_open_settings">設定を開く</string>
     <string name="media_play">再生</string>
     <string name="media_pause">一時停止</string>
@@ -410,7 +410,7 @@
     <string name="usage_enable">Digital Wellbeing を有効にする</string>
     <string name="usage_access">使用状況へのアクセス</string>
     <string name="usage_access_required">利用時間の表示とアプリの並べ替えに、使用状況へのアクセスを許可してください</string>
-    <string name="usage_access_explanation">システム設定の「使用状況へのアクセス」で Grace Launcher を許可してください。利用時間の集計はこの端末内に保持され、利用時間の表示とアプリの並べ替えにのみ使われます。</string>
+    <string name="usage_access_explanation">システム設定の「使用状況へのアクセス」で Vista Launcher を許可してください。利用時間の集計はこの端末内に保持され、利用時間の表示とアプリの並べ替えにのみ使われます。</string>
     <string name="usage_show_favorites">お気に入りにアプリの利用時間を表示</string>
     <string name="usage_sort">利用時間順に並べ替え</string>
     <string name="usage_day">今日</string>
@@ -456,9 +456,9 @@
     <string name="lab_percentage">%1$d%%</string>
     <string name="settings_advanced_summary">ランチャーの詳細オプション</string>
     <string name="settings_about">このアプリについて</string>
-    <string name="settings_about_summary">Grace Launcher、更新情報、ライセンス</string>
+    <string name="settings_about_summary">Vista Launcher、更新情報、ライセンス</string>
     <string name="settings_open_home">ホーム画面を直接開く</string>
-    <string name="settings_open_home_summary">Grace を既定のランチャーに設定せず、ホーム画面を直接開きます</string>
+    <string name="settings_open_home_summary">Vista を既定のランチャーに設定せず、ホーム画面を直接開きます</string>
     <string name="settings_instant_access">クイックアクセス</string>
     <string name="settings_calendar_agenda">カレンダーと予定表</string>
     <string name="settings_calendar_agenda_summary">ホーム画面に今後の予定を表示します</string>
@@ -531,7 +531,7 @@
     <string name="font_noto_sans">Noto Sans</string>
     <string name="font_luckiest_guy">Luckiest Guy</string>
     <string name="font_apply_settings">設定画面にもフォントを適用</string>
-    <string name="font_apply_settings_summary">Grace の設定画面にも、組み合わせたフォントを使います</string>
+    <string name="font_apply_settings_summary">Vista の設定画面にも、組み合わせたフォントを使います</string>
     <string name="font_import_error">フォントを読み込めませんでした。20 MB 以下の有効な TTF、OTF、TTC ファイルを選択してください。</string>
     <string name="settings_text_auto">自動</string>
     <string name="settings_text_light">明るい文字</string>
@@ -668,18 +668,18 @@
     <string name="weather_settings_disabled_summary">天気アプリに接続</string>
     <string name="weather_settings_enable">天気を表示</string>
     <string name="weather_settings_enable_summary">日付の横と予定表に天気を表示します。</string>
-    <string name="weather_settings_about">天気機能は Breezy Weather に保存されている地点と予報を使います。Grace Launcher とデータを共有するには、アクセスを許可してください。</string>
+    <string name="weather_settings_about">天気機能は Breezy Weather に保存されている地点と予報を使います。Vista Launcher とデータを共有するには、アクセスを許可してください。</string>
     <string name="weather_settings_connection">Breezy Weather</string>
     <string name="weather_settings_disabled">天気の表示をオンにして、Breezy Weather に接続してください。</string>
     <string name="weather_settings_loading">Breezy Weather を確認中…</string>
     <string name="weather_settings_not_installed">天気機能を使うには Breezy Weather をインストールしてください。</string>
-    <string name="weather_settings_permission">Breezy Weather が共有する天気データの読み取りを Grace Launcher に許可してください。</string>
+    <string name="weather_settings_permission">Breezy Weather が共有する天気データの読み取りを Vista Launcher に許可してください。</string>
     <string name="weather_settings_no_locations">Breezy Weather で地点を追加してから、この画面に戻ってください。</string>
     <string name="weather_settings_no_data">Breezy Weather を開いてこの地点の予報を更新してから、この画面に戻ってください。</string>
-    <string name="weather_settings_incompatible">天気データを共有できるよう、Grace Launcher と Breezy Weather の更新を確認してください。</string>
+    <string name="weather_settings_incompatible">天気データを共有できるよう、Vista Launcher と Breezy Weather の更新を確認してください。</string>
     <string name="weather_settings_unavailable">Breezy Weather からデータを取得できませんでした。Breezy Weather で予報を確認してから、もう一度お試しください。</string>
     <string name="weather_settings_ready">Breezy Weather に接続しました。</string>
-    <string name="weather_settings_update_notifier">自動更新するには、Breezy Weather の「設定」→「外部モジュール」→「Location Update Notifier」→「Grace Launcher」の順に選択してください。</string>
+    <string name="weather_settings_update_notifier">自動更新するには、Breezy Weather の「設定」→「外部モジュール」→「Location Update Notifier」→「Vista Launcher」の順に選択してください。</string>
     <string name="weather_settings_install">Breezy Weather をインストール</string>
     <string name="weather_settings_allow">天気データへのアクセスを許可</string>
     <string name="weather_settings_open">Breezy Weather を開く</string>
@@ -691,7 +691,7 @@
     <string name="weather_settings_forecast_days">予報の日数</string>
     <string name="weather_mode_location_update_notifier">Location Update Notifier</string>
     <string name="weather_mode_gadgetbridge">Gadgetbridge</string>
-    <string name="weather_gadgetbridge_setup">Breezy Weather で Gadgetbridge への共有を有効にし、共有先に Grace Launcher を選んで天気を更新してください。</string>
+    <string name="weather_gadgetbridge_setup">Breezy Weather で Gadgetbridge への共有を有効にし、共有先に Vista Launcher を選んで天気を更新してください。</string>
     <string name="weather_gadgetbridge_weathermaster_setup">WeatherMaster で Gadgetbridge への共有とバックグラウンド更新を有効にし、既定の地点を設定してください。</string>
     <string name="weather_gadgetbridge_waiting">天気データを待機中です。</string>
     <string name="weather_gadgetbridge_loading">保存済みの天気を読み込み中…</string>
@@ -735,7 +735,7 @@
 
     <!-- Licenses -->
     <string name="licenses_app_license">GNU GPLv3</string>
-    <string name="licenses_app_summary">Grace Launcher は GNU 一般公衆利用許諾書バージョン3（GPLv3）に基づくフリーソフトウェアです。無保証で配布されます。サードパーティのコンポーネントには、それぞれのライセンスが適用されます。</string>
+    <string name="licenses_app_summary">Vista Launcher (Grace Launcher) は GNU 一般公衆利用許諾書バージョン3（GPLv3）に基づくフリーソフトウェアです。無保証で配布されます。サードパーティのコンポーネントには、それぞれのライセンスが適用されます。</string>
     <string name="licenses_third_party">サードパーティライブラリ</string>
     <plurals name="licenses_count">
         <item quantity="other">%1$d 件のライブラリ</item>
@@ -816,7 +816,7 @@
     <string name="app_selection_fast_scroll">アプリ一覧をすばやくスクロール</string>
 
     <!-- Home widgets -->
-    <string name="widget_home_menu">Grace ウィジェット</string>
+    <string name="widget_home_menu">Vista ウィジェット</string>
     <string name="widget_add">ウィジェットを追加</string>
     <string name="widget_choose">ウィジェットを選択</string>
     <string name="widget_search">ウィジェットを検索</string>
@@ -830,8 +830,8 @@
     <string name="widget_remove">削除</string>
     <string name="widget_move_home">時計とアプリ一覧を移動</string>
     <string name="widget_resize">ウィジェットのサイズを変更</string>
-    <string name="grace_widgets_title">Grace ウィジェット</string>
-    <string name="grace_widgets_add">Grace ウィジェットを追加</string>
+    <string name="grace_widgets_title">Vista ウィジェット</string>
+    <string name="grace_widgets_add">Vista ウィジェットを追加</string>
     <string name="grace_widget_baseline">基準線（非表示）</string>
     <string name="popup_widget_full_width">幅いっぱいに表示</string>
     <string name="popup_widget_background">背景</string>
@@ -919,7 +919,7 @@
     <string name="widget_screen_title">ウィジェット画面</string>
     <string name="widget_screen_enable">ウィジェット画面を有効にする</string>
     <string name="widget_screen_swipe">ホーム画面で左にスワイプ</string>
-    <string name="widget_screen_swipe_disabled">ジェスチャーや Grace ボタンの操作でこの画面を開けます</string>
+    <string name="widget_screen_swipe_disabled">ジェスチャーや Vista ボタンの操作でこの画面を開けます</string>
     <string name="widget_screen_disable_scrolling_summary">ウィジェット画面を開始位置に固定します。一部の内容が見えなくなることがあります。</string>
     <string name="widget_screen_columns">1行あたりのセル数</string>
     <string name="widget_screen_edit">ウィジェット画面を編集</string>
@@ -1007,7 +1007,7 @@
     <string name="wallpaper_brightness_light">明るい壁紙</string>
     <string name="wallpaper_color_access_unavailable">自動検出を許可するまでは、暗い壁紙向けの色を使います</string>
     <string name="wallpaper_color_access_title">壁紙の色の検出を許可しますか？</string>
-    <string name="wallpaper_color_access_summary">Android から壁紙の色を取得し、Grace が読みやすい文字色を選ぶことを許可しますか？許可しない場合、自動設定では暗い壁紙として扱います。</string>
+    <string name="wallpaper_color_access_summary">Android から壁紙の色を取得し、Vista が読みやすい文字色を選ぶことを許可しますか？許可しない場合、自動設定では暗い壁紙として扱います。</string>
     <string name="wallpaper_color_access_allow">許可</string>
     <string name="wallpaper_color_access_decline">今はしない</string>
     <string name="clock_tab_presets">プリセット</string>
@@ -1080,8 +1080,8 @@
     <string name="app_list_bottom_folders">下部のフォルダ</string>
     <string name="app_list_edit">アプリ一覧を編集</string>
     <string name="app_list_align_with_home">ホーム画面と揃える</string>
-    <string name="app_list_grace_settings">Grace の設定</string>
-    <string name="app_list_add_grace">Grace Launcher</string>
+    <string name="app_list_grace_settings">Vista の設定</string>
+    <string name="app_list_add_grace">Vista Launcher</string>
     <string name="alphabet_show_in">表示先</string>
     <string name="list_hide_symbol">シンボルを非表示</string>
     <string name="list_symbol_horizontal_offset">シンボルの横位置</string>

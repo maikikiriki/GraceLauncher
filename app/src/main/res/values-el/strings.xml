@@ -16,13 +16,13 @@
     <string name="private_space_empty">Δεν υπάρχουν εφαρμογές στον προσωπικό χώρο</string>
     <string name="private_space_loading">Φόρτωση προσωπικού χώρου…</string>
     <string name="private_space_unavailable">Ο προσωπικός χώρος δεν είναι διαθέσιμος. Παρακαλώ ξαναδοκίμασε.</string>
-    <string name="private_space_default_home">Διάλεξε το Grace ως το default launcher για χρήση προσωπικού χώρου</string>
+    <string name="private_space_default_home">Διάλεξε το Vista ως το default launcher για χρήση προσωπικού χώρου</string>
     <string name="private_space_unsupported">Ο προσωπικός χώρος απαιτεί Android 15 ή νεότερο</string>
     <string name="private_space_verify_title">Βεβαίωση ότι είσαι εσύ</string>
     <string name="private_space_security_required">Ρύθμισε κλείδωμα οθόνης στη συσκευή για να ενεργοποιηθεί η προστασία με κωδικό</string>
     <string name="private_space_unlock_edit">Ξεκλείδωμα για επεξεργασία</string>
     <string name="private_space_lock">Κλείδωμα προσωπικού χώρου</string>
-    <string name="app_name">Grace Maiki</string>
+    <string name="app_name">Vista Launcher</string>
     <string name="alphabet_scroller">Γρήγορο scroll αλφάβητου</string>
     <string name="back_home">Πίσω στην αρχική</string>
     <string name="jump_to_letter">Εφαρμογές που ξεκινάνε με %1$s</string>
@@ -48,6 +48,6 @@
     <string name="action_unavailable">Αυτή η ενέργεια δεν είναι διαθέσιμη σε αυτή τη συσκευή</string>
     <string name="app_shortcuts">Άνοιξε συντομεύσεις</string>
     <string name="app_actions">Ενέργειες εφαρμογής</string>
-    <string name="shortcut_permission">Επίλεξε το Grace ως τη default εφαρμογή αρχικής για να φαίνονται οι συντομεύσεις που διαθέτει αυτή η εφαρμογή.</string>
+    <string name="shortcut_permission">Επίλεξε το Vista ως τη default εφαρμογή αρχικής για να φαίνονται οι συντομεύσεις που διαθέτει αυτή η εφαρμογή.</string>
     <string name="set_default_launcher">Επίλεξε ως default launcher</string>
 </resources>

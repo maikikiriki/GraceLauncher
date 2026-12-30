@@ -31,7 +31,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** Built-in subscriptions: add, edit, delete and OPML import, all inside Grace Maiki. */
+/** Built-in subscriptions: add, edit, delete and OPML import, all inside Vista Launcher. */
 @Composable
 internal fun FeedSourcesSection(uiState: LauncherUiState, actions: LauncherActions) {
     val sources = uiState.settings.feedScreen.sources

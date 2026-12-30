@@ -12,7 +12,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import javax.xml.parsers.DocumentBuilderFactory
 
-/** A subscription edited inside Grace Maiki. No separate feed app is involved. */
+/** A subscription edited inside Vista Launcher. No separate feed app is involved. */
 data class FeedSource(val name: String, val url: String) {
     fun normalized(): FeedSource? {
         val cleanUrl = webLink(url.trim()) ?: return null

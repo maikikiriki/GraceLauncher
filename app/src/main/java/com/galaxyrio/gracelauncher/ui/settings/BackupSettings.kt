@@ -118,7 +118,7 @@ internal fun BackupSettings(actions: LauncherActions, onBack: () -> Unit, inProg
             item {
                 SettingsActionItem(stringResource(R.string.backup_export), stringResource(R.string.backup_export_summary),
                     0, 2, "backup_export", enabled = !inProgress, leading = { SettingsIcon(R.drawable.ms_outbound) }) {
-                    exportPicker.launch("grace-launcher-backup-${LocalDateTime.now().format(BackupNameStamp)}.zip")
+                    exportPicker.launch("vista-launcher-backup-${LocalDateTime.now().format(BackupNameStamp)}.zip")
                 }
             }
             item {
@@ -132,7 +132,7 @@ internal fun BackupSettings(actions: LauncherActions, onBack: () -> Unit, inProg
                 SettingsActionItem(stringResource(R.string.backup_cloud_save), stringResource(R.string.backup_cloud_summary),
                     0, if (cloudUri != null) 3 else 2, "backup_cloud_save", enabled = !inProgress,
                     leading = { SettingsIcon(R.drawable.ms_cloud) }) {
-                    cloudExportPicker.launch("grace-maiki-copia-${java.time.LocalDate.now().format(CloudNameStamp)}.zip")
+                    cloudExportPicker.launch("vista-launcher-copia-${java.time.LocalDate.now().format(CloudNameStamp)}.zip")
                 }
             }
             cloudUri?.let { uri ->

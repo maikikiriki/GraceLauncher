@@ -7,7 +7,7 @@ enum class FeedText(val defaultSize: Int) {
     Title(17), Summary(14), Source(13), Time(12), ReaderTitle(26), Body(18)
 }
 
-/** Feed display preferences plus the built-in subscriptions edited in Grace Maiki. */
+/** Feed display preferences plus the built-in subscriptions edited in Vista Launcher. */
 data class FeedScreenSettings(
     val enabled: Boolean = false,
     val swipeToOpen: Boolean = true,
