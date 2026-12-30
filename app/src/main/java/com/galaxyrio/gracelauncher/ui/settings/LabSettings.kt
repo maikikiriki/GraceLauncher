@@ -19,6 +19,7 @@ import com.galaxyrio.gracelauncher.R
 import com.galaxyrio.gracelauncher.data.ShortcutsFoldersSettings
 import com.galaxyrio.gracelauncher.data.GraceButtonSettings
 import com.galaxyrio.gracelauncher.data.GraceButtonGesture
+import com.galaxyrio.gracelauncher.data.PopupAnimationStyle
 import com.galaxyrio.gracelauncher.platform.restartAfterRestore
 import com.galaxyrio.gracelauncher.ui.LauncherActions
 import com.galaxyrio.gracelauncher.ui.LauncherUiState
@@ -87,21 +88,56 @@ internal fun LabGraceButtonSettings(uiState: LauncherUiState, actions: LauncherA
             }
             item {
                 LabSliderItem(stringResource(R.string.settings_search), settings.searchAnimationDurationMs,
-                    defaults.searchAnimationDurationMs, 100..1500, 0, 3, "lab_search_duration", enabled = settings.animationsEnabled,
+                    defaults.searchAnimationDurationMs, 100..1500, 0, 4, "lab_search_duration", enabled = settings.animationsEnabled,
                     onReset = { actions.updateSettings { it.copy(graceButton = it.graceButton.copy(searchAnimationDurationMs = defaults.searchAnimationDurationMs)) } },
                     onChange = { value -> actions.updateSettings { it.copy(graceButton = it.graceButton.copy(searchAnimationDurationMs = value)) } })
             }
             item {
                 LabSliderItem(stringResource(R.string.settings_folder_app_list), settings.appListAnimationDurationMs,
-                    defaults.appListAnimationDurationMs, 100..1500, 1, 3, "lab_list_duration", enabled = settings.animationsEnabled,
+                    defaults.appListAnimationDurationMs, 100..1500, 1, 4, "lab_list_duration", enabled = settings.animationsEnabled,
                     onReset = { actions.updateSettings { it.copy(graceButton = it.graceButton.copy(appListAnimationDurationMs = defaults.appListAnimationDurationMs)) } },
                     onChange = { value -> actions.updateSettings { it.copy(graceButton = it.graceButton.copy(appListAnimationDurationMs = value)) } })
             }
             item {
                 LabSliderItem(stringResource(R.string.settings_home_screen), settings.homeAnimationDurationMs,
-                    defaults.homeAnimationDurationMs, 100..1500, 2, 3, "lab_home_duration", enabled = settings.animationsEnabled,
+                    defaults.homeAnimationDurationMs, 100..1500, 2, 4, "lab_home_duration", enabled = settings.animationsEnabled,
                     onReset = { actions.updateSettings { it.copy(graceButton = it.graceButton.copy(homeAnimationDurationMs = defaults.homeAnimationDurationMs)) } },
                     onChange = { value -> actions.updateSettings { it.copy(graceButton = it.graceButton.copy(homeAnimationDurationMs = value)) } })
+            }
+            item {
+                LabSliderItem(stringResource(R.string.lab_popup_animation), settings.popupAnimationDurationMs,
+                    defaults.popupAnimationDurationMs, 100..1500, 3, 4, "lab_popup_duration", enabled = settings.animationsEnabled,
+                    onReset = { actions.updateSettings { it.copy(graceButton = it.graceButton.copy(popupAnimationDurationMs = defaults.popupAnimationDurationMs)) } },
+                    onChange = { value -> actions.updateSettings { it.copy(graceButton = it.graceButton.copy(popupAnimationDurationMs = value)) } })
+            }
+            item { SettingsHeading(stringResource(R.string.lab_popup_animation_style)) }
+            item {
+                DesignerSegment(0, 1, "lab_popup_style") {
+                    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
+                        PopupAnimationStyle.entries.forEachIndexed { index, style ->
+                            ToggleButton(checked = settings.popupAnimationStyle == style,
+                                enabled = settings.animationsEnabled,
+                                onCheckedChange = { checked -> if (checked) actions.updateSettings {
+                                    it.copy(graceButton = it.graceButton.copy(popupAnimationStyle = style)) } },
+                                shapes = when (index) {
+                                    0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                                    PopupAnimationStyle.entries.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                                    else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                                },
+                                modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 48.dp)
+                                    .testTag("lab_popup_style_" + style.name),
+                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 10.dp)) {
+                                Text(stringResource(when (style) {
+                                    PopupAnimationStyle.Elastic -> R.string.lab_popup_style_elastic
+                                    PopupAnimationStyle.Smooth -> R.string.lab_popup_style_smooth
+                                    PopupAnimationStyle.Zoom -> R.string.lab_popup_style_zoom
+                                    PopupAnimationStyle.Slide -> R.string.lab_popup_style_slide
+                                }))
+                            }
+                        }
+                    }
+                }
             }
         }
     }

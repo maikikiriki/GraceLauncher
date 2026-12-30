@@ -1,6 +1,8 @@
 package com.galaxyrio.gracelauncher
 
 import androidx.compose.ui.geometry.Rect
+import com.galaxyrio.gracelauncher.data.PopupAnimationStyle
+import com.galaxyrio.gracelauncher.ui.overlays.popupFrame
 import com.galaxyrio.gracelauncher.ui.overlays.popupMorphFrame
 import org.junit.Assert.*
 import org.junit.Test
@@ -25,6 +27,19 @@ class PopupMorphGeometryTest {
         val end = popupMorphFrame(source, target, 1f, 24f)
         assertEquals(target, end.bounds)
         assertEquals(24f, end.radius, 0f)
+    }
+
+    @Test fun zoomStartsScaledDownAroundTheAnchorAndEndsAtTarget() {
+        val start = popupFrame(PopupAnimationStyle.Zoom, source, target, 0f, 24f, 48f)
+        assertEquals(source.center, start.bounds.center)
+        assertEquals(target.width * 0.55f, start.bounds.width, 0.01f)
+        assertEquals(target, popupFrame(PopupAnimationStyle.Zoom, source, target, 1f, 24f, 48f).bounds)
+    }
+
+    @Test fun slideStartsBelowTargetAndEndsAtTarget() {
+        val start = popupFrame(PopupAnimationStyle.Slide, source, target, 0f, 24f, 48f)
+        assertEquals(target.top + 48f, start.bounds.top, 0f)
+        assertEquals(target, popupFrame(PopupAnimationStyle.Slide, source, target, 1f, 24f, 48f).bounds)
     }
 
     @Test fun spatialSpringOvershootIsNotClampedAway() {

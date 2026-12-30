@@ -211,6 +211,12 @@
     <string name="settings_advanced">Avanzado</string>
     <string name="settings_lab">Laboratorio</string>
     <string name="lab_animation">Animación</string>
+    <string name="lab_popup_animation">Carpetas y ventanas</string>
+    <string name="lab_popup_animation_style">Estilo de apertura de carpetas y ventanas</string>
+    <string name="lab_popup_style_elastic">Elástica</string>
+    <string name="lab_popup_style_smooth">Suave</string>
+    <string name="lab_popup_style_zoom">Zoom</string>
+    <string name="lab_popup_style_slide">Deslizante</string>
     <string name="lab_swipe_sensitivity">Sensibilidad de deslizamiento</string>
     <string name="lab_swipe_sensitivity_summary" formatted="false">Los valores más altos facilitan la activación de los deslizamientos en la pantalla de inicio y del gesto de deslizar hacia abajo para cerrar la búsqueda. El 100 % mantiene los umbrales predeterminados de distancia y velocidad.</string>
     <string name="lab_double_tap_interval">Intervalo del doble toque</string>

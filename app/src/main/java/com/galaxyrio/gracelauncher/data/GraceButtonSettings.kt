@@ -25,6 +25,9 @@ enum class GraceButtonGesture(val storageKey: String) {
     }
 }
 
+/** Opening style for folder/popup windows (SwipeRevealPanel). */
+enum class PopupAnimationStyle { Elastic, Smooth, Zoom, Slide }
+
 data class GraceButtonTarget(
     val action: GraceButtonAction,
     val itemKey: String? = null,
@@ -49,6 +52,9 @@ data class GraceButtonSettings(
     val appListAnimationDurationMs: Int = 500,
     /** Home<->app-list return animation; 260 was the previous fixed tween. */
     val homeAnimationDurationMs: Int = 260,
+    /** Folder/popup opening; previously a Material expressive spring with no fixed duration. */
+    val popupAnimationDurationMs: Int = 200,
+    val popupAnimationStyle: PopupAnimationStyle = PopupAnimationStyle.Elastic,
     /** 100 keeps the normal distance and velocity thresholds. Higher is easier. */
     val swipeSensitivity: Int = 100,
     /** Home boundary pulls can require deliberate distance rather than fling velocity. */
@@ -101,6 +107,8 @@ data class GraceButtonSettings(
         put("searchAnimationDurationMs", searchAnimationDurationMs.coerceIn(100, 1500))
         put("appListAnimationDurationMs", appListAnimationDurationMs.coerceIn(100, 1500))
         put("homeAnimationDurationMs", homeAnimationDurationMs.coerceIn(100, 1500))
+        put("popupAnimationDurationMs", popupAnimationDurationMs.coerceIn(100, 1500))
+        put("popupAnimationStyle", popupAnimationStyle.name)
         put("swipeSensitivity", swipeSensitivity.coerceIn(50, 200))
         put("protectSwipeUp", protectSwipeUp)
         put("protectSwipeDown", protectSwipeDown)
@@ -134,6 +142,9 @@ data class GraceButtonSettings(
                 searchAnimationDurationMs = data.optInt("searchAnimationDurationMs", defaults.searchAnimationDurationMs).coerceIn(100, 1500),
                 appListAnimationDurationMs = data.optInt("appListAnimationDurationMs", defaults.appListAnimationDurationMs).coerceIn(100, 1500),
                 homeAnimationDurationMs = data.optInt("homeAnimationDurationMs", defaults.homeAnimationDurationMs).coerceIn(100, 1500),
+                popupAnimationDurationMs = data.optInt("popupAnimationDurationMs", defaults.popupAnimationDurationMs).coerceIn(100, 1500),
+                popupAnimationStyle = PopupAnimationStyle.entries.firstOrNull { it.name == data.optString("popupAnimationStyle") }
+                    ?: defaults.popupAnimationStyle,
                 swipeSensitivity = data.optInt("swipeSensitivity", defaults.swipeSensitivity).coerceIn(50, 200),
                 protectSwipeUp = data.optBoolean("protectSwipeUp", defaults.protectSwipeUp),
                 protectSwipeDown = data.optBoolean("protectSwipeDown", defaults.protectSwipeDown),

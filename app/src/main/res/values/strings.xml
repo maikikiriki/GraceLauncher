@@ -484,6 +484,12 @@
     <string name="lab_prefer_non_accessibility_summary">Open notifications and control center without accessibility access. If unsupported on your device, turn this off. Screen locking still requires accessibility access.</string>
     <string name="settings_debug">Debug</string>
     <string name="lab_animation">Animation</string>
+    <string name="lab_popup_animation">Folders and windows</string>
+    <string name="lab_popup_animation_style">Folder and window opening style</string>
+    <string name="lab_popup_style_elastic">Elastic</string>
+    <string name="lab_popup_style_smooth">Smooth</string>
+    <string name="lab_popup_style_zoom">Zoom</string>
+    <string name="lab_popup_style_slide">Slide</string>
     <string name="lab_swipe_sensitivity">Swipe sensitivity</string>
     <string name="lab_swipe_sensitivity_summary" formatted="false">Higher values make home-screen swipes and swiping down to close search easier to trigger. 100% keeps the default distance and speed thresholds.</string>
     <string name="lab_block_alphabet_back_swipe">Prevent back swipes on the A–Z list</string>

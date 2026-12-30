@@ -1,6 +1,10 @@
 package com.galaxyrio.gracelauncher.ui.overlays
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationSpec
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -50,6 +54,7 @@ import com.galaxyrio.gracelauncher.R
 import com.galaxyrio.gracelauncher.data.HomeLayout
 import com.galaxyrio.gracelauncher.data.LauncherApp
 import com.galaxyrio.gracelauncher.data.LauncherFolder
+import com.galaxyrio.gracelauncher.data.PopupAnimationStyle
 import com.galaxyrio.gracelauncher.data.PrivateSpaceFolderId
 import com.galaxyrio.gracelauncher.data.ShortcutResult
 import com.galaxyrio.gracelauncher.data.ShortcutStatus
@@ -243,6 +248,9 @@ fun ShortcutPopup(
         title = if (isFolder) app.label else stringResource(R.string.app_shortcuts),
         onDismiss = onDismiss,
         edgeToEdgeContent = true,
+        animationDurationMs = uiState.settings.graceButton.popupAnimationDurationMs,
+        animationStyle = uiState.settings.graceButton.popupAnimationStyle,
+        animationsEnabled = uiState.settings.graceButton.animationsEnabled,
     ) { maxListHeight ->
         if (selectedLayout != null) Box(Modifier.onSizeChanged { editingControlsHeight = with(density) { it.height.toDp() } }) {
             PopupWidgetControls(selectedLayout,
@@ -398,6 +406,9 @@ internal fun SwipeRevealPanel(
     title: String,
     onDismiss: () -> Unit,
     edgeToEdgeContent: Boolean = false,
+    animationDurationMs: Int = 200,
+    animationStyle: PopupAnimationStyle = PopupAnimationStyle.Elastic,
+    animationsEnabled: Boolean = true,
     content: @Composable ColumnScope.(maxListHeight: Dp) -> Unit,
 ) {
     val windowSize = LocalWindowInfo.current.containerSize
@@ -421,17 +432,29 @@ internal fun SwipeRevealPanel(
         // Launching an item or opening its details can remove the panel directly.
         onDispose { if (feedbackExpanded) haptics.performHapticFeedback(HapticFeedbackType.GestureEnd) }
     }
-    val spatial = remember(reveal) { Animatable(if (!reveal.animationsEnabled && reveal.expanded) 1f else 0f) }
+    val animate = reveal.animationsEnabled && animationsEnabled
+    val spatial = remember(reveal) { Animatable(if (!animate && reveal.expanded) 1f else 0f) }
     val effects = remember(reveal) { Animatable(spatial.value) }
-    val spatialSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
-    val effectsSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
-    LaunchedEffect(reveal, spatialSpec, effectsSpec) {
+    // Elastic: spring with a slight overshoot, stiffness mapped from the chosen
+    // duration so the slider still controls how fast it settles. Other styles
+    // are timed tweens. Previously this was the Material expressive spring,
+    // with no fixed duration, which felt slow to open.
+    val spatialSpec: AnimationSpec<Float> = remember(animationStyle, animationDurationMs) {
+        if (animationStyle == PopupAnimationStyle.Elastic) {
+            val seconds = animationDurationMs.coerceIn(100, 1500) / 1000f
+            spring(dampingRatio = 0.72f, stiffness = (2f * Math.PI.toFloat() / seconds).let { it * it })
+        } else tween(animationDurationMs.coerceIn(100, 1500), easing = FastOutSlowInEasing)
+    }
+    val effectsSpec: AnimationSpec<Float> = remember(animationDurationMs) {
+        tween((animationDurationMs.coerceIn(100, 1500) * 0.7f).roundToInt(), easing = FastOutSlowInEasing)
+    }
+    LaunchedEffect(reveal, spatialSpec, effectsSpec, animate) {
         snapshotFlow { reveal.expanded }.collect { expanded ->
             val destination = if (expanded) 1f else 0f
             // Let Animatable interrupt its previous animateTo. Cancelling the
             // owning effect on every target change would reset its velocity.
-            launch { if (reveal.animationsEnabled) effects.animateTo(destination, effectsSpec) else effects.snapTo(destination) }
-            launch { if (reveal.animationsEnabled) spatial.animateTo(destination, spatialSpec) else spatial.snapTo(destination) }
+            launch { if (animate) effects.animateTo(destination, effectsSpec) else effects.snapTo(destination) }
+            launch { if (animate) spatial.animateTo(destination, spatialSpec) else spatial.snapTo(destination) }
         }
     }
     val finishedClosing = !reveal.dragging && !reveal.expanded && !spatial.isRunning && spatial.value == 0f
@@ -494,7 +517,7 @@ internal fun SwipeRevealPanel(
             val top = (source.center.y - panel.height / 2f).roundToInt()
                 .coerceIn(margin, (constraints.maxHeight - panel.height - margin).coerceAtLeast(margin))
             val target = Rect(left.toFloat(), top.toFloat(), (left + panel.width).toFloat(), (top + panel.height).toFloat())
-            val frame = popupMorphFrame(source, target, spatial.value, 24.dp.toPx())
+            val frame = popupFrame(animationStyle, source, target, spatial.value, 24.dp.toPx(), 48.dp.toPx())
             val container = measurables[0].measure(Constraints.fixed(
                 frame.bounds.width.roundToInt().coerceAtLeast(1), frame.bounds.height.roundToInt().coerceAtLeast(1),
             ))

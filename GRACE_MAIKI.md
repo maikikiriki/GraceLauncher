@@ -33,3 +33,12 @@ Acumulados en la rama sin compilar; se genera APK cuando Maik lo pida.
   inicio↔lista; sin escudo a pantalla completa durante la animación, la
   página entrante acepta toques desde el primer instante y solo la saliente
   queda bloqueada, para no perder el toque rápido al volver a inicio.
+- Animación de carpetas y ventanas: deslizador «Carpetas y ventanas» en
+  Lab › Animación (100–1500 ms, defecto 200 ms; antes era el spring
+  expresivo de Material sin duración fija, que se sentía lento) y selector
+  de estilo de apertura: Elástica (defecto, spring con ligero overshoot
+  desde el origen, tipo iOS), Suave, Zoom y Deslizante. Se aplica a
+  carpetas y popups que comparten SwipeRevealPanel (carpetas, accesos
+  directos y selector de color de widget); las hojas de agenda/ajustes usan
+  otro mecanismo y no se ven afectadas. Con la animación general
+  desactivada en Lab, abren sin animación.
