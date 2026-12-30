@@ -44,6 +44,8 @@ class VoiceActionsTest {
         assertEquals(VoiceAction.WallpaperDarker, parseLocalVoiceCommand("fondo más oscuro"))
         assertEquals(VoiceAction.SetFeed(null, 30), parseLocalVoiceCommand("feed cada 30 minutos"))
         assertEquals(VoiceAction.SetFeed(false, null), parseLocalVoiceCommand("desactiva el feed"))
+        assertEquals(VoiceAction.SetFeed(true, null), parseLocalVoiceCommand("activa el feed"))
+        assertEquals(VoiceAction.SetAnimations(false), parseLocalVoiceCommand("desactiva las animaciones"))
         assertEquals(VoiceAction.Uninstall("tiktok"), parseLocalVoiceCommand("desinstala TikTok"))
         assertEquals(VoiceAction.Shizuku(ShizukuAppAction.Freeze, "tiktok"),
             parseLocalVoiceCommand("congela TikTok"))

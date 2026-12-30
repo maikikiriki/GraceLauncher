@@ -157,6 +157,13 @@ fun normalizeVoiceText(text: String): String =
     Normalizer.normalize(text.lowercase().trim(), Normalizer.Form.NFD)
         .replace(Regex("\\p{Mn}+"), "").replace(Regex("[¿?¡!.,]"), "").trim()
 
+/** On/off intent; "desactiva" must win over the "activa" inside it. */
+private fun voiceEnabledState(text: String): Boolean? = when {
+    Regex("\\b(desactiva|apaga|disable|turn off)\\b").containsMatchIn(text) -> false
+    Regex("\\b(activa|enciende|enable|turn on)\\b").containsMatchIn(text) -> true
+    else -> null
+}
+
 /** Offline rules (Spanish and English) used when no AI key is configured. */
 fun parseLocalVoiceCommand(raw: String): VoiceAction {
     val text = normalizeVoiceText(raw)
@@ -208,19 +215,15 @@ fun parseLocalVoiceCommand(raw: String): VoiceAction {
             hours != null -> hours * 60
             else -> null
         }
-        val enabled = when {
-            Regex("activa|enciende|enable|turn on").containsMatchIn(text) -> true
-            Regex("desactiva|apaga|disable|turn off").containsMatchIn(text) -> false
-            else -> null
-        }
+        val enabled = voiceEnabledState(text)
         if (interval != null && interval !in FeedIntervals) return VoiceAction.Unknown
         if (enabled != null || interval != null) return VoiceAction.SetFeed(enabled, interval)
     }
     if ("animaciones" in text || "animations" in text) {
-        return when {
-            Regex("activa|enciende|enable|turn on").containsMatchIn(text) -> VoiceAction.SetAnimations(true)
-            Regex("desactiva|apaga|disable|turn off").containsMatchIn(text) -> VoiceAction.SetAnimations(false)
-            else -> VoiceAction.Unknown
+        return when (voiceEnabledState(text)) {
+            true -> VoiceAction.SetAnimations(true)
+            false -> VoiceAction.SetAnimations(false)
+            null -> VoiceAction.Unknown
         }
     }
     if ("fondo" in text || "wallpaper" in text || "background" in text) {
