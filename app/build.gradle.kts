@@ -6,6 +6,12 @@ plugins {
     alias(libs.plugins.aboutlibraries)
 }
 
+// Stable signing for CI builds: the keystore and its passwords come from
+// GitHub secrets via environment variables, never from the repository.
+// Without them, debug builds keep the default ephemeral debug key.
+val graceMaikiKeystorePath = System.getenv("GRACE_MAIKI_KEYSTORE_PATH")
+val graceMaikiKeystore = graceMaikiKeystorePath?.let { file(it) }?.takeIf { it.isFile }
+
 android {
     namespace = "com.galaxyrio.gracelauncher"
     compileSdk = 37
@@ -21,7 +27,22 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        create("graceMaiki") {
+            storeFile = graceMaikiKeystore
+            storePassword = System.getenv("GRACE_MAIKI_KEYSTORE_PASSWORD")
+            keyAlias = System.getenv("GRACE_MAIKI_KEY_ALIAS")
+            keyPassword = System.getenv("GRACE_MAIKI_KEY_PASSWORD")
+            storeType = "PKCS12"
+        }
+    }
+
     buildTypes {
+        debug {
+            if (graceMaikiKeystore != null) {
+                signingConfig = signingConfigs.getByName("graceMaiki")
+            }
+        }
         release {
             optimization {
                 enable = true
