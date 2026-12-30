@@ -1574,4 +1574,19 @@
     <string name="gesture_area_extension">Extender la zona de gesto tras el nombre</string>
     <string name="gesture_area_preview">0 % es solo icono y nombre. 100 % es toda la fila. Entre medias, la zona se extiende por el espacio vacío tras el nombre.</string>
     <string name="gesture_area_preview_row">Nombre de la app</string>
+    <string name="shizuku_title">Shizuku</string>
+    <string name="shizuku_summary">Opcional: forzar detención, borrar caché y congelar apps desde su menú. Necesita la app Shizuku en marcha; apagado por defecto y sin nada en segundo plano.</string>
+    <string name="shizuku_status_not_installed">Shizuku no está instalado</string>
+    <string name="shizuku_status_not_running">Shizuku está instalado pero no en marcha. Arráncalo en la app Shizuku.</string>
+    <string name="shizuku_status_no_permission">Shizuku está en marcha pero aún no ha dado permiso</string>
+    <string name="shizuku_status_active">Shizuku está activo</string>
+    <string name="shizuku_request_permission">Pedir permiso</string>
+    <string name="shizuku_force_stop">Forzar detención</string>
+    <string name="shizuku_clear_cache">Borrar caché</string>
+    <string name="shizuku_freeze">Congelar</string>
+    <string name="shizuku_unfreeze">Descongelar</string>
+    <string name="shizuku_freeze_confirm">¿Congelar %1$s? Quedará deshabilitada hasta que la descongeles. Sus datos se conservan.</string>
+    <string name="shizuku_action_done">Hecho: %1$s</string>
+    <string name="shizuku_action_failed">No se ha podido. Comprueba que Shizuku está en marcha y con permiso en Ajustes › Avanzado › Shizuku.</string>
+    <string name="shizuku_not_active">Las acciones de Shizuku necesitan Shizuku en marcha y con permiso. Configúralo en Ajustes › Avanzado › Shizuku.</string>
 </resources>

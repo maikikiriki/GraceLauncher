@@ -21,6 +21,9 @@ import com.galaxyrio.gracelauncher.data.GraceButtonSettings
 import com.galaxyrio.gracelauncher.data.GraceButtonGesture
 import com.galaxyrio.gracelauncher.data.PopupAnimationStyle
 import com.galaxyrio.gracelauncher.platform.restartAfterRestore
+import com.galaxyrio.gracelauncher.platform.shizuku.ShizukuStatus
+import com.galaxyrio.gracelauncher.platform.shizuku.VistaShizuku
+import rikka.shizuku.Shizuku
 import com.galaxyrio.gracelauncher.ui.LauncherActions
 import com.galaxyrio.gracelauncher.ui.LauncherUiState
 import com.galaxyrio.gracelauncher.ui.components.labelRes
@@ -37,6 +40,44 @@ internal fun AdvancedSettings(onBack: () -> Unit,
             item {
                 SettingsActionItem(stringResource(R.string.lab_accessibility), null, 0, 1, "lab_open_accessibility",
                     leading = { LauncherIcon(LauncherSymbol.Settings) }) { navigate(SettingsPage.LabAccessibility) }
+            }
+            item { SettingsHeading(stringResource(R.string.shizuku_title)) }
+            item {
+                val context = LocalContext.current
+                var enabled by remember { mutableStateOf(VistaShizuku.isEnabled(context)) }
+                var status by remember(enabled) { mutableStateOf(VistaShizuku.status(context)) }
+                DisposableEffect(Unit) {
+                    val listener = Shizuku.OnRequestPermissionResultListener { _, _ ->
+                        status = VistaShizuku.status(context)
+                    }
+                    runCatching { Shizuku.addRequestPermissionResultListener(listener) }
+                    onDispose { runCatching { Shizuku.removeRequestPermissionResultListener(listener) } }
+                }
+                Column {
+                    SettingsToggleItem(stringResource(R.string.shizuku_title),
+                        stringResource(R.string.shizuku_summary), enabled, 0, 1, "shizuku_enabled") { value ->
+                        VistaShizuku.setEnabled(context, value)
+                        enabled = value
+                        status = VistaShizuku.status(context)
+                    }
+                    if (enabled) {
+                        val statusText = stringResource(when (status) {
+                            ShizukuStatus.NotInstalled -> R.string.shizuku_status_not_installed
+                            ShizukuStatus.NotRunning -> R.string.shizuku_status_not_running
+                            ShizukuStatus.NoPermission -> R.string.shizuku_status_no_permission
+                            ShizukuStatus.Active -> R.string.shizuku_status_active
+                            ShizukuStatus.Disabled -> R.string.shizuku_summary
+                        })
+                        Text(statusText, Modifier.padding(start = 4.dp, top = 8.dp),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (status == ShizukuStatus.NoPermission) {
+                            Spacer(Modifier.height(8.dp))
+                            SettingsActionItem(stringResource(R.string.shizuku_request_permission), null, 0, 1,
+                                "shizuku_request_permission") { VistaShizuku.requestPermission() }
+                        }
+                    }
+                }
             }
             item { SettingsHeading(stringResource(R.string.settings_debug)) }
             item {

@@ -1608,4 +1608,19 @@
     <string name="settings_grace_animation">Vista button animations</string>
     <string name="settings_gesture_tuning">Gesture sensitivity and accidental touch protection</string>
     <string name="settings_popup_tuning">Pop-up swipe distance and angle</string>
+    <string name="shizuku_title">Shizuku</string>
+    <string name="shizuku_summary">Optional: force stop, clear cache and freeze apps from their menu. Needs the Shizuku app running; off by default and nothing runs in the background.</string>
+    <string name="shizuku_status_not_installed">Shizuku is not installed</string>
+    <string name="shizuku_status_not_running">Shizuku is installed but not running. Start it in the Shizuku app.</string>
+    <string name="shizuku_status_no_permission">Shizuku is running but has not granted permission yet</string>
+    <string name="shizuku_status_active">Shizuku is active</string>
+    <string name="shizuku_request_permission">Request permission</string>
+    <string name="shizuku_force_stop">Force stop</string>
+    <string name="shizuku_clear_cache">Clear cache</string>
+    <string name="shizuku_freeze">Freeze</string>
+    <string name="shizuku_unfreeze">Unfreeze</string>
+    <string name="shizuku_freeze_confirm">Freeze %1$s? It will be disabled until you unfreeze it. Its data is kept.</string>
+    <string name="shizuku_action_done">Done: %1$s</string>
+    <string name="shizuku_action_failed">Could not do it. Check that Shizuku is running and permission is granted in Settings › Advanced › Shizuku.</string>
+    <string name="shizuku_not_active">Shizuku actions need Shizuku running with permission granted. Set it up in Settings › Advanced › Shizuku.</string>
 </resources>

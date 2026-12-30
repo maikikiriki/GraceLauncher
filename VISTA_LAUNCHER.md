@@ -107,3 +107,18 @@ Acumulados en la rama sin compilar; se genera APK cuando Maik lo pida.
   límite seguro contra datos corruptos, no de pantalla); el máximo que
   declare cada proveedor (maxResizeHeight) sigue aplicando. Alturas y
   posiciones se guardan como antes y solo se compone lo visible.
+- Shizuku opcional (apagado por defecto): interruptor y estado en Ajustes ›
+  Avanzado › Shizuku (no instalado / instalado sin arrancar / sin permiso /
+  activo), con botón para pedir permiso. Sin sondeo: se comprueba al abrir
+  ajustes y al usar una acción; el UserService se vincula solo durante la
+  acción (daemon desactivado). Con Shizuku activo, el menú de cada app
+  (Avanzado) ofrece Forzar detención, Borrar caché, Congelar (con
+  confirmación) y Descongelar, con mensaje de resultado o error. Vía
+  UserService AIDL propio que solo ejecuta argv fijos am/pm tras validar el
+  nombre de paquete en cliente y servidor; sin shell arbitrario desde la UI.
+  Solo usuario principal (0), sin desinstalar silencioso ni borrar datos en
+  esta fase. API oficial dev.rikka.shizuku:api/provider 13.1.5 (Maven
+  Central; licencia MIT de Shizuku-API; la app Shizuku es Apache-2.0 y no se
+  redistribuye). A verificar en dispositivo: arranque/permiso en el Fold,
+  «pm clear --cache-only» en su versión de Android y congelar/descongelar
+  una app de prueba.

@@ -59,6 +59,8 @@ android {
     }
     buildFeatures {
         compose = true
+        // VistaShizukuService AIDL (optional Shizuku app actions).
+        aidl = true
     }
     androidResources {
         // Map bundled fonts directly; variable weights share the same native
@@ -101,6 +103,9 @@ dependencies {
     implementation(libs.androidx.room.runtime)
     implementation(libs.material.kolor)
     implementation(libs.aboutlibraries.core)
+    // Optional Shizuku app actions (off by default; MIT API).
+    implementation(libs.shizuku.api)
+    implementation(libs.shizuku.provider)
     ksp(libs.androidx.room.compiler)
     testImplementation(libs.junit)
     androidTestImplementation(platform(libs.androidx.compose.bom))

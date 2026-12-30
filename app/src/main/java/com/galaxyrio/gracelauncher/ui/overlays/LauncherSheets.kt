@@ -27,6 +27,7 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -46,6 +47,9 @@ import com.galaxyrio.gracelauncher.data.WorkProfileFolderId
 import com.galaxyrio.gracelauncher.data.RecentlyInstalledFolderId
 import com.galaxyrio.gracelauncher.data.FolderPlacement
 import com.galaxyrio.gracelauncher.data.PopupItem
+import com.galaxyrio.gracelauncher.platform.shizuku.ShizukuAppAction
+import com.galaxyrio.gracelauncher.platform.shizuku.ShizukuStatus
+import com.galaxyrio.gracelauncher.platform.shizuku.VistaShizuku
 import com.galaxyrio.gracelauncher.ui.LauncherActions
 import com.galaxyrio.gracelauncher.ui.LauncherUiState
 import com.galaxyrio.gracelauncher.ui.components.AppIcon
@@ -303,6 +307,9 @@ private fun AppDetailsSheet(app: LauncherApp, actions: LauncherActions, onChange
     var rename by remember(app.key) { mutableStateOf(false) }
     var confirmDelete by remember(app.key) { mutableStateOf(false) }
     var placement by remember(app.key) { mutableStateOf(false) }
+    var confirmFreeze by remember(app.key) { mutableStateOf(false) }
+    var shizukuMessage by remember(app.key) { mutableStateOf<String?>(null) }
+    val shizukuScope = rememberCoroutineScope()
     val isRecent = app.folderId == RecentlyInstalledFolderId
     val folder = if (isRecent) uiState.recentlyInstalledFolder(stringResource(R.string.recently_installed))
         else uiState.folders.firstOrNull { it.id == app.folderId }
@@ -385,10 +392,76 @@ private fun AppDetailsSheet(app: LauncherApp, actions: LauncherActions, onChange
                             }
                         }) { actions.copyPackageName(app) }
                 }
+                if (folder == null && app.shortcut == null && app.user == null) {
+                    val context = LocalContext.current
+                    if (VistaShizuku.isEnabled(context)) {
+                        val status = remember(app.key) { VistaShizuku.status(context) }
+                        val doneText = stringResource(R.string.shizuku_action_done, app.label)
+                        val failedText = stringResource(R.string.shizuku_action_failed)
+                        fun runShizuku(action: ShizukuAppAction) {
+                            shizukuScope.launch {
+                                val code = VistaShizuku.run(context, action, app.packageName)
+                                shizukuMessage = if (code == 0) doneText else failedText
+                            }
+                        }
+                        if (status == ShizukuStatus.Active) {
+                            DetailsAction(LauncherSymbol.Delete, stringResource(R.string.shizuku_force_stop), "shizuku_force_stop") {
+                                runShizuku(ShizukuAppAction.ForceStop)
+                            }
+                            DetailsAction(LauncherSymbol.Delete, stringResource(R.string.shizuku_clear_cache), "shizuku_clear_cache") {
+                                runShizuku(ShizukuAppAction.ClearCache)
+                            }
+                            DetailsAction(LauncherSymbol.VisibilityOff, stringResource(R.string.shizuku_freeze), "shizuku_freeze") {
+                                confirmFreeze = true
+                            }
+                            DetailsAction(LauncherSymbol.Check, stringResource(R.string.shizuku_unfreeze), "shizuku_unfreeze") {
+                                runShizuku(ShizukuAppAction.Unfreeze)
+                            }
+                        } else {
+                            DetailsAction(LauncherSymbol.Info, stringResource(R.string.shizuku_title), "shizuku_not_active") {
+                                shizukuMessage = failedText
+                            }
+                            Text(stringResource(R.string.shizuku_not_active),
+                                Modifier.padding(start = DetailsContentInset, end = 8.dp, top = 4.dp, bottom = 8.dp),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
             }
         }
         HorizontalDivider(Modifier.padding(horizontal = DetailsContentInset).padding(top = 6.dp, bottom = 8.dp), thickness = 1.dp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
         DetailsAction(LauncherSymbol.Settings, stringResource(R.string.grace_settings), "grace_settings") { onChange(LauncherOverlay.Settings) }
+    }
+    if (confirmFreeze) {
+        val context = LocalContext.current
+        val doneText = stringResource(R.string.shizuku_action_done, app.label)
+        val failedText = stringResource(R.string.shizuku_action_failed)
+        AlertDialog(
+            onDismissRequest = { confirmFreeze = false },
+            shape = RoundedCornerShape(40.dp),
+            title = { Text(stringResource(R.string.shizuku_freeze)) },
+            text = { Text(stringResource(R.string.shizuku_freeze_confirm, app.label)) },
+            confirmButton = {
+                TextButton(modifier = Modifier.testTag("shizuku_confirm_freeze"), onClick = {
+                    confirmFreeze = false
+                    shizukuScope.launch {
+                        val code = VistaShizuku.run(context, ShizukuAppAction.Freeze, app.packageName)
+                        shizukuMessage = if (code == 0) doneText else failedText
+                    }
+                }) { Text(stringResource(R.string.shizuku_freeze)) }
+            },
+            dismissButton = { TextButton(onClick = { confirmFreeze = false }) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
+    shizukuMessage?.let { message ->
+        AlertDialog(
+            onDismissRequest = { shizukuMessage = null },
+            shape = RoundedCornerShape(40.dp),
+            title = { Text(stringResource(R.string.shizuku_title)) },
+            text = { Text(message) },
+            confirmButton = { TextButton(onClick = { shizukuMessage = null }) { Text(stringResource(R.string.done)) } },
+        )
     }
     if (rename) TextEntryDialog(
         title = renameTitle, initial = app.label,
