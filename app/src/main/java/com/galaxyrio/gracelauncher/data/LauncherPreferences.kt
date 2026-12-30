@@ -25,14 +25,9 @@ class LauncherPreferences(context: Context) {
 
     /** A launcher opt-in per extension. Switching it off must leave its settings activity accessible. */
     fun isExtensionEnabled(packageName: String): Boolean =
-        preferences.getBoolean("extension:$packageName", false) && (packageName != SearchPackage ||
-            app.searchInstallation() == preferences.getLong("extension:$packageName:install", -1))
+        preferences.getBoolean("extension:$packageName", false)
 
     fun setExtensionEnabled(packageName: String, enabled: Boolean) = preferences.edit {
-        if (packageName == SearchPackage) {
-            if (enabled) putLong("extension:$packageName:install", app.searchInstallation() ?: return@edit)
-            else remove("extension:$packageName:install")
-        }
         if (enabled) putBoolean("extension:$packageName", true) else remove("extension:$packageName")
     }
 

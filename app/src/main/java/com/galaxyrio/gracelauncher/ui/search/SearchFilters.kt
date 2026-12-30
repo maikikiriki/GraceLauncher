@@ -28,7 +28,7 @@ internal fun rememberSearchAccess(): SearchAccess {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val state by lifecycle.currentStateAsState()
     if (state != Lifecycle.State.RESUMED) return SearchAccess()
-    return remember(context) { SearchExtension(context).access() }.collectAsStateWithLifecycle(SearchAccess()).value
+    return remember(context) { BuiltInSearch(context).access() }.collectAsStateWithLifecycle(SearchAccess()).value
 }
 
 @Composable
@@ -53,7 +53,7 @@ internal fun SearchSettings.categories(access: SearchAccess, hasContacts: Boolea
             SearchCategory.Shortcuts -> shortcuts
             SearchCategory.Tools -> calculator || units || quickActions || (access.network && currency)
             SearchCategory.Files -> files && access.files
-            SearchCategory.Cloud -> cloud && access.cloud
+            SearchCategory.Cloud -> false // Cloud search is not built in yet.
             SearchCategory.Web -> internet
         }
     }

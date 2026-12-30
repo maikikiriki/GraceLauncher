@@ -4,7 +4,6 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.core.net.toUri
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -16,9 +15,6 @@ import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import java.net.URI
-
-internal const val FeedPackage = "com.galaxyrio.gracelauncher.feed"
-private val articles = "content://$FeedPackage.articles/articles".toUri()
 
 internal data class FeedArticle(
     val id: Long,
@@ -32,9 +28,7 @@ internal data class FeedArticle(
     val sampleBody: String? = null,
     val mediaVersion: Long = 0L,
     val inlineImages: List<InlineImage>? = null,
-) {
-    val uri: Uri get() = Uri.withAppendedPath(articles, id.toString())
-}
+)
 
 /** The built-in feed opens originals in the browser; no extension app is needed. */
 internal fun Context.openOriginal(article: FeedArticle): Boolean {

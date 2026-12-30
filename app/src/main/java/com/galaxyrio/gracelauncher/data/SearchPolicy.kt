@@ -2,10 +2,6 @@ package com.galaxyrio.gracelauncher.data
 
 private val privateTerm = Regex("""@|[/\\]|^\s*[+()\d][()\d .:\-]*$|\.(?:[a-zA-Z]{1,8}|7z)\s*$""")
 
-internal fun allowCloudLookup(text: String): Boolean =
-    text.length >= 2 && '@' !in text && "://" !in text && !text.startsWith('/') &&
-        !text.all { it.isDigit() || it in "+():- ./" } && !SearchTools.isCurrencyQuery(text)
-
 /** Explicit web searches are allowed to include things we never auto-complete in All. */
 internal fun allowSuggestions(
     text: String, category: SearchCategory, localComplete: Boolean, hasMatches: Boolean,

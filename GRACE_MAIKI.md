@@ -8,10 +8,15 @@ original, calendario cada hora por defecto, desenfoque desactivado por defecto
 (segundos ya venían desactivados), pantalla de widgets sin componer hasta visitarla,
 y tamaño/márgenes de texto independientes para inicio y lista.
 
-Extensiones: Feed/Search se siguen buscando por sus paquetes originales
-`com.galaxyrio.gracelauncher.feed/search`. Al firmarse Grace Maiki con otra clave,
-la marca "oficial" por firma coincidente no se cumplirá y los proveedores de las
-extensiones podrían rechazar el acceso; pendiente de comprobar en el dispositivo.
+Feed y Search integrados: Grace Maiki ya no usa las apps externas Grace Feed
+ni Grace Search (sus proveedores rechazaban al fork por paquete/firma). El
+feed RSS/Atom y la búsqueda de archivos/sugerencias/divisas son internos;
+las apps aparte ya no hacen falta y Maik puede desinstalarlas cuando pruebe
+la APK. El sistema genérico de extensiones de terceros se mantiene, pero
+excluye expresamente esos dos paquetes. Permisos nuevos: INTERNET (el
+original no lo tenía; solo fuentes configuradas y opciones de búsqueda que
+Maik active) y medios (solo al activar la búsqueda de archivos, sin acceso
+a todos los archivos).
 
 ## Cambios acumulados pendientes de APK
 
@@ -42,3 +47,21 @@ Acumulados en la rama sin compilar; se genera APK cuando Maik lo pida.
   directos y selector de color de widget); las hojas de agenda/ajustes usan
   otro mecanismo y no se ven afectadas. Con la animación general
   desactivada en Lab, abren sin animación.
+
+- Feed integrado propio (sin Grace Feed): fuentes RSS/Atom editables en
+  Ajustes › Pantalla de feed › Fuentes (añadir/editar/borrar), importar
+  OPML, artículos con lector y apertura en navegador, refresco manual y al
+  abrir la página solo si la caché supera el intervalo (defecto 30 min),
+  sin sondeo continuo ni WorkManager. Parser XML propio sin entidades
+  externas (DOCTYPE rechazado), descarga acotada a 2 MB por fuente.
+  Limitaciones: sin imágenes de artículos ni iconos de fuente (inicial),
+  sin cuentas FreshRSS/Google Reader (fase siguiente si Maik la quiere).
+- Search integrado propio (sin Grace Search): archivos locales por
+  MediaStore (fotos, vídeos, audios y descargas; permiso de medios solo al
+  activar la opción, sin MANAGE_EXTERNAL_STORAGE), sugerencias web
+  opcionales desactivadas por defecto (Google/Bing/DuckDuckGo directos) y
+  conversión de divisas con tipos BCE vía Frankfurter, solo al buscar una
+  divisa. Sin búsqueda en la nube WebDAV/Nextcloud (no simulada; fase
+  siguiente si Maik la quiere). Ajustes antiguos se leen de forma tolerante:
+  la opción de nube guardada se ignora y las sugerencias quedan apagadas
+  salvo que estuvieran activadas expresamente en el ajuste nuevo.

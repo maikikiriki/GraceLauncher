@@ -1,8 +1,5 @@
 package com.galaxyrio.gracelauncher.ui.search
 
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.os.Build
 import android.text.format.DateFormat
 import android.text.format.Formatter
 import android.widget.Toast
@@ -12,7 +9,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
@@ -27,7 +23,6 @@ import com.galaxyrio.gracelauncher.data.SearchFile
 import com.galaxyrio.gracelauncher.data.localBoundary
 import com.galaxyrio.gracelauncher.platform.SearchLauncher
 import com.galaxyrio.gracelauncher.ui.theme.LocalLauncherAppearance
-import kotlinx.coroutines.launch
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
@@ -55,28 +50,6 @@ internal fun ContactActions(number: String, tag: String, onLaunched: () -> Unit)
 }
 
 @Composable
-internal fun CopyAddressButton(tag: String, address: suspend () -> String?) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val label = stringResource(R.string.search_copy_address)
-    IconButton(modifier = Modifier.testTag("$tag:copy"), onClick = {
-        scope.launch {
-            val value = address()
-            val copied = value != null && runCatching {
-                val clipboard = checkNotNull(context.getSystemService(ClipboardManager::class.java))
-                clipboard.setPrimaryClip(ClipData.newPlainText(label, value))
-            }.isSuccess
-            if (!copied || Build.VERSION.SDK_INT < 33) {
-                val message = if (copied) R.string.package_name_copied else R.string.search_copy_failed
-                Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
-            }
-        }
-    }) {
-        Icon(painterResource(R.drawable.search_copy), label, tint = LocalLauncherAppearance.current.text)
-    }
-}
-
-@Composable
 internal fun eventSubtitle(event: ScheduleEvent): String {
     val locale = LocalConfiguration.current.locales[0]
     val zone = ZoneId.systemDefault()
@@ -95,6 +68,5 @@ internal fun fileSubtitle(file: SearchFile): String {
         file.size >= 0 -> Formatter.formatShortFileSize(LocalContext.current, file.size)
         else -> null
     }
-    return listOfNotNull(if (file.source == "cloud") stringResource(R.string.search_cat_cloud) else null,
-        file.folder.takeIf(String::isNotBlank), size).joinToString(" · ")
+    return listOfNotNull(file.folder.takeIf(String::isNotBlank), size).joinToString(" · ")
 }

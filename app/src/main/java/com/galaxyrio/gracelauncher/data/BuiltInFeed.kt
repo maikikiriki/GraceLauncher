@@ -153,15 +153,18 @@ internal object FeedParser {
 }
 
 /** Bounded download: only http(s), 2 MB cap, short timeouts, no cookies. */
-internal fun downloadFeed(url: String): ByteArray? {
+internal fun downloadFeed(url: String): ByteArray? =
+    downloadBytes(url, "application/rss+xml, application/atom+xml, application/xml, text/xml")
+
+internal fun downloadBytes(url: String, accept: String): ByteArray? {
     val target = webLink(url) ?: return null
     val connection = runCatching { URL(target).openConnection() as HttpURLConnection }.getOrNull() ?: return null
     return try {
         connection.connectTimeout = 10_000
         connection.readTimeout = 15_000
         connection.instanceFollowRedirects = true
-        connection.setRequestProperty("User-Agent", "GraceMaiki/1.0 (built-in feed reader)")
-        connection.setRequestProperty("Accept", "application/rss+xml, application/atom+xml, application/xml, text/xml")
+        connection.setRequestProperty("User-Agent", "GraceMaiki/1.0")
+        connection.setRequestProperty("Accept", accept)
         if (connection.responseCode !in 200..299) return null
         connection.inputStream.use { stream ->
             val output = java.io.ByteArrayOutputStream()

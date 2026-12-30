@@ -43,7 +43,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.galaxyrio.gracelauncher.R
-import com.galaxyrio.gracelauncher.data.FeedPackage
 import com.galaxyrio.gracelauncher.data.IconDesign
 import com.galaxyrio.gracelauncher.data.icons.IconDominantColor
 import com.galaxyrio.gracelauncher.data.launcherIconColors
@@ -86,15 +85,11 @@ internal fun ExtensionsSettings(uiState: LauncherUiState, actions: LauncherActio
                 itemsIndexed(extensions, key = { _, extension -> extension.packageName }) { index, extension ->
                     val pkg = extension.packageName
                     var enabled by remember(pkg) { mutableStateOf(preferences.isExtensionEnabled(pkg)) }
-                    val checked = if (pkg == FeedPackage) uiState.settings.feedScreen.enabled else enabled
-                    ExtensionItem(extension, index, extensions.size, checked,
+                    ExtensionItem(extension, index, extensions.size, enabled,
                         design = design, paletteStyle = uiState.settings.paletteStyle,
                         onToggle = { value ->
-                            if (pkg == FeedPackage) actions.updateFeed { copy(enabled = value) }
-                            else {
-                                preferences.setExtensionEnabled(pkg, value)
-                                enabled = value
-                            }
+                            preferences.setExtensionEnabled(pkg, value)
+                            enabled = value
                         }, onOpen = {
                             if (!context.openExtensionSettings(extension)) {
                                 Toast.makeText(context, R.string.extensions_open_error, Toast.LENGTH_SHORT).show()
@@ -113,7 +108,7 @@ internal fun ExtensionItem(
     onToggle: (Boolean) -> Unit, onOpen: () -> Unit,
 ) {
     val tag = "extension:${extension.packageName}"
-    val summary = if (extension.official) null else stringResource(R.string.extensions_unofficial)
+    val summary = stringResource(R.string.extensions_unofficial)
     SettingsActionItem(extension.label, summary, index, count, tag,
         leading = { ExtensionIcon(extension, design, paletteStyle, Modifier.size(40.dp).testTag("${tag}_icon")) },
         trailing = {

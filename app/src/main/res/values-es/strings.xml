@@ -514,6 +514,8 @@
     <string name="search_contacts_permission">Permite el acceso a los contactos en la configuración de Android para buscar contactos.</string>
     <string name="search_unnamed_contact">Contacto sin nombre</string>
     <string name="search_files">Buscar archivos</string>
+    <string name="search_files_summary">Busca por nombre fotos, vídeos, audios y descargas de este dispositivo. Necesita el permiso de medios, que solo se pide al activarlo.</string>
+    <string name="search_files_permission">Sin el permiso de medios, la búsqueda de archivos no puede mirar tus archivos.</string>
     <string name="search_fuzzy">Búsqueda difusa</string>
     <string name="search_fuzzy_summary">Emparejar iniciales y letras no consecutivas</string>
     <string name="search_internet_setting">Buscar en Internet</string>
@@ -1532,7 +1534,7 @@
     <string name="search_cat_files">Archivos</string>
     <string name="search_cat_cloud">Nube</string>
     <string name="search_cat_web">Web</string>
-    <string name="search_plugin_files_summary">Buscar archivos y carpetas en este dispositivo</string>
+    <string name="search_plugin_files_summary">Busca por nombre fotos, vídeos, audios y descargas de este dispositivo. Necesita el permiso de medios, que solo se pide al activarlo.</string>
     <string name="search_web_suggestions">Sugerencias web</string>
     <string name="search_web_summary">Envía tu consulta al proveedor de sugerencias cuando no haya coincidencias locales o cuando esté seleccionada la opción Web</string>
     <string name="search_web_disabled">Activa la búsqueda en Internet para obtener sugerencias</string>
@@ -1540,7 +1542,7 @@
     <string name="search_web_follow">Utiliza un motor de búsqueda</string>
     <string name="search_web_unsupported">No hay sugerencias para este motor. Elige un proveedor.</string>
     <string name="search_currency">Conversión de divisas</string>
-    <string name="search_currency_summary">Utiliza los tipos de referencia del BCE de Grace Search</string>
+    <string name="search_currency_summary">Convierte divisas con los tipos de referencia del BCE (por ejemplo: 10 eur a usd). Los tipos solo se descargan al buscar una divisa.</string>
     <string name="search_cloud">Búsqueda de archivos en la nube</string>
     <string name="search_cloud_summary">Envía búsquedas a tu servidor en la nube autorizado para encontrar archivos</string>
     <string name="search_cloud_failed">Búsqueda en la nube no disponible. Comprueba tu conexión y tu autorización en Grace Search.</string>

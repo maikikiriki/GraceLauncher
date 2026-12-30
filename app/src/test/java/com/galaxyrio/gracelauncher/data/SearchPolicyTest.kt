@@ -6,23 +6,6 @@ import org.junit.Test
 
 class SearchPolicyTest {
 
-    @Test fun onlyCopyAddressesMatchingTheSelectedFileSource() {
-        val cloud = SearchFile("cloud", "token", "文件.txt", "Cloud · /docs", "text/plain", 4, 0, false)
-        assertFalse(cloud.canCopy)
-        assertTrue(cloud.acceptsAddress("https://files.example.org/f/123"))
-        assertTrue(cloud.acceptsAddress("http://127.0.0.1:8800/dav/%E6%96%87%E4%BB%B6.txt"))
-        for (bad in listOf("file:///path", "intent://server/", "/local", "https:///missing-host",
-            "https://user:pass@example.org/f/123", "https://files.example.org/file?token=secret",
-            "https://files.example.org/\nnew-line", "https://files.example.org/" + "x".repeat(16384))) {
-            assertFalse(cloud.acceptsAddress(bad))
-        }
-        val local = cloud.copy(source = "files")
-        assertTrue(local.acceptsAddress("/storage/emulated/0/Download/文件 1.txt"))
-        assertFalse(local.acceptsAddress("Download/文件.txt"))
-        assertFalse(local.acceptsAddress("//files.example.org/file"))
-        assertFalse(local.acceptsAddress("https://files.example.org/file"))
-    }
-
     @Test fun suggestionsRequireAnExplicitWebFilterOrConfirmedLocalMiss() {
         val all = SearchCategory.All
         assertFalse(allowSuggestions("grace", all, false, false))
@@ -34,8 +17,6 @@ class SearchPolicyTest {
         for (text in listOf("12345678", "+86 130-1234", "hey@example.org", "Documents/a", "a.pdf", "https://example.com")) {
             assertFalse(text, allowSuggestions(text, all, true, false))
         }
-        assertFalse(allowCloudLookup("10 USD to CNY"))
-        assertTrue(allowCloudLookup("contract.pdf"))
     }
 
     @Test fun searchesOnlyTheSnapshotAndPreservesRecurringOccurrences() {

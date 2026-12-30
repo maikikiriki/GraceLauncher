@@ -52,7 +52,7 @@ data class FeedScreenSettings(
     }.toString()
 
     companion object {
-        // Zero follows Grace Feed's local change notifications.
+        // Zero means the built-in 30-minute default.
         internal val SyncIntervalOptions = listOf(0, 15, 30, 60, 180, 360, 720, 1440)
         private fun normalizedInterval(minutes: Int) = if (minutes in SyncIntervalOptions) minutes else 0
 
