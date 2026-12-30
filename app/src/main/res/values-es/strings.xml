@@ -1524,6 +1524,8 @@
     <string name="extensions_unofficial">Versión no oficial</string>
     <string name="feed_direct_original">Abrir el original directamente</string>
     <string name="feed_direct_original_hint">Omite la vista de lectura cuando un artículo incluya un enlace al original.</string>
+    <string name="feed_translate_spanish">Traducir al español</string>
+    <string name="feed_translate_spanish_hint">Los títulos y resúmenes en otros idiomas se traducen en el dispositivo. El texto nunca sale del móvil; el modelo de cada idioma (unos 30 MB) se descarga una vez por Wi-Fi.</string>
     <string name="feed_original_method">Abrir originales con</string>
     <string name="feed_original_method_feed">Vista Feed</string>
     <string name="feed_original_method_browser">Navegador</string>

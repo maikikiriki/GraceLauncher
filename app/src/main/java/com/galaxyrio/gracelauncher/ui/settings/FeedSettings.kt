@@ -33,7 +33,7 @@ internal fun FeedSettings(uiState: LauncherUiState, actions: LauncherActions, ba
     )
     SettingsScaffold(stringResource(R.string.settings_feed_screen), "feed_screen_settings", back) { padding ->
         SettingsList(padding) {
-            val count = 5
+            val count = 6
             item {
                 SettingsFeatureBanner(stringResource(R.string.feed_enable), feed.enabled, "feed_screen_enabled") { value ->
                     actions.updateFeed { copy(enabled = value) }
@@ -60,6 +60,14 @@ internal fun FeedSettings(uiState: LauncherUiState, actions: LauncherActions, ba
                     feed.directOpenOriginal, 3, count, "feed_direct_original",
                     leading = { SettingsIcon(R.drawable.ms_open_in_new) }) { value ->
                     actions.updateFeed { copy(directOpenOriginal = value) }
+                }
+            }
+            item {
+                SettingsToggleItem(stringResource(R.string.feed_translate_spanish),
+                    stringResource(R.string.feed_translate_spanish_hint),
+                    feed.translateToSpanish, 4, count, "feed_translate_spanish",
+                    leading = { SettingsIcon(R.drawable.ms_language) }) { value ->
+                    actions.updateFeed { copy(translateToSpanish = value) }
                 }
             }
             animatedSettingsItem("feed_sync_frequency") {

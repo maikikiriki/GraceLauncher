@@ -1089,6 +1089,8 @@
     <string name="feed_swipe_hint">Use a gesture or the Vista Button to open the feed.</string>
     <string name="feed_direct_original">Open original directly</string>
     <string name="feed_direct_original_hint">Skip the reader when an article has a link to the original.</string>
+    <string name="feed_translate_spanish">Translate to Spanish</string>
+    <string name="feed_translate_spanish_hint">Titles and excerpts in other languages are translated on the device. The text never leaves your phone; each language model (about 30 MB) downloads once over Wi-Fi.</string>
     <string name="feed_original_method">Open originals with</string>
     <string name="feed_original_method_feed">Vista Feed</string>
     <string name="feed_original_method_browser">Browser</string>

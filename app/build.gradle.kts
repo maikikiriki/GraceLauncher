@@ -108,6 +108,9 @@ dependencies {
     implementation(libs.shizuku.provider)
     // Encrypted storage for the user's own voice-AI API key (Keystore).
     implementation(libs.androidx.security.crypto)
+    // On-device feed translation to Spanish (ML Kit; models download on demand).
+    implementation(libs.mlkit.translate)
+    implementation(libs.mlkit.language.id)
     ksp(libs.androidx.room.compiler)
     testImplementation(libs.junit)
     androidTestImplementation(platform(libs.androidx.compose.bom))

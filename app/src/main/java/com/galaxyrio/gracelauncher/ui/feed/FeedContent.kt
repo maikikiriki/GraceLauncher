@@ -432,10 +432,18 @@ internal fun FeedCard(article: FeedArticle, settings: FeedScreenSettings, intera
     index: Int = 0, count: Int = 1) {
     val context = LocalContext.current
     val colors = MaterialTheme.colorScheme
+    // Automatic on-device translation to Spanish; the original shows until
+    // (and unless) a translation arrives, so nothing ever blocks the list.
+    val translated by produceState<TranslatedFeedText?>(null, article.id, article.title,
+        article.summary, settings.translateToSpanish) {
+        if (settings.translateToSpanish && article.sampleBody == null)
+            value = FeedTranslator.translate(context, article.title, article.summary)
+    }
+    val shownArticle = translated?.let { article.copy(title = it.title, summary = it.summary) } ?: article
     var bounds by remember { mutableStateOf(Rect.Zero) }
     var origin by remember(article.id, interactive) { mutableStateOf<Rect?>(null) }
     val title = FeedText.Title !in settings.hidden
-    val excerpt = FeedText.Summary !in settings.hidden && article.summary.isNotBlank()
+    val excerpt = FeedText.Summary !in settings.hidden && shownArticle.summary.isNotBlank()
     val source = FeedText.Source !in settings.hidden
     val time = FeedText.Time !in settings.hidden && (article.published > 0 || article.sampleBody != null)
     val cover = settings.showCover && article.image
@@ -463,16 +471,16 @@ internal fun FeedCard(article: FeedArticle, settings: FeedScreenSettings, intera
             if (showTitle || excerpt || cover) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     if (showTitle)
-                        Text(article.title, style = settings.style(FeedText.Title, FontWeight.SemiBold, 1.28f),
+                        Text(shownArticle.title, style = settings.style(FeedText.Title, FontWeight.SemiBold, 1.28f),
                             maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    if (excerpt) Text(article.summary, style = settings.style(FeedText.Summary), color = colors.onSurfaceVariant,
+                    if (excerpt) Text(shownArticle.summary, style = settings.style(FeedText.Summary), color = colors.onSurfaceVariant,
                         maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
                 if (cover) FeedImage(article, Modifier.size(settings.coverSize.dp).clip(RoundedCornerShape(18.dp)), interactive)
             }
         }
     }
-    origin?.let { ArticleDialog(article, settings, it) { origin = null } }
+    origin?.let { ArticleDialog(shownArticle, settings, it) { origin = null } }
 }
 
 @Composable

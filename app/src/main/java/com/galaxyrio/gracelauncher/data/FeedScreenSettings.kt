@@ -29,6 +29,9 @@ data class FeedScreenSettings(
     val categories: List<String> = emptyList(),
     // null = every category, "" = sources without a category, else its name.
     val selectedCategory: String? = null,
+    // On-device ML Kit translation of titles/excerpts to Spanish; the text
+    // never leaves the phone, so it is on by default (models via Wi-Fi).
+    val translateToSpanish: Boolean = true,
 ) {
     /** Declared categories plus any a source already carries, sorted. */
     val allCategories: List<String>
@@ -68,6 +71,7 @@ data class FeedScreenSettings(
         } })
         put("categories", JSONArray(allCategories))
         selectedCategory?.let { put("selectedCategory", it) }
+        put("translateToSpanish", translateToSpanish)
     }.toString()
 
     companion object {
@@ -125,6 +129,7 @@ data class FeedScreenSettings(
                 }.orEmpty(),
                 selectedCategory = if (data.has("selectedCategory"))
                     data.optString("selectedCategory").trim().take(60) else null,
+                translateToSpanish = data.optBoolean("translateToSpanish", true),
             )
         }.getOrDefault(FeedScreenSettings())
     }

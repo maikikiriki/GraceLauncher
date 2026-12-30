@@ -40,6 +40,20 @@ a todos los archivos).
 
 Acumulados en la rama sin compilar; se genera APK cuando Maik lo pida.
 
+- Traducción automática del Feed al español: interruptor «Traducir al
+  español» en Ajustes › Pantalla de feed, activado por defecto. Detecta el
+  idioma de cada artículo y traduce título y resumen mostrados (también en
+  el lector; el cuerpo completo sigue en el idioma original) solo si no
+  están ya en español. Vía elegida: ML Kit Translate + Language ID en el
+  dispositivo (com.google.mlkit:translate 17.0.3 y language-id 17.0.6,
+  SDK propietario gratuito bajo los términos de ML Kit, no código
+  abierto): el texto nunca sale del móvil, frente a un servicio externo
+  que lo enviaría fuera. El modelo de cada idioma (unos 30 MB) se descarga
+  una vez y solo por Wi-Fi; después traduce sin conexión. Caché por
+  artículo en disco sin copia (máx. 500) y en memoria, máximo dos
+  traducciones a la vez; si el modelo aún no está, se ve el original y se
+  reintenta más tarde. Idiomas que ML Kit no soporta quedan en original.
+
 - Botón Vista por página: en Ajustes › Botón Vista › Posición y tamaño,
   «Mostrar en» pasa a cuatro interruptores independientes —Pantalla de
   inicio (activado por defecto), Lista de aplicaciones, Pantalla del
