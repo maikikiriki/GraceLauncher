@@ -1,6 +1,7 @@
 package com.galaxyrio.gracelauncher
 
 import com.galaxyrio.gracelauncher.data.AlphabetAppearance
+import com.galaxyrio.gracelauncher.data.AlphabetRailLayout
 import com.galaxyrio.gracelauncher.data.IconShape
 import com.galaxyrio.gracelauncher.ui.components.alphabetDriftAt
 import com.galaxyrio.gracelauncher.ui.components.alphabetIndexAt
@@ -124,6 +125,21 @@ class AlphabetAppearanceTest {
         assertEquals(5, alphabetIndexAt(900f, 300f, 6))
         assertEquals(0, alphabetIndexAt(90f, 0f, 0))
         assertEquals(0f, alphabetDriftAt(-90f, 0f, -40f, true), 0f)
+    }
+
+    @Test fun touchHeightDefaultsToFullHeightAndShrinksAroundTheRailCentre() {
+        val rail = AlphabetRailLayout(280f, 400f)
+        val full = AlphabetAppearance().touchLayout(800f, rail)
+        assertEquals(0f, full.topDp, .001f)
+        assertEquals(800f, full.heightDp, .001f)
+        val half = AlphabetAppearance(touchHeightPercent = 50).touchLayout(800f, rail)
+        assertEquals(400f, half.heightDp, .001f)
+        assertEquals(480f, half.topDp + half.heightDp / 2f, .001f)
+        assertEquals(30, AlphabetAppearance(touchHeightPercent = 1).normalized().touchHeightPercent)
+        assertEquals(100, AlphabetAppearance(touchHeightPercent = 500).normalized().touchHeightPercent)
+        // A rail near an edge keeps the zone inside the viewport.
+        val edge = AlphabetAppearance(touchHeightPercent = 50).touchLayout(800f, AlphabetRailLayout(0f, 100f))
+        assertEquals(0f, edge.topDp, .001f)
     }
 
     @Test fun driftAndSelectionScaleWithPreviewOrDisplayDensity() {

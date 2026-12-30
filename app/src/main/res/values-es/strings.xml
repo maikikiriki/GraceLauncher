@@ -882,6 +882,7 @@
     <string name="list_preview_notification_text">Este es un mensaje de prueba para comprobar cómo se muestran las notificaciones.</string>
     <string name="alphabet_touch_area">Mostrar área táctil</string>
     <string name="alphabet_touch_width">Ancho de toque derecho</string>
+    <string name="alphabet_touch_height">Alto de la zona táctil</string>
     <string name="calendar_reading">Datos del calendario</string>
     <string name="calendar_read_days">Días para leer con anticipación</string>
     <plurals name="calendar_days_value">

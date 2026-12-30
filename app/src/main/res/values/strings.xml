@@ -1308,6 +1308,7 @@
     <string name="list_symbol_horizontal_offset">Symbol horizontal offset</string>
     <string name="alphabet_touch_area">Show touch area</string>
     <string name="alphabet_touch_width">Right touch width</string>
+    <string name="alphabet_touch_height">Touch area height</string>
     <string name="clock_primary_region">Primary region</string>
     <string name="clock_secondary_region">Secondary region</string>
     <string name="clock_tertiary_region">Tertiary region</string>
