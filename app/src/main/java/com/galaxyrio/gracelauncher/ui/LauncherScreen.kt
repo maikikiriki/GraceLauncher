@@ -1115,9 +1115,11 @@ internal fun LauncherScreen(
         }
     }
 
-    LaunchedEffect(drawerOpen, instantButtonEntrance, drawerTransition != null) {
-        if (instantButtonEntrance || drawerTransition != null) homeListMotion.snapTo(drawerOpen)
-        else homeListMotion.animateTo(drawerOpen)
+    LaunchedEffect(drawerOpen, instantButtonEntrance, drawerTransition != null,
+        uiState.settings.graceButton.animationsEnabled, uiState.settings.graceButton.homeAnimationDurationMs) {
+        if (instantButtonEntrance || drawerTransition != null || !uiState.settings.graceButton.animationsEnabled)
+            homeListMotion.snapTo(drawerOpen)
+        else homeListMotion.animateTo(drawerOpen, uiState.settings.graceButton.homeAnimationDurationMs)
     }
     val primary = MaterialTheme.colorScheme.primary
     val colorScheme = MaterialTheme.colorScheme
@@ -1402,8 +1404,9 @@ internal fun LauncherScreen(
           uiState.settings.wallpaperDimAmount.coerceIn(0, 100) / 100f else dimAlpha
       Box(Modifier.fillMaxSize().graceReveal(drawerTransition.takeUnless { wallpaperEffectsOnHome }, reveal = true)
           .background(wallpaperTint.copy(alpha = revealDimAlpha)))
+      val baseInputEnabled = !fullScreen && !editingHeight && drawerBackProgress == 0f && buttonTransition == null
       CompositionLocalProvider(LocalFontShadowEnabled provides true,
-          LocalLauncherInputEnabled provides (!fullScreen && !editingHeight && drawerBackProgress == 0f && buttonTransition == null)) {
+          LocalLauncherInputEnabled provides baseInputEnabled) {
       BoxWithConstraints(
         // Settings can reveal this retained page during a predictive root back.
         // It remains non-interactive and absent from accessibility while covered.
@@ -1460,7 +1463,8 @@ internal fun LauncherScreen(
             !drawerOpen && overlay == null && !editingHeight && !editingWidgetScreen && !editingHomeContent &&
             buttonTransition == null && !systemActionAccess
         val pageFling = PagerDefaults.flingBehavior(homePager)
-        CompositionLocalProvider(LocalHomeAnimationTarget provides true, LocalNotificationShadeBlur provides shadeBlur.takeUnless { drawerOpen }) {
+        CompositionLocalProvider(LocalHomeAnimationTarget provides true, LocalNotificationShadeBlur provides shadeBlur.takeUnless { drawerOpen },
+            LocalLauncherInputEnabled provides (baseInputEnabled && !drawerOpen)) {
           HorizontalPager(
             // At most three pages. Keep the feed's loaded cards and scroll
             // position across a visit to Widgets, two pages away.
@@ -1573,6 +1577,7 @@ internal fun LauncherScreen(
 
         // One complete list and one scroll state for both held and released
         // views. Content padding anchors headings without reserving a viewport.
+        CompositionLocalProvider(LocalLauncherInputEnabled provides (baseInputEnabled && listVisible)) {
         AppDrawerScreen(
             model = model,
             folderApps = remember(uiState, workFolder, privateFolder, recentFolder) {
@@ -1626,6 +1631,7 @@ internal fun LauncherScreen(
                 .padding(start = if (appsOnRight) halfWidth else 0.dp)
                 .statusBarContentFade(),
         )
+        }
 
         if (appsOnRight && pagingEnabled && outerMargin > 0.dp) {
             // The pinned drawer is outside the pager. Share both native scroll states only
@@ -1636,16 +1642,9 @@ internal fun LauncherScreen(
                 .scrollable(drawerState, Orientation.Vertical, reverseDirection = true, enabled = selectedLetter == null))
         }
 
-        // Outgoing pages remain drawn until their exit finishes, but cannot launch
-        // apps accidentally. The persistent alphabet rail stays above this shield,
-        // so a held scrub can continue or reverse the transition.
-        if (homeListMotion.isRunning && drawerTransition == null) {
-            Box(Modifier.fillMaxSize().pointerInput(Unit) {
-                awaitPointerEventScope {
-                    while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
-                }
-            })
-        }
+        // No full-screen shield during home/list motion: the incoming page
+        // stays tappable (a quick tap on return home must launch), while the
+        // outgoing page is input-gated below so it cannot launch accidentally.
         // One persistent rail serves all home pages. Fade it out while paging,
         // then restore each page's visibility without changing the hit-test node.
         val pagingRailAlpha by animateFloatAsState(

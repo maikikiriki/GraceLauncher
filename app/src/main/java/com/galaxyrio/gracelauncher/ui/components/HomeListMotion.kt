@@ -21,7 +21,7 @@ internal class HomeListMotion(initialDrawerOpen: Boolean) {
         drawer.snapTo(if (drawerOpen) Offset(1f, 0f) else Offset(0f, -1f))
     }
 
-    suspend fun animateTo(drawerOpen: Boolean) = coroutineScope {
+    suspend fun animateTo(drawerOpen: Boolean, durationMillis: Int = 260) = coroutineScope {
         val incoming = if (drawerOpen) drawer else home
         val outgoing = if (drawerOpen) home else drawer
         if (incoming.value == Offset(1f, 0f) && outgoing.value.x == 0f) {
@@ -31,7 +31,7 @@ internal class HomeListMotion(initialDrawerOpen: Boolean) {
         // Re-enter from below only once fully hidden. Interrupted transitions
         // continue from their current pose rather than jumping across the screen.
         if (incoming.value.x == 0f) incoming.snapTo(Offset(0f, 1f))
-        launch { incoming.animateTo(Offset(1f, 0f), tween(260, easing = FastOutSlowInEasing)) }
-        launch { outgoing.animateTo(Offset(0f, -1f), tween(260, easing = FastOutSlowInEasing)) }
+        launch { incoming.animateTo(Offset(1f, 0f), tween(durationMillis, easing = FastOutSlowInEasing)) }
+        launch { outgoing.animateTo(Offset(0f, -1f), tween(durationMillis, easing = FastOutSlowInEasing)) }
     }
 }

@@ -28,3 +28,8 @@ Acumulados en la rama sin compilar; se genera APK cuando Maik lo pida.
   y interruptor en Lab para desactivarlo. Bloquear pantalla sigue requiriendo
   accesibilidad.
 - Nombre «Grace Maiki» también en español y resto de idiomas (app_name).
+- Animaciones de inicio: deslizador «Pantalla de inicio» en Lab › Animación
+  (100–1500 ms, defecto 260 ms, el tween fijo anterior) para la transición
+  inicio↔lista; sin escudo a pantalla completa durante la animación, la
+  página entrante acepta toques desde el primer instante y solo la saliente
+  queda bloqueada, para no perder el toque rápido al volver a inicio.

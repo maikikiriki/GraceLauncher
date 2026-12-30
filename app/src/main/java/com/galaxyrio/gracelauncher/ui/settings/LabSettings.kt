@@ -87,15 +87,21 @@ internal fun LabGraceButtonSettings(uiState: LauncherUiState, actions: LauncherA
             }
             item {
                 LabSliderItem(stringResource(R.string.settings_search), settings.searchAnimationDurationMs,
-                    defaults.searchAnimationDurationMs, 100..1500, 0, 2, "lab_search_duration", enabled = settings.animationsEnabled,
+                    defaults.searchAnimationDurationMs, 100..1500, 0, 3, "lab_search_duration", enabled = settings.animationsEnabled,
                     onReset = { actions.updateSettings { it.copy(graceButton = it.graceButton.copy(searchAnimationDurationMs = defaults.searchAnimationDurationMs)) } },
                     onChange = { value -> actions.updateSettings { it.copy(graceButton = it.graceButton.copy(searchAnimationDurationMs = value)) } })
             }
             item {
                 LabSliderItem(stringResource(R.string.settings_folder_app_list), settings.appListAnimationDurationMs,
-                    defaults.appListAnimationDurationMs, 100..1500, 1, 2, "lab_list_duration", enabled = settings.animationsEnabled,
+                    defaults.appListAnimationDurationMs, 100..1500, 1, 3, "lab_list_duration", enabled = settings.animationsEnabled,
                     onReset = { actions.updateSettings { it.copy(graceButton = it.graceButton.copy(appListAnimationDurationMs = defaults.appListAnimationDurationMs)) } },
                     onChange = { value -> actions.updateSettings { it.copy(graceButton = it.graceButton.copy(appListAnimationDurationMs = value)) } })
+            }
+            item {
+                LabSliderItem(stringResource(R.string.settings_home_screen), settings.homeAnimationDurationMs,
+                    defaults.homeAnimationDurationMs, 100..1500, 2, 3, "lab_home_duration", enabled = settings.animationsEnabled,
+                    onReset = { actions.updateSettings { it.copy(graceButton = it.graceButton.copy(homeAnimationDurationMs = defaults.homeAnimationDurationMs)) } },
+                    onChange = { value -> actions.updateSettings { it.copy(graceButton = it.graceButton.copy(homeAnimationDurationMs = value)) } })
             }
         }
     }
