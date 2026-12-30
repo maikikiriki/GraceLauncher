@@ -49,7 +49,8 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
-private data class Index(val articles: List<FeedArticle>?, val updated: Long, val failed: Boolean = false)
+private data class Index(val articles: List<FeedArticle>?, val updated: Long, val failed: Boolean = false,
+    val failures: List<FeedSourceFailure> = emptyList(), val totalSources: Int = 0)
 
 @Composable
 internal fun FeedContent(
@@ -60,6 +61,9 @@ internal fun FeedContent(
     val owner = LocalLifecycleOwner.current
     var retry by remember { mutableIntStateOf(0) }
     var handledRetry by remember { mutableIntStateOf(0) }
+    // Manual means no repeat refreshes; the very first load with an empty
+    // cache still happens on open, or the page would look broken forever.
+    val firstLoadDone = remember(settings.sources) { mutableStateOf(false) }
     // Show the cached snapshot first. Downloads happen only while the page is
     // visible, when the snapshot is older than the chosen interval, or on a
     // manual refresh: never on a continuous poll.
@@ -79,14 +83,18 @@ internal fun FeedContent(
             // is older than it. No background polling either way.
             val intervalMs = settings.syncIntervalMinutes * 60_000L
             val stale = intervalMs > 0 && System.currentTimeMillis() - (value?.updated ?: 0L) >= intervalMs
-            if (retry == handledRetry && !stale) {
+            val firstLoad = !firstLoadDone.value && value?.articles.isNullOrEmpty()
+            if (retry == handledRetry && !stale && !firstLoad) {
                 if (value?.articles == null) value = Index(emptyList(), 0L)
                 return@repeatOnLifecycle
             }
             handledRetry = retry
+            firstLoadDone.value = true
             val fresh = context.refreshBuiltInFeed(settings.sources)
-            value = if (fresh == null) Index(value?.articles?.takeIf { it.isNotEmpty() }, value?.updated ?: 0L, failed = true)
-                else Index(fresh, System.currentTimeMillis())
+            value = if (fresh.articles == null) Index(value?.articles?.takeIf { it.isNotEmpty() },
+                    value?.updated ?: 0L, failed = true, failures = fresh.failures, totalSources = fresh.totalSources)
+                else Index(fresh.articles, System.currentTimeMillis(),
+                    failures = fresh.failures, totalSources = fresh.totalSources)
         }
     }
     val current = index
@@ -122,6 +130,16 @@ internal fun FeedContent(
                                 current.failed -> R.string.feed_error
                                 else -> R.string.feed_empty_hint
                             }), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
+                            if (current.failures.isNotEmpty()) {
+                                Text(stringResource(R.string.feed_failures_title,
+                                    current.failures.size, current.totalSources),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
+                                current.failures.take(5).forEach { failure ->
+                                    Text(feedFailureText(failure),
+                                        style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
+                                }
+                            }
                             if (!noSources) TextButton(onClick = { retry++ }, enabled = enabled) {
                                 Text(stringResource(R.string.feed_retry))
                             }
@@ -129,6 +147,13 @@ internal fun FeedContent(
                     }
                 }
                 else -> {
+                    if (current.failures.isNotEmpty()) item(key = "feed_failures") {
+                        Text(stringResource(R.string.feed_failures_title,
+                            current.failures.size, current.totalSources),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.padding(vertical = 4.dp))
+                    }
                     days.forEach { (date, articles) ->
                     item(key = "day:$date", contentType = "date") { FeedDayHeader(date, today) }
                     itemsIndexed(articles, key = { _, article -> article.id }) { i, article ->
@@ -281,4 +306,18 @@ internal fun FeedCard(article: FeedArticle, settings: FeedScreenSettings, intera
         }
     }
     origin?.let { ArticleDialog(article, settings, it) { origin = null } }
+}
+
+@Composable
+private fun feedFailureText(failure: FeedSourceFailure): String {
+    val reason = stringResource(when (failure.reason) {
+        FeedFailureReason.Http -> R.string.feed_failure_http
+        FeedFailureReason.Timeout -> R.string.feed_failure_timeout
+        FeedFailureReason.Cleartext -> R.string.feed_failure_cleartext
+        FeedFailureReason.TooLarge -> R.string.feed_failure_too_large
+        FeedFailureReason.Parse -> R.string.feed_failure_parse
+        FeedFailureReason.Empty -> R.string.feed_failure_empty
+        FeedFailureReason.Network -> R.string.feed_failure_network
+    }, failure.httpCode)
+    return "${failure.source}: $reason"
 }

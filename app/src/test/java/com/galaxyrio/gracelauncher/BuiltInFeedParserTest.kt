@@ -2,6 +2,7 @@ package com.galaxyrio.gracelauncher
 
 import com.galaxyrio.gracelauncher.data.FeedParser
 import com.galaxyrio.gracelauncher.data.FeedSource
+import com.galaxyrio.gracelauncher.data.feedCandidates
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -43,6 +44,34 @@ class BuiltInFeedParserTest {
         val evil = """<?xml version="1.0"?><!DOCTYPE rss [<!ENTITY xxe SYSTEM "file:///etc/passwd">]>
             <rss><channel><item><title>&xxe;</title></item></channel></rss>"""
         assertTrue(runCatching { FeedParser.parseFeed(evil.toByteArray(), source) }.isFailure)
+    }
+
+    @Test fun httpSourcesTryHttpsFirst() {
+        assertEquals(listOf("https://www.elblogsalmon.com/index.xml",
+            "http://www.elblogsalmon.com/index.xml"),
+            feedCandidates("http://www.elblogsalmon.com/index.xml"))
+        assertEquals(listOf("https://androidphoria.com/feed"),
+            feedCandidates("https://androidphoria.com/feed"))
+    }
+
+    @Test fun parsesRealWorldWordPressFeed() {
+        // Shape of a real WordPress feed (namespaces, dc:creator, content:encoded).
+        val xml = """<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"
+            xmlns:content="http://purl.org/rss/1.0/modules/content/"
+            xmlns:dc="http://purl.org/dc/elements/1.1/"
+            xmlns:atom="http://www.w3.org/2005/Atom"><channel><title>Site</title>
+            <atom:link href="https://example.com/feed" rel="self" type="application/rss+xml"/>
+            <item><title>Post title</title><link>https://example.com/post</link>
+            <dc:creator><![CDATA[Author]]></dc:creator>
+            <pubDate>Wed, 30 Dec 2026 10:00:00 +0000</pubDate>
+            <description><![CDATA[<p>Summary</p>]]></description>
+            <content:encoded><![CDATA[<p>Full body</p>]]></content:encoded></item>
+            </channel></rss>"""
+        val rows = FeedParser.parseFeed(xml.toByteArray(), source)
+        assertEquals(1, rows.size)
+        assertEquals("Post title", rows[0].article.title)
+        assertEquals("Author", rows[0].author)
+        assertTrue(rows[0].body!!.contains("Full body"))
     }
 
     @Test fun stripsHtml() {

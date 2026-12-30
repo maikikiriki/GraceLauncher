@@ -1129,6 +1129,14 @@
     <string name="feed_empty_hint">Your sources returned no articles. Try refreshing later.</string>
     <string name="feed_missing">Add a source in Settings to read it here.</string>
     <string name="feed_error">Couldn’t download your sources. Check your connection and try again.</string>
+    <string name="feed_failures_title">%1$d of %2$d sources could not be updated:</string>
+    <string name="feed_failure_http">server replied %1$d</string>
+    <string name="feed_failure_timeout">timed out</string>
+    <string name="feed_failure_cleartext">insecure http blocked and https failed</string>
+    <string name="feed_failure_too_large">feed too large</string>
+    <string name="feed_failure_parse">could not read the feed</string>
+    <string name="feed_failure_empty">no articles in the feed</string>
+    <string name="feed_failure_network">network error</string>
     <string name="feed_manage">Manage sources</string>
     <string name="feed_retry">Retry</string>
     <string name="feed_original">Read full article</string>

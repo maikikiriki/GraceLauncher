@@ -40,38 +40,54 @@ internal fun Context.openOriginal(article: FeedArticle): Boolean {
     }.getOrDefault(false)
 }
 
+internal data class FeedRefresh(
+    val articles: List<FeedArticle>?,
+    val failures: List<FeedSourceFailure> = emptyList(),
+    val totalSources: Int = 0,
+)
+
 /**
  * Downloads every configured source (at most 4 at once) and replaces the local
- * cache. Returns null only when sources exist but every download/parse failed,
- * so the caller can keep showing the previous snapshot. An empty source list
- * clears the cache and returns an empty list.
+ * cache. Articles are null when nothing usable came back, so the caller keeps
+ * the previous snapshot; failures always carry the per-source cause.
  */
-internal suspend fun Context.refreshBuiltInFeed(sources: List<FeedSource>): List<FeedArticle>? =
+internal suspend fun Context.refreshBuiltInFeed(sources: List<FeedSource>): FeedRefresh =
     withContext(Dispatchers.IO) {
         val clean = sources.mapNotNull { it.normalized() }.distinctBy { it.url }.take(200)
         if (clean.isEmpty()) {
             runCatching { FeedCache(this@refreshBuiltInFeed).use { it.replace(emptyList()) } }
-            return@withContext emptyList()
+            return@withContext FeedRefresh(emptyList())
         }
         val gate = Semaphore(4)
         val results = coroutineScope {
             clean.map { source ->
                 async {
                     gate.withPermit {
-                        runCatching {
-                            downloadFeed(source.url)?.let { FeedParser.parseFeed(it, source) }
-                        }.getOrNull()
+                        val download = downloadFeed(source.url)
+                        val bytes = download.bytes
+                        if (bytes == null) {
+                            null to FeedSourceFailure(source.name,
+                                download.reason ?: FeedFailureReason.Network, download.httpCode)
+                        } else {
+                            val rows = runCatching { FeedParser.parseFeed(bytes, source) }.getOrNull()
+                            when {
+                                rows == null -> null to FeedSourceFailure(source.name, FeedFailureReason.Parse)
+                                rows.isEmpty() -> null to FeedSourceFailure(source.name, FeedFailureReason.Empty)
+                                else -> rows to null
+                            }
+                        }
                     }
                 }
             }.awaitAll()
         }
-        if (results.all { it == null }) return@withContext null
-        val rows = results.filterNotNull().flatten()
+        val failures = results.mapNotNull { it.second }
+        val rows = results.mapNotNull { it.first }.flatten()
             .distinctBy { it.article.id }
             .sortedWith(compareByDescending<FeedRow> { it.article.published }.thenByDescending { it.article.id })
             .take(100)
+        if (rows.isEmpty()) return@withContext FeedRefresh(null, failures, clean.size)
         runCatching { FeedCache(this@refreshBuiltInFeed).use { it.replace(rows) } }
-        rows.map { it.article }
+        FeedRefresh(rows.map { it.article }, failures, clean.size)
     }
 
 internal data class ArticleLink(val start: Int, val end: Int, val url: String)

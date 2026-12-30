@@ -75,9 +75,15 @@ Acumulados en la rama sin compilar; se genera APK cuando Maik lo pida.
   pantalla del feed; en opciones, intervalo automático a elegir (Manual,
   1, 5, 15, 30 min, 1, 2, 4, 6, 12, 24 h). En manual no se refresca solo
   ni al abrir; con intervalo solo al abrir si la caché lo supera, sin
-  sondeo en segundo plano ni WorkManager. Copias antiguas: el antiguo
-  defecto (0 = 30 min) pasa a Manual y la opción de 3 h a 4 h. Parser XML propio sin entidades
-  externas (DOCTYPE rechazado), descarga acotada a 2 MB por fuente.
+  sondeo en segundo plano ni WorkManager; la primera carga con la caché
+  vacía sí se hace al abrir, para que la página no parezca rota. Copias
+  antiguas: el antiguo defecto (0 = 30 min) pasa a Manual y la opción de
+  3 h a 4 h. Parser XML propio sin entidades externas (DOCTYPE rechazado),
+  descarga acotada a 5 MB por fuente. Las fuentes http antiguas (OPML)
+  prueban primero su versión https y las redirecciones se siguen a mano
+  entre protocolos; si una fuente falla, la pantalla dice cuál y por qué
+  (código HTTP, tiempo agotado, http bloqueado, demasiado grande, ilegible
+  o sin artículos), también cuando el resto sí carga.
   Limitaciones: sin imágenes de artículos ni iconos de fuente (inicial),
   sin cuentas FreshRSS/Google Reader (fase siguiente si Maik la quiere).
 - Search integrado propio (sin Grace Search): archivos locales por

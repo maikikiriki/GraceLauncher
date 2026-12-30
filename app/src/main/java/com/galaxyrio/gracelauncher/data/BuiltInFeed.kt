@@ -152,34 +152,90 @@ internal object FeedParser {
     }
 }
 
-/** Bounded download: only http(s), 2 MB cap, short timeouts, no cookies. */
-internal fun downloadFeed(url: String): ByteArray? =
-    downloadBytes(url, "application/rss+xml, application/atom+xml, application/xml, text/xml")
+/** Why a source failed, so the UI can say the real cause instead of swallowing it. */
+internal enum class FeedFailureReason { Http, Timeout, Cleartext, TooLarge, Parse, Empty, Network }
+internal data class FeedSourceFailure(val source: String, val reason: FeedFailureReason, val httpCode: Int = 0)
+internal class DownloadResult(val bytes: ByteArray?, val reason: FeedFailureReason?, val httpCode: Int = 0)
 
-internal fun downloadBytes(url: String, accept: String): ByteArray? {
-    val target = webLink(url) ?: return null
-    val connection = runCatching { URL(target).openConnection() as HttpURLConnection }.getOrNull() ?: return null
-    return try {
-        connection.connectTimeout = 10_000
-        connection.readTimeout = 15_000
-        connection.instanceFollowRedirects = true
-        connection.setRequestProperty("User-Agent", "GraceMaiki/1.0")
-        connection.setRequestProperty("Accept", accept)
-        if (connection.responseCode !in 200..299) return null
-        connection.inputStream.use { stream ->
-            val output = java.io.ByteArrayOutputStream()
-            val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-            while (true) {
-                val count = stream.read(buffer)
-                if (count < 0) break
-                if (output.size() + count > 2 * 1024 * 1024) return null
-                output.write(buffer, 0, count)
-            }
-            output.toByteArray()
-        }
-    } catch (_: Exception) {
-        null
-    } finally {
-        connection.disconnect()
+/** Bounded download: only http(s), 5 MB cap, short timeouts, no cookies. */
+internal fun downloadFeed(url: String): DownloadResult =
+    downloadBytesResult(url, "application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9, */*;q=0.5")
+
+internal fun downloadBytes(url: String, accept: String): ByteArray? = downloadBytesResult(url, accept).bytes
+
+/**
+ * Old OPML lists are full of http:// URLs. Android blocks cleartext and
+ * HttpURLConnection does not follow http->https redirects, so an http source
+ * used to fail silently twice over. Try the https upgrade first, follow
+ * redirects by hand across protocols, and report the exact failure.
+ */
+internal fun downloadBytesResult(url: String, accept: String): DownloadResult {
+    val target = webLink(url) ?: return DownloadResult(null, FeedFailureReason.Network)
+    val candidates = feedCandidates(target)
+    var last = DownloadResult(null, FeedFailureReason.Network)
+    for (candidate in candidates) {
+        last = downloadOnce(candidate, accept)
+        if (last.bytes != null) return last
     }
+    return last
+}
+
+/** https upgrade first for legacy http sources; the original stays as fallback. */
+internal fun feedCandidates(url: String): List<String> =
+    if (url.startsWith("http://", ignoreCase = true))
+        listOf("https://" + url.substring(7), url) else listOf(url)
+
+private fun downloadOnce(start: String, accept: String): DownloadResult {
+    var current = start
+    repeat(6) {
+        val connection = runCatching { URL(current).openConnection() as HttpURLConnection }.getOrNull()
+            ?: return DownloadResult(null, FeedFailureReason.Network)
+        try {
+            connection.connectTimeout = 10_000
+            connection.readTimeout = 20_000
+            connection.instanceFollowRedirects = false
+            // Some publishers reject unknown agents outright (403); identify as a
+            // browser-compatible reader, still naming the app.
+            connection.setRequestProperty("User-Agent",
+                "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) " +
+                    "Chrome/120.0 Mobile Safari/537.36 VistaLauncher/1.0")
+            connection.setRequestProperty("Accept", accept)
+            connection.setRequestProperty("Accept-Language", "es-ES,es;q=0.9,en;q=0.8")
+            val code = connection.responseCode
+            if (code in listOf(301, 302, 303, 307, 308)) {
+                val location = connection.getHeaderField("Location")?.trim().orEmpty()
+                val next = runCatching { URL(URL(current), location).toString() }.getOrNull()
+                    ?.let { webLink(it) }
+                if (next == null || next == current) return DownloadResult(null, FeedFailureReason.Http, code)
+                current = next
+                return@repeat
+            }
+            if (code !in 200..299) return DownloadResult(null, FeedFailureReason.Http, code)
+            val raw = connection.inputStream
+            val stream = if (connection.contentEncoding?.contains("gzip", ignoreCase = true) == true)
+                java.util.zip.GZIPInputStream(raw) else raw
+            stream.use {
+                val output = java.io.ByteArrayOutputStream()
+                val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                while (true) {
+                    val count = it.read(buffer)
+                    if (count < 0) break
+                    if (output.size() + count > 5 * 1024 * 1024)
+                        return DownloadResult(null, FeedFailureReason.TooLarge)
+                    output.write(buffer, 0, count)
+                }
+                return DownloadResult(output.toByteArray(), null)
+            }
+        } catch (e: java.net.SocketTimeoutException) {
+            return DownloadResult(null, FeedFailureReason.Timeout)
+        } catch (e: Exception) {
+            val cleartext = e.message?.contains("CLEARTEXT", ignoreCase = true) == true ||
+                e.cause?.message?.contains("CLEARTEXT", ignoreCase = true) == true
+            return DownloadResult(null,
+                if (cleartext) FeedFailureReason.Cleartext else FeedFailureReason.Network)
+        } finally {
+            connection.disconnect()
+        }
+    }
+    return DownloadResult(null, FeedFailureReason.Network)
 }

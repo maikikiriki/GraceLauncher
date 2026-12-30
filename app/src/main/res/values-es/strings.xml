@@ -1476,6 +1476,14 @@
     <string name="feed_empty_hint">Tus fuentes no han devuelto artículos. Prueba a actualizar más tarde.</string>
     <string name="feed_missing">Añade una fuente en Ajustes para leerla aquí.</string>
     <string name="feed_error">No se pudieron descargar tus fuentes. Comprueba la conexión e inténtalo de nuevo.</string>
+    <string name="feed_failures_title">%1$d de %2$d fuentes no se pudieron actualizar:</string>
+    <string name="feed_failure_http">el servidor respondió %1$d</string>
+    <string name="feed_failure_timeout">tardó demasiado</string>
+    <string name="feed_failure_cleartext">http inseguro bloqueado y https falló</string>
+    <string name="feed_failure_too_large">feed demasiado grande</string>
+    <string name="feed_failure_parse">no se pudo leer el feed</string>
+    <string name="feed_failure_empty">sin artículos en el feed</string>
+    <string name="feed_failure_network">error de red</string>
     <string name="feed_manage">Gestionar fuentes</string>
     <string name="feed_retry">Reintentar</string>
     <string name="feed_original">Leer el artículo completo</string>
