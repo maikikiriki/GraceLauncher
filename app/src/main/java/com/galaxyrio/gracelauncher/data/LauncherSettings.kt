@@ -49,7 +49,7 @@ data class LauncherSettings(
     val hideFavoriteNames: Boolean = false,
     val dimWallpaper: Boolean = false,
     val wallpaperDimAmount: Int = 20,
-    val blurWallpaper: Boolean = true,
+    val blurWallpaper: Boolean = false,
     val wallpaperBlurRadius: Int = 16,
     /** Legacy selection, used only when migrating to the ordered font library. */
     val appFontId: String? = null,

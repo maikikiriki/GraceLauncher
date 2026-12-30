@@ -12,7 +12,7 @@ android {
     buildToolsVersion = "36.1.0"
 
     defaultConfig {
-        applicationId = "com.galaxyrio.gracelauncher"
+        applicationId = "com.maikikiriki.gracemaiki"
         minSdk = 28
         targetSdk = 37
         versionCode = 20

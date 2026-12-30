@@ -16,7 +16,7 @@ enum class DateAction { Calendar, Agenda, NewEvent, NewTask }
 
 data class CalendarPreferences(
     val daysAhead: Int = 14,
-    val refreshMode: CalendarRefreshMode = CalendarRefreshMode.EveryMinute,
+    val refreshMode: CalendarRefreshMode = CalendarRefreshMode.Hourly,
     val deprioritizeAllDay: Boolean = true,
     val dateTapAction: DateAction = DateAction.Agenda,
     val dateLongPressAction: DateAction = DateAction.Calendar,

@@ -226,7 +226,7 @@
     <string name="private_space_unlock_edit">Unlock to edit</string>
     <string name="private_space_lock">Lock Private space</string>
     <!-- Core -->
-    <string name="app_name">Grace Launcher</string>
+    <string name="app_name">Grace Maiki</string>
     <string name="alphabet_scroller">Alphabet quick scroll</string>
     <string name="back_home">Back to home</string>
     <string name="jump_to_letter">Apps starting with %1$s</string>
@@ -1013,6 +1013,8 @@
     <string name="list_preview_mark_read">Mark as read</string>
     <string name="list_preview_notification_text">This is a test message for checking how notifications are displayed.</string>
     <string name="list_app_spacing">App spacing</string>
+    <string name="list_home_side_padding">Home side margins</string>
+    <string name="list_home_font_size">Home font size</string>
     <string name="list_side_padding">List side margins</string>
     <string name="list_icon_name_gap">Icon and name spacing</string>
     <string name="list_font_color">Font color</string>
