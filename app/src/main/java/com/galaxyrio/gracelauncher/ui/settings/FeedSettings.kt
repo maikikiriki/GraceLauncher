@@ -20,18 +20,7 @@ internal fun LauncherActions.updateFeed(change: FeedScreenSettings.() -> FeedScr
 @Composable
 internal fun FeedSettings(uiState: LauncherUiState, actions: LauncherActions, back: () -> Unit, navigate: (SettingsPage) -> Unit) {
     val feed = uiState.settings.feedScreen
-    var choosingOriginalMethod by rememberSaveable(feed.directOpenOriginal) { mutableStateOf(false) }
     var choosingInterval by rememberSaveable { mutableStateOf(false) }
-    if (feed.directOpenOriginal && choosingOriginalMethod) SettingsSelectionDialog(
-        title = stringResource(R.string.feed_original_method), items = listOf(false, true),
-        selectedItem = feed.useBrowserForOriginal, tag = "feed_original_method",
-        itemKey = { if (it) "browser" else "feed" }, itemLabel = { feedOriginalMethodLabel(it) },
-        onSelect = { browser ->
-            actions.updateFeed { copy(useBrowserForOriginal = browser) }
-            choosingOriginalMethod = false
-        },
-        onDismiss = { choosingOriginalMethod = false },
-    )
     if (choosingInterval) SettingsSelectionDialog(
         title = stringResource(R.string.feed_sync_frequency), items = FeedScreenSettings.SyncIntervalOptions,
         selectedItem = feed.syncIntervalMinutes, tag = "feed_sync_interval",
@@ -44,7 +33,7 @@ internal fun FeedSettings(uiState: LauncherUiState, actions: LauncherActions, ba
     )
     SettingsScaffold(stringResource(R.string.settings_feed_screen), "feed_screen_settings", back) { padding ->
         SettingsList(padding) {
-            val count = if (feed.directOpenOriginal) 6 else 5
+            val count = 5
             item {
                 SettingsFeatureBanner(stringResource(R.string.feed_enable), feed.enabled, "feed_screen_enabled") { value ->
                     actions.updateFeed { copy(enabled = value) }
@@ -73,12 +62,6 @@ internal fun FeedSettings(uiState: LauncherUiState, actions: LauncherActions, ba
                     actions.updateFeed { copy(directOpenOriginal = value) }
                 }
             }
-            if (feed.directOpenOriginal) animatedSettingsItem("feed_original_method") {
-                SettingsActionItem(stringResource(R.string.feed_original_method), feedOriginalMethodLabel(feed.useBrowserForOriginal),
-                    4, count, "feed_original_method", leading = { SettingsIcon(R.drawable.ms_link) }) {
-                    choosingOriginalMethod = true
-                }
-            }
             animatedSettingsItem("feed_sync_frequency") {
                 SettingsActionItem(stringResource(R.string.feed_sync_frequency),
                     stringResource(R.string.feed_sync_summary, feedSyncLabel(feed.syncIntervalMinutes)),
@@ -86,17 +69,14 @@ internal fun FeedSettings(uiState: LauncherUiState, actions: LauncherActions, ba
                     choosingInterval = true
                 }
             }
+            item { FeedSourcesSection(uiState, actions) }
         }
     }
 }
 
 @Composable
-private fun feedOriginalMethodLabel(browser: Boolean): String =
-    stringResource(if (browser) R.string.feed_original_method_browser else R.string.feed_original_method_feed)
-
-@Composable
 private fun feedSyncLabel(minutes: Int): String = when {
-    minutes == 0 -> stringResource(R.string.feed_sync_live)
+    minutes == 0 -> pluralStringResource(R.plurals.feed_sync_minutes, 30, 30)
     minutes < 60 -> pluralStringResource(R.plurals.feed_sync_minutes, minutes, minutes)
     else -> pluralStringResource(R.plurals.feed_sync_hours, minutes / 60, minutes / 60)
 }

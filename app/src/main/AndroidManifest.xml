@@ -7,6 +7,11 @@
         android:name="android.permission.ACCESS_NETWORK_STATE"
         tools:node="remove" />
 
+    <!-- Grace Maiki built-in feed and optional web suggestions/rates. The
+         original Grace Launcher had no Internet permission; here it is used
+         only for the sources the user configures and the search options the
+         user explicitly enables. -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.READ_CALENDAR" />
     <uses-permission android:name="org.tasks.permission.READ_TASKS" />
     <uses-permission android:name="org.tasks.permission.WRITE_TASKS" />

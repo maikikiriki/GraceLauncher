@@ -1,0 +1,152 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+
+package com.galaxyrio.gracelauncher.ui.settings
+
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.galaxyrio.gracelauncher.R
+import com.galaxyrio.gracelauncher.data.FeedParser
+import com.galaxyrio.gracelauncher.data.FeedSource
+import com.galaxyrio.gracelauncher.ui.LauncherActions
+import com.galaxyrio.gracelauncher.ui.LauncherUiState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** Built-in subscriptions: add, edit, delete and OPML import, all inside Grace Maiki. */
+@Composable
+internal fun FeedSourcesSection(uiState: LauncherUiState, actions: LauncherActions) {
+    val sources = uiState.settings.feedScreen.sources
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var editing by rememberSaveable { mutableStateOf<Int?>(null) } // -1 = new source
+    val importedMessage = stringResource(R.string.feed_opml_imported)
+    val failedMessage = stringResource(R.string.feed_opml_failed)
+    val opmlPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) scope.launch {
+            val imported = withContext(Dispatchers.IO) {
+                runCatching {
+                    context.contentResolver.openInputStream(uri)?.use { stream ->
+                        val output = java.io.ByteArrayOutputStream()
+                        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                        var tooBig = false
+                        while (!tooBig) {
+                            val count = stream.read(buffer)
+                            if (count < 0) break
+                            if (output.size() + count > 2 * 1024 * 1024) tooBig = true
+                            else output.write(buffer, 0, count)
+                        }
+                        if (tooBig) null else FeedParser.parseOpml(output.toByteArray())
+                    }
+                }.getOrNull()
+            }
+            if (imported.isNullOrEmpty()) {
+                Toast.makeText(context, failedMessage, Toast.LENGTH_LONG).show()
+            } else {
+                actions.updateFeed {
+                    copy(sources = (this.sources + imported).distinctBy { it.url }.take(200))
+                }
+                Toast.makeText(context, importedMessage.format(imported.size), Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
+        SettingsHeading(stringResource(R.string.feed_sources))
+        Text(stringResource(R.string.feed_sources_hint), Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
+            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (sources.isEmpty()) {
+            Text(stringResource(R.string.feed_sources_empty), Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        sources.forEachIndexed { index, source ->
+            SettingsActionItem(source.name, source.url, index, sources.size + 2, "feed_source:$index",
+                leading = { SettingsIcon(R.drawable.ms_link) },
+                trailing = {
+                    IconButton(onClick = {
+                        actions.updateFeed { copy(sources = this.sources.filterIndexed { i, _ -> i != index }) }
+                    }, modifier = Modifier.testTag("feed_source_delete:$index")) {
+                        Icon(painterResource(R.drawable.ms_delete),
+                            stringResource(R.string.feed_source_delete, source.name))
+                    }
+                }) { editing = index }
+        }
+        SettingsActionItem(stringResource(R.string.feed_source_add), null, sources.size, sources.size + 2,
+            "feed_source_add", leading = { SettingsIcon(R.drawable.ms_add) }) { editing = -1 }
+        SettingsActionItem(stringResource(R.string.feed_opml_import), stringResource(R.string.feed_opml_hint),
+            sources.size + 1, sources.size + 2, "feed_opml_import",
+            leading = { SettingsIcon(R.drawable.ms_edit) }) {
+            opmlPicker.launch(arrayOf("*/*"))
+        }
+    }
+    editing?.let { index ->
+        FeedSourceDialog(
+            initial = sources.getOrNull(index),
+            onDismiss = { editing = null },
+            onSave = { source ->
+                actions.updateFeed {
+                    val next = if (index < 0) this.sources + source
+                        else this.sources.mapIndexed { i, old -> if (i == index) source else old }
+                    copy(sources = next.distinctBy { it.url }.take(200))
+                }
+                editing = null
+            },
+        )
+    }
+}
+
+@Composable
+private fun FeedSourceDialog(initial: FeedSource?, onDismiss: () -> Unit, onSave: (FeedSource) -> Unit) {
+    var name by rememberSaveable { mutableStateOf(initial?.name.orEmpty()) }
+    var url by rememberSaveable { mutableStateOf(initial?.url.orEmpty()) }
+    val candidate = remember(name, url) { FeedSource(name, url).normalized() }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(if (initial == null) R.string.feed_source_add else R.string.feed_source_edit)) },
+        text = {
+            Column(Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                OutlinedTextField(name, onValueChange = { name = it.take(120) }, singleLine = true,
+                    label = { Text(stringResource(R.string.feed_source_name)) },
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                    modifier = Modifier.fillMaxWidth().testTag("feed_source_name"))
+                OutlinedTextField(url, onValueChange = { url = it.take(2048) }, singleLine = true,
+                    label = { Text(stringResource(R.string.feed_source_url)) },
+                    placeholder = { Text("https://example.com/feed.xml") },
+                    supportingText = {
+                        Text(stringResource(
+                            if (url.isNotBlank() && candidate == null) R.string.feed_source_url_error
+                            else R.string.feed_source_url_hint))
+                    },
+                    isError = url.isNotBlank() && candidate == null,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { candidate?.let(onSave) }),
+                    modifier = Modifier.fillMaxWidth().testTag("feed_source_url"))
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { candidate?.let(onSave) }, enabled = candidate != null,
+                modifier = Modifier.testTag("feed_source_save")) {
+                Text(stringResource(R.string.save))
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.settings_cancel)) } },
+    )
+}

@@ -1432,7 +1432,7 @@
     <string name="extensions_enable">Habilitar %1$s</string>
     <string name="extensions_open_error">No se pudo abrir la configuración de la extensión.</string>
     <string name="feed_screen_open">Abrir la pantalla del feed</string>
-    <string name="feed_enable">Usar Grace Feed</string>
+    <string name="feed_enable">Usar el feed integrado</string>
     <string name="feed_edit">Editar el feed</string>
     <string name="feed_appearance">Apariencia</string>
     <string name="feed_swipe">Desliza a la derecha en la pantalla de inicio</string>
@@ -1460,15 +1460,32 @@
     <string name="feed_bold">Inicios de palabra en negrita</string>
     <string name="feed_bold_count">Caracteres por palabra</string>
     <string name="feed_empty">Todavía no hay artículos</string>
-    <string name="feed_empty_hint">Añade una suscripción o sincroniza una cuenta en Grace Feed.</string>
-    <string name="feed_missing">Instala Grace Feed para leer aquí tus suscripciones.</string>
-    <string name="feed_error">No se pudieron cargar los artículos de Grace Feed.</string>
-    <string name="feed_manage">Abrir la configuración de Grace Feed</string>
+    <string name="feed_empty_hint">Tus fuentes no han devuelto artículos. Prueba a actualizar más tarde.</string>
+    <string name="feed_missing">Añade una fuente en Ajustes para leerla aquí.</string>
+    <string name="feed_error">No se pudieron descargar tus fuentes. Comprueba la conexión e inténtalo de nuevo.</string>
+    <string name="feed_manage">Gestionar fuentes</string>
     <string name="feed_retry">Reintentar</string>
     <string name="feed_original">Leer el artículo completo</string>
     <string name="feed_link_error">No se pudo abrir este enlace.</string>
     <string name="feed_no_body">Este feed solo incluye un titular. Abre el original para leer más.</string>
-    <string name="feed_body_error">Este artículo ya no está disponible en Grace Feed.</string>
+    <string name="feed_body_error">Este artículo ya no está disponible. Actualiza el feed.</string>
+    <string name="feed_refresh">Actualizar</string>
+    <string name="feed_no_sources_hint">Añade tu primera fuente RSS o Atom en Ajustes › Pantalla de feed › Fuentes. No hace falta ninguna app aparte.</string>
+    <string name="feed_sources">Fuentes</string>
+    <string name="feed_sources_hint">Feeds RSS y Atom leídos directamente por Grace Maiki. Toca una fuente para editarla. Las cuentas FreshRSS/Google Reader aún no están soportadas.</string>
+    <string name="feed_sources_empty">Todavía no hay fuentes.</string>
+    <string name="feed_source_add">Añadir fuente</string>
+    <string name="feed_source_edit">Editar fuente</string>
+    <string name="feed_source_name">Nombre (opcional)</string>
+    <string name="feed_source_url">URL del feed</string>
+    <string name="feed_source_url_hint">Pega la dirección RSS o Atom de un sitio, por ejemplo https://ejemplo.com/feed.xml</string>
+    <string name="feed_source_url_error">Escribe una dirección http o https válida.</string>
+    <string name="feed_source_delete">Eliminar %1$s</string>
+    <string name="feed_opml_import">Importar OPML</string>
+    <string name="feed_opml_hint">Trae tus suscripciones de otro lector con un archivo .opml.</string>
+    <string name="feed_opml_imported">Importadas %1$d fuentes.</string>
+    <string name="feed_opml_failed">Ese archivo no contiene suscripciones OPML legibles.</string>
+
     <string name="feed_sample_source">Notas de campo</string>
     <string name="feed_sample_title">Primeras luces sobre el lago</string>
     <string name="feed_sample_summary">Al primer sonido de los remos, la niebla se abrió. Una hilera de gansos salvajes volaba a baja altura sobre el agua.</string>
@@ -1480,8 +1497,8 @@
     <string name="feed_original_method_feed">Grace Feed</string>
     <string name="feed_original_method_browser">Navegador</string>
     <string name="feed_sync_frequency">Frecuencia de sincronización</string>
-    <string name="feed_sync_summary">%1$s\nEl lanzador lee los artículos guardados localmente por Grace Feed. Grace Feed comprueba las suscripciones según su propia programación.</string>
-    <string name="feed_sync_live">La medida en que Grace Feed se actualiza</string>
+    <string name="feed_sync_summary">%1$s\nLas fuentes solo se comprueban con la página del feed abierta, cuando la última descarga supera este tiempo o al actualizar a mano.</string>
+    <string name="feed_sync_live">Cada 30 minutos</string>
     <plurals name="feed_sync_minutes">
         <item quantity="one">%1$d minuto</item>
         <item quantity="many">%1$d minutos</item>
@@ -1493,7 +1510,7 @@
         <item quantity="other">%1$d horas</item>
     </plurals>
     <string name="feed_undated">Sin fecha</string>
-    <string name="feed_original_error">No se pudo abrir el original. Comprueba que Grace Feed esté actualizado.</string>
+    <string name="feed_original_error">No se pudo abrir el artículo original.</string>
     <string name="feed_share">Compartir artículo</string>
     <string name="search_quick_actions">Acciones rápidas</string>
     <string name="search_quick_summary">Correo electrónico, alarmas, temporizadores, sitios web y acciones de contacto</string>

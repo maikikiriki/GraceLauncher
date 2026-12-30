@@ -1,12 +1,13 @@
 package com.galaxyrio.gracelauncher.data
 
+import org.json.JSONArray
 import org.json.JSONObject
 
 enum class FeedText(val defaultSize: Int) {
     Title(17), Summary(14), Source(13), Time(12), ReaderTitle(26), Body(18)
 }
 
-/** Feed display and local sync preferences. Grace Feed manages accounts and fetches subscriptions. */
+/** Feed display preferences plus the built-in subscriptions edited in Grace Maiki. */
 data class FeedScreenSettings(
     val enabled: Boolean = false,
     val swipeToOpen: Boolean = true,
@@ -24,6 +25,7 @@ data class FeedScreenSettings(
     val lineHeight: Int = 160,
     val emphasizeWords: Boolean = false,
     val prefixLength: Int = 2,
+    val sources: List<FeedSource> = emptyList(),
 ) {
     fun text(field: FeedText) = typography[field] ?: ListTextAppearance(size = field.defaultSize)
 
@@ -46,6 +48,7 @@ data class FeedScreenSettings(
         put("lineHeight", lineHeight)
         put("emphasizeWords", emphasizeWords)
         put("prefixLength", prefixLength)
+        put("sources", JSONArray().apply { sources.forEach { put(JSONObject().put("name", it.name).put("url", it.url)) } })
     }.toString()
 
     companion object {
@@ -55,6 +58,14 @@ data class FeedScreenSettings(
 
         internal const val MaxTopOffsetDp = 1200f
         private fun normalizedOffset(value: Float) = if (value.isFinite()) value.coerceIn(0f, MaxTopOffsetDp) else 0f
+
+        private fun decodeSources(array: JSONArray?): List<FeedSource> {
+            if (array == null) return emptyList()
+            return (0 until minOf(array.length(), 200)).mapNotNull { index ->
+                val item = array.optJSONObject(index) ?: return@mapNotNull null
+                FeedSource(item.optString("name"), item.optString("url")).normalized()
+            }.distinctBy { it.url }
+        }
 
         fun decode(json: String?): FeedScreenSettings = runCatching {
             val data = JSONObject(json ?: "{}")
@@ -81,6 +92,7 @@ data class FeedScreenSettings(
                 lineHeight = data.optInt("lineHeight", 160).coerceIn(110, 220),
                 emphasizeWords = data.optBoolean("emphasizeWords"),
                 prefixLength = data.optInt("prefixLength", 2).coerceIn(1, 5),
+                sources = decodeSources(data.optJSONArray("sources")),
             )
         }.getOrDefault(FeedScreenSettings())
     }

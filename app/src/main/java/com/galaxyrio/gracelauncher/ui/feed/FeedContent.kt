@@ -4,7 +4,6 @@ package com.galaxyrio.gracelauncher.ui.feed
 
 import android.icu.text.RelativeDateTimeFormatter
 import android.text.format.DateFormat
-import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -44,14 +43,13 @@ import com.galaxyrio.gracelauncher.R
 import com.galaxyrio.gracelauncher.data.*
 import com.galaxyrio.gracelauncher.ui.home.rememberHomeTime
 import com.galaxyrio.gracelauncher.ui.theme.rememberAppFontFamily
-import kotlinx.coroutines.flow.collectLatest
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
-private data class Index(val extension: LauncherExtension?, val articles: List<FeedArticle>?, val updated: Long)
+private data class Index(val articles: List<FeedArticle>?, val updated: Long, val failed: Boolean = false)
 
 @Composable
 internal fun FeedContent(
@@ -61,21 +59,28 @@ internal fun FeedContent(
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
     var retry by remember { mutableIntStateOf(0) }
-    // Prepare the local index before the first swipe. Offscreen pages never start the extension.
-    val index by produceState<Index?>(null, owner, enabled, editingLayout, settings.enabled, settings.syncIntervalMinutes, retry) {
+    var handledRetry by remember { mutableIntStateOf(0) }
+    // Show the cached snapshot first. Downloads happen only while the page is
+    // visible, when the snapshot is older than the chosen interval, or on a
+    // manual refresh: never on a continuous poll.
+    val index by produceState<Index?>(null, owner, enabled, editingLayout, settings.enabled,
+        settings.syncIntervalMinutes, settings.sources, retry) {
         if (!settings.enabled || editingLayout) return@produceState
-        if (value == null) context.cachedFeed()?.let { value = Index(null, it.articles, it.updated) }
+        if (value == null) context.cachedFeed()?.let { value = Index(it.articles, it.updated) }
         if (!enabled) return@produceState
         owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            context.installedExtensions().collectLatest { installed ->
-                val feed = installed.firstOrNull { it.packageName == FeedPackage }
-                val previous = value?.articles?.takeIf { it.isNotEmpty() }
-                if (feed == null) value = Index(null, previous, 0L)
-                else context.feedArticles(settings.syncIntervalMinutes, value?.updated ?: 0L).collect { fresh ->
-                    value = if (fresh == null) Index(feed, value?.articles?.takeIf { it.isNotEmpty() }, 0L)
-                        else Index(feed, fresh, if (fresh.isEmpty()) 0L else System.currentTimeMillis())
-                }
+            if (settings.sources.isEmpty()) {
+                if (value?.articles?.isNotEmpty() == true) context.refreshBuiltInFeed(emptyList())
+                value = Index(emptyList(), 0L)
+                return@repeatOnLifecycle
             }
+            val intervalMs = (if (settings.syncIntervalMinutes == 0) 30 else settings.syncIntervalMinutes) * 60_000L
+            val stale = System.currentTimeMillis() - (value?.updated ?: 0L) >= intervalMs
+            if (retry == handledRetry && !stale && value?.articles != null) return@repeatOnLifecycle
+            handledRetry = retry
+            val fresh = context.refreshBuiltInFeed(settings.sources)
+            value = if (fresh == null) Index(value?.articles?.takeIf { it.isNotEmpty() }, value?.updated ?: 0L, failed = true)
+                else Index(fresh, System.currentTimeMillis())
         }
     }
     val current = index
@@ -100,33 +105,37 @@ internal fun FeedContent(
                 editingLayout -> item { FeedCard(sampleFeedArticle(), settings, interactive = false) }
                 current == null -> item { if (enabled) LinearProgressIndicator(Modifier.fillMaxWidth()) }
                 current.articles.isNullOrEmpty() -> item {
-                    val missing = current.extension == null
-                    val failed = !missing && current.articles == null
+                    val noSources = settings.sources.isEmpty()
                     Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh,
                         modifier = Modifier.fillMaxWidth().testTag("feed_empty")) {
                         Column(Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(if (missing || failed) "Grace Feed" else stringResource(R.string.feed_empty),
-                                style = MaterialTheme.typography.titleMedium)
+                            Text(stringResource(R.string.feed_empty), style = MaterialTheme.typography.titleMedium)
                             Text(stringResource(when {
-                                missing -> R.string.feed_missing
-                                failed -> R.string.feed_error
+                                noSources -> R.string.feed_no_sources_hint
+                                current.failed -> R.string.feed_error
                                 else -> R.string.feed_empty_hint
                             }), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
-                            if (failed) TextButton(onClick = { retry++ }, enabled = enabled) { Text(stringResource(R.string.feed_retry)) }
-                            current.extension?.let { extension ->
-                                FilledTonalButton(enabled = enabled, onClick = {
-                                    if (!context.openExtensionSettings(extension))
-                                        Toast.makeText(context, R.string.extensions_open_error, Toast.LENGTH_SHORT).show()
-                                }) { Text(stringResource(R.string.feed_manage)) }
+                            if (!noSources) TextButton(onClick = { retry++ }, enabled = enabled) {
+                                Text(stringResource(R.string.feed_retry))
                             }
                         }
                     }
                 }
-                else -> days.forEach { (date, articles) ->
+                else -> {
+                    item(key = "feed_refresh", contentType = "refresh") {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                            TextButton(onClick = { retry++ }, enabled = enabled,
+                                modifier = Modifier.testTag("feed_refresh")) {
+                                Text(stringResource(R.string.feed_refresh))
+                            }
+                        }
+                    }
+                    days.forEach { (date, articles) ->
                     item(key = "day:$date", contentType = "date") { FeedDayHeader(date, today) }
                     itemsIndexed(articles, key = { _, article -> article.id }) { i, article ->
                         FeedCard(article, settings, enabled, i, articles.size)
+                    }
                     }
                 }
             }
@@ -230,8 +239,7 @@ internal fun FeedCard(article: FeedArticle, settings: FeedScreenSettings, intera
     val cover = settings.showCover && article.image
     Surface(onClick = {
         if (settings.directOpenOriginal && article.sampleBody == null && article.link.isNotBlank()) {
-            val opened = if (settings.useBrowserForOriginal) context.openWebLink(article.link)
-                else context.showOriginal(article)
+            val opened = context.openWebLink(article.link)
             if (opened) return@Surface
         }
         origin = bounds

@@ -2,30 +2,23 @@ package com.galaxyrio.gracelauncher.data
 
 import android.content.Context
 import android.content.Intent
-import android.database.ContentObserver
-import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.net.toUri
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.channels.awaitClose
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.callbackFlow
-import kotlinx.coroutines.flow.conflate
-import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
-import java.io.ByteArrayOutputStream
 import java.net.URI
 
 internal const val FeedPackage = "com.galaxyrio.gracelauncher.feed"
-private const val Authority = "$FeedPackage.articles"
-private val articles = "content://$Authority/articles".toUri()
+private val articles = "content://$FeedPackage.articles/articles".toUri()
 
 internal data class FeedArticle(
     val id: Long,
@@ -43,76 +36,49 @@ internal data class FeedArticle(
     val uri: Uri get() = Uri.withAppendedPath(articles, id.toString())
 }
 
-/** Only an article ID crosses the activity boundary. Grace Feed owns the URL and network access. */
-internal fun Context.openOriginal(article: FeedArticle): Boolean = runCatching {
-    if (article.id <= 0 || article.link.isEmpty()) return false
-    startActivity(Intent().setClassName(FeedPackage, "$FeedPackage.OriginalArticleActivity")
-        .putExtra("article_id", article.id))
-    true
-}.getOrDefault(false)
-
-// Recheck authority ownership on each access, including after extension replacement.
-@Suppress("DEPRECATION")
-private fun Context.hasFeedProvider() =
-    packageManager.resolveContentProvider(Authority, 0)?.packageName == FeedPackage
-
-private inline fun <T> Context.readFeed(block: () -> T): T? = try {
-    if (hasFeedProvider()) block() else null
-} catch (cancelled: CancellationException) {
-    throw cancelled
-} catch (_: Exception) {
-    null // The extension can be removed or replaced while a cursor/file is open.
+/** The built-in feed opens originals in the browser; no extension app is needed. */
+internal fun Context.openOriginal(article: FeedArticle): Boolean {
+    val link = webLink(article.link) ?: return false
+    return runCatching {
+        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        true
+    }.getOrDefault(false)
 }
 
-private fun Context.feedUpdates(): Flow<Unit> = callbackFlow {
-    val observer = object : ContentObserver(null) {
-        override fun onChange(selfChange: Boolean) { trySend(Unit) }
-    }
-    val registered = readFeed { contentResolver.registerContentObserver(articles, true, observer) }
-    trySend(Unit)
-    awaitClose { if (registered != null) contentResolver.unregisterContentObserver(observer) }
-}.conflate()
-
-/** Poll only while visible. A fixed interval never triggers the plugin's network sync. */
-internal fun Context.feedArticles(intervalMinutes: Int = 0, lastSuccess: Long = 0L): Flow<List<FeedArticle>?> = flow {
-    if (intervalMinutes == 0) {
-        feedUpdates().collect { emit(refreshFeed()) }
-    } else {
-        val period = intervalMinutes * 60_000L
-        val elapsed = System.currentTimeMillis() - lastSuccess
-        if (elapsed in 0 until period) delay(period - elapsed)
-        while (true) {
-            emit(refreshFeed())
-            delay(period)
+/**
+ * Downloads every configured source (at most 4 at once) and replaces the local
+ * cache. Returns null only when sources exist but every download/parse failed,
+ * so the caller can keep showing the previous snapshot. An empty source list
+ * clears the cache and returns an empty list.
+ */
+internal suspend fun Context.refreshBuiltInFeed(sources: List<FeedSource>): List<FeedArticle>? =
+    withContext(Dispatchers.IO) {
+        val clean = sources.mapNotNull { it.normalized() }.distinctBy { it.url }.take(200)
+        if (clean.isEmpty()) {
+            runCatching { FeedCache(this@refreshBuiltInFeed).use { it.replace(emptyList()) } }
+            return@withContext emptyList()
         }
-    }
-}.flowOn(Dispatchers.IO)
-
-private fun Context.refreshFeed(): List<FeedArticle>? {
-    val rows = readFeed {
-        val fields = arrayOf("_id", "source", "title", "summary", "published", "link", "icon", "image",
-            "media_version", "inline_images", "body", "author", "links")
-        contentResolver.query(articles, fields, null, null, null)?.use { cursor ->
-            val ids = mutableSetOf<Long>()
-            buildList<FeedRow> {
-                repeat(100) {
-                    if (!cursor.moveToNext()) return@buildList
-                    val article = cursor.feedArticle()
-                    // Invalid or repeated IDs make this snapshot unreliable. Keep the previous one.
-                    require(article.id > 0 && ids.add(article.id))
-                    add(FeedRow(article, cursor.field("body")?.take(32_000),
-                        cursor.field("author").orEmpty().take(512), cursor.field("links").orEmpty().take(96_000)))
+        val gate = Semaphore(4)
+        val results = coroutineScope {
+            clean.map { source ->
+                async {
+                    gate.withPermit {
+                        runCatching {
+                            downloadFeed(source.url)?.let { FeedParser.parseFeed(it, source) }
+                        }.getOrNull()
+                    }
                 }
-            }
+            }.awaitAll()
         }
-    } ?: return null
-    val index = rows.map { it.article }
-    runCatching {
-        FeedCache(this).use { it.replace(rows) }
-        pruneFeedImages(index)
+        if (results.all { it == null }) return@withContext null
+        val rows = results.filterNotNull().flatten()
+            .distinctBy { it.article.id }
+            .sortedWith(compareByDescending<FeedRow> { it.article.published }.thenByDescending { it.article.id })
+            .take(100)
+        runCatching { FeedCache(this@refreshBuiltInFeed).use { it.replace(rows) } }
+        rows.map { it.article }
     }
-    return index
-}
 
 internal data class ArticleLink(val start: Int, val end: Int, val url: String)
 internal data class ArticleContent(val body: String, val author: String = "", val links: List<ArticleLink> = emptyList())
@@ -144,62 +110,14 @@ internal fun articleLinks(json: String?, body: String): List<ArticleLink> {
 }
 
 internal suspend fun Context.readArticle(article: FeedArticle): ArticleContent? = withContext(Dispatchers.IO) {
-    runCatching { FeedCache(this@readArticle).use { it.content(article) } }.getOrNull() ?: readFeed {
-        // Older plugins only provide body on the detail endpoint.
-        contentResolver.query(article.uri, null, null, null, null)?.use { cursor ->
-            if (cursor.moveToFirst()) cursor.articleContent() else null
-        }
-    }
+    runCatching { FeedCache(this@readArticle).use { it.content(article) } }.getOrNull()
 }
 
 internal data class InlineImage(val id: Long, val position: Int)
 
-/** A sync may finish caching pictures after the user has opened the article. */
-internal fun Context.inlineImages(article: FeedArticle): Flow<List<InlineImage>> = feedUpdates().map {
-    readFeed {
-        val uri = Uri.withAppendedPath(article.uri, "images")
-        contentResolver.query(uri, arrayOf("_id", "position"), null, null, null)?.use { cursor ->
-            val id = cursor.getColumnIndexOrThrow("_id")
-            val position = cursor.getColumnIndexOrThrow("position")
-            buildList {
-                repeat(4) {
-                    if (!cursor.moveToNext()) return@buildList
-                    val imageId = cursor.getLong(id)
-                    if (imageId > 0) add(InlineImage(imageId, cursor.getInt(position)))
-                }
-            }
-        }?.distinctBy { it.id }
-    }.orEmpty()
-}.flowOn(Dispatchers.IO)
+/** The built-in feed does not download article images yet. */
+internal fun Context.inlineImages(article: FeedArticle): Flow<List<InlineImage>> = flowOf(emptyList())
 
-internal suspend fun Context.readFeedImage(article: FeedArticle, icon: Boolean, limit: Int, inlineId: Long? = null): ImageBitmap? =
-    withContext(Dispatchers.IO) {
-        val bytes = cachedFeedImage(article, icon, inlineId) {
-            readFeed {
-                val uri = when {
-                    inlineId != null -> article.uri.buildUpon().appendPath("images").appendPath(inlineId.toString()).build()
-                    else -> Uri.withAppendedPath(article.uri, if (icon) "icon" else "image")
-                }
-                contentResolver.openInputStream(uri)?.use { stream ->
-                    val output = ByteArrayOutputStream()
-                    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-                    while (true) {
-                        val count = stream.read(buffer)
-                        if (count < 0) break
-                        if (output.size() + count > 256 * 1024) return@readFeed null
-                        output.write(buffer, 0, count)
-                    }
-                    output.toByteArray()
-                }
-            }
-        } ?: return@withContext null
-        runCatching {
-            val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
-            if (options.outWidth !in 1..16384 || options.outHeight !in 1..16384) return@withContext null
-            options.inJustDecodeBounds = false
-            options.inSampleSize = 1
-            while (maxOf(options.outWidth, options.outHeight) / options.inSampleSize > limit * 2) options.inSampleSize *= 2
-            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)?.asImageBitmap()
-        }.getOrNull()
-    }
+internal suspend fun Context.readFeedImage(
+    article: FeedArticle, icon: Boolean, limit: Int, inlineId: Long? = null,
+): ImageBitmap? = null
