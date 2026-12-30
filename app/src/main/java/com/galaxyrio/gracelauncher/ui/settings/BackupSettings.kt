@@ -1,5 +1,7 @@
 package com.galaxyrio.gracelauncher.ui.settings
 
+import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -31,6 +33,9 @@ import kotlinx.coroutines.launch
 
 private val BackupNameStamp = DateTimeFormatter.ofPattern("yyyyMMdd-HHmm")
 private val BackupMimeTypes = arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")
+private val CloudNameStamp = DateTimeFormatter.ofPattern("yyyy-MM-dd")
+private const val CloudPrefs = "grace_maiki_cloud_backup"
+private const val CloudUriKey = "uri"
 
 @Composable
 internal fun BackupSettings(actions: LauncherActions, onBack: () -> Unit, inProgress: Boolean = false) {
@@ -38,6 +43,30 @@ internal fun BackupSettings(actions: LauncherActions, onBack: () -> Unit, inProg
     val scope = rememberCoroutineScope()
     var message by remember { mutableStateOf<String?>(null) }
     var pendingRestore by remember { mutableStateOf<Uri?>(null) }
+    var cloudUri by remember {
+        mutableStateOf(context.getSharedPreferences(CloudPrefs, Context.MODE_PRIVATE)
+            .getString(CloudUriKey, null)?.let(Uri::parse))
+    }
+    fun rememberCloud(uri: Uri) {
+        runCatching {
+            context.contentResolver.takePersistableUriPermission(uri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+        }
+        context.getSharedPreferences(CloudPrefs, Context.MODE_PRIVATE).edit()
+            .putString(CloudUriKey, uri.toString()).apply()
+        cloudUri = uri
+    }
+    fun exportTo(uri: Uri, remember: Boolean) {
+        scope.launch {
+            actions.exportBackup(uri).fold(
+                onSuccess = {
+                    if (remember) rememberCloud(uri)
+                    message = context.getString(R.string.backup_exported)
+                },
+                onFailure = { message = context.getString(R.string.backup_export_failed) + detail(it) },
+            )
+        }
+    }
     BackHandler(enabled = inProgress) { }
     if (inProgress) AlertDialog(
         onDismissRequest = {},
@@ -48,15 +77,19 @@ internal fun BackupSettings(actions: LauncherActions, onBack: () -> Unit, inProg
     )
 
     val exportPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
-        if (uri != null) scope.launch {
-            message = actions.exportBackup(uri).fold(
-                onSuccess = { context.getString(R.string.backup_exported) },
-                onFailure = { context.getString(R.string.backup_export_failed) + detail(it) },
-            )
-        }
+        if (uri != null) exportTo(uri, remember = false)
+    }
+    val cloudExportPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+        if (uri != null) exportTo(uri, remember = true)
     }
     val restorePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) pendingRestore = uri
+        if (uri != null) scope.launch {
+            // Validate first: an invalid file never reaches the confirmation or current setup.
+            actions.validateBackup(uri).fold(
+                onSuccess = { pendingRestore = uri },
+                onFailure = { message = context.getString(R.string.backup_restore_invalid) + detail(it) },
+            )
+        }
     }
 
     pendingRestore?.let { uri ->
@@ -91,6 +124,30 @@ internal fun BackupSettings(actions: LauncherActions, onBack: () -> Unit, inProg
             item {
                 SettingsActionItem(stringResource(R.string.backup_restore), stringResource(R.string.backup_restore_summary),
                     1, 2, "backup_restore", enabled = !inProgress, leading = { SettingsIcon(R.drawable.ms_history_2) }) {
+                    restorePicker.launch(BackupMimeTypes)
+                }
+            }
+            item { SettingsHeading(stringResource(R.string.backup_cloud_heading)) }
+            item {
+                SettingsActionItem(stringResource(R.string.backup_cloud_save), stringResource(R.string.backup_cloud_summary),
+                    0, if (cloudUri != null) 3 else 2, "backup_cloud_save", enabled = !inProgress,
+                    leading = { SettingsIcon(R.drawable.ms_cloud) }) {
+                    cloudExportPicker.launch("grace-maiki-copia-${java.time.LocalDate.now().format(CloudNameStamp)}.zip")
+                }
+            }
+            cloudUri?.let { uri ->
+                item {
+                    SettingsActionItem(stringResource(R.string.backup_cloud_update), stringResource(R.string.backup_cloud_update_summary),
+                        1, 3, "backup_cloud_update", enabled = !inProgress,
+                        leading = { SettingsIcon(R.drawable.ms_cloud) }) {
+                        exportTo(uri, remember = true)
+                    }
+                }
+            }
+            item {
+                SettingsActionItem(stringResource(R.string.backup_cloud_restore), stringResource(R.string.backup_cloud_restore_summary),
+                    if (cloudUri != null) 2 else 1, if (cloudUri != null) 3 else 2, "backup_cloud_restore",
+                    enabled = !inProgress, leading = { SettingsIcon(R.drawable.ms_history_2) }) {
                     restorePicker.launch(BackupMimeTypes)
                 }
             }

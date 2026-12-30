@@ -1274,6 +1274,14 @@
     <string name="calendar_action_new_task">Nueva tarea</string>
     <string name="notification_reduce_repeated_senders">Reducir la información repetida del remitente</string>
     <string name="popup_confirm_multiple_apps">Confirmar antes de borrar las notificaciones de varias aplicaciones</string>
+    <string name="backup_cloud_heading">Copia en la nube</string>
+    <string name="backup_cloud_save">Guardar copia en la nube</string>
+    <string name="backup_cloud_summary">Elige tu nube en el selector del sistema: Google Drive, Dropbox, OneDrive, pCloud, MEGA o cualquier nube instalada. Grace Maiki nunca ve ni guarda la contraseña de tu nube.</string>
+    <string name="backup_cloud_update">Actualizar copia en la nube</string>
+    <string name="backup_cloud_update_summary">Sobrescribe de un toque la copia en la nube que elegiste la última vez</string>
+    <string name="backup_cloud_restore">Restaurar desde la nube</string>
+    <string name="backup_cloud_restore_summary">Elige la copia en tu nube; se comprueba antes de cambiar nada</string>
+    <string name="backup_restore_invalid">Ese archivo no es una copia válida; no se ha cambiado nada.</string>
     <string name="backup_in_progress">Espera, por favor…</string>
     <string name="popup_action_dismiss_notification">Descartar esta tarjeta de notificación</string>
     <string name="notification_center_icons">Centrar iconos verticalmente</string>

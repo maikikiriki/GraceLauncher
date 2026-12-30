@@ -1551,6 +1551,18 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     suspend fun restoreBackup(uri: Uri): Result<Unit> = runBackup(uri, restoring = true)
 
+    suspend fun validateBackup(uri: Uri): Result<Unit> = try {
+        withContext(Dispatchers.IO) {
+            val input = getApplication<Application>().contentResolver.openInputStream(uri)
+                ?: throw java.io.IOException("The backup file could not be opened.")
+            input.use { launcherBackup.validate(it) }
+        }
+        Result.success(Unit)
+    } catch (error: Exception) {
+        if (error is CancellationException) throw error
+        Result.failure(error)
+    }
+
     private suspend fun runBackup(uri: Uri, restoring: Boolean): Result<Unit> {
         if (_uiState.value.backupInProgress) return Result.failure(IllegalStateException("A backup operation is already running."))
         // Awaiting from a page does not give that page ownership of this job. Navigating away

@@ -32,6 +32,7 @@ data class LauncherActions(
     val requestDefaultHome: () -> Unit = {},
     val exportBackup: suspend (Uri) -> Result<Unit> = { Result.failure(UnsupportedOperationException()) },
     val restoreBackup: suspend (Uri) -> Result<Unit> = { Result.failure(UnsupportedOperationException()) },
+    val validateBackup: suspend (Uri) -> Result<Unit> = { Result.failure(UnsupportedOperationException()) },
     val openHome: () -> Unit = {},
     val chooseWallpaper: () -> Unit = {},
     val requestUsageAccess: () -> Unit = {},

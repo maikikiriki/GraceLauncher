@@ -43,6 +43,13 @@ class LauncherBackup(
 ) {
     suspend fun export(output: OutputStream) = withContext(Dispatchers.IO) { writeArchive(output, scrubWidgets = true) }
 
+    /** Full validation (format, version, tables, preferences) without touching current setup. */
+    suspend fun validate(input: InputStream) = withContext(Dispatchers.IO) {
+        val staging = newStagingDir()
+        try { plan(input, staging) } finally { staging.deleteRecursively() }
+        Unit
+    }
+
     private fun writeArchive(output: OutputStream, scrubWidgets: Boolean) {
         ZipOutputStream(output).use { zip ->
             zip.writeEntry(MANIFEST, JSONObject()

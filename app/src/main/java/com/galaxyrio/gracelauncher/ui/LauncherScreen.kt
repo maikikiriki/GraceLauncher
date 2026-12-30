@@ -403,6 +403,7 @@ fun LauncherRoute(
         resetPrivateSpaceAppearance = viewModel::resetPrivateSpaceAppearance,
         exportBackup = viewModel::exportBackup,
         restoreBackup = viewModel::restoreBackup,
+        validateBackup = viewModel::validateBackup,
         reorderWorkApps = viewModel::reorderWorkApps,
         resetWorkProfileAppearance = viewModel::resetWorkProfileAppearance,
         openWorkProfileSettings = {

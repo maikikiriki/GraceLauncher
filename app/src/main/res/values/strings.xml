@@ -1516,6 +1516,14 @@
     <string name="notification_reduce_repeated_senders">Reduce repeated sender information</string>
     <string name="popup_action_dismiss_notification">Dismiss this notification</string>
     <string name="popup_confirm_multiple_apps">Confirm before clearing notifications from multiple apps</string>
+    <string name="backup_cloud_heading">Cloud backup</string>
+    <string name="backup_cloud_save">Save backup to the cloud</string>
+    <string name="backup_cloud_summary">Pick your cloud in the system picker: Google Drive, Dropbox, OneDrive, pCloud, MEGA or any installed cloud. Grace Maiki never sees or stores your cloud password.</string>
+    <string name="backup_cloud_update">Update cloud backup</string>
+    <string name="backup_cloud_update_summary">Overwrite the cloud copy you chose last time, in one tap</string>
+    <string name="backup_cloud_restore">Restore from the cloud</string>
+    <string name="backup_cloud_restore_summary">Pick the copy in your cloud; it is checked before anything changes</string>
+    <string name="backup_restore_invalid">That file is not a valid backup; nothing was changed.</string>
     <string name="backup_in_progress">Please wait…</string>
 
     <!-- Home screen, app list and groups -->

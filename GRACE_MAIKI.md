@@ -70,3 +70,14 @@ Acumulados en la rama sin compilar; se genera APK cuando Maik lo pida.
   de la fila; defecto 0 % = icono+nombre como antes, 100 % = fila completa),
   con vista previa en ajustes. Solo inicio, como la reducción actual; las
   filas con notificaciones siguen respondiendo a todo el ancho.
+- Copia de seguridad en la nube: sección «Copia en la nube» en Copia de
+  seguridad y restaurar. «Guardar copia en la nube» y «Restaurar desde la
+  nube» usan el selector de documentos del sistema (SAF), así que sirven
+  Google Drive, Dropbox, OneDrive, pCloud, MEGA y cualquier nube instalada,
+  sin OAuth, sin SDKs de terceros y sin contraseñas en la app. Mismo formato
+  .zip de siempre, nombre grace-maiki-copia-AAAA-MM-DD.zip. La última
+  ubicación elegida se recuerda con permiso persistente (preferencias
+  propias, fuera de la copia) y «Actualizar copia en la nube» la sobrescribe
+  de un toque. Al restaurar, el archivo se valida entero antes de pedir
+  confirmación; una copia inválida no toca la configuración actual. Sin
+  subidas automáticas en segundo plano (fase siguiente si Maik la quiere).
