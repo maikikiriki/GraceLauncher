@@ -145,9 +145,12 @@ internal fun FeedContent(
             contentPadding = PaddingValues(
                 start = contentPadding.calculateStartPadding(direction) + 16.dp,
                 end = contentPadding.calculateEndPadding(direction) + 16.dp,
+                // Reserve the corner-icons strip where the group sits, so
+                // articles are never hidden under it at either end.
                 top = contentPadding.calculateTopPadding() +
-                    if (!editingLayout && settings.enabled) 56.dp else 0.dp,
-                bottom = contentPadding.calculateBottomPadding() + 16.dp),
+                    if (!editingLayout && settings.enabled && !settings.iconsAtBottom) 56.dp else 0.dp,
+                bottom = contentPadding.calculateBottomPadding() +
+                    if (!editingLayout && settings.enabled && settings.iconsAtBottom) 72.dp else 16.dp),
             verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap), userScrollEnabled = enabled) {
             when {
                 editingLayout -> item { FeedCard(sampleFeedArticle(), settings, interactive = false) }
@@ -208,10 +211,19 @@ internal fun FeedContent(
         }
       }
         if (!editingLayout && settings.enabled) {
+            val iconsAlignment = when (settings.iconsHorizontal) {
+                "start" -> if (settings.iconsAtBottom) Alignment.BottomStart else Alignment.TopStart
+                "center" -> if (settings.iconsAtBottom) Alignment.BottomCenter else Alignment.TopCenter
+                else -> if (settings.iconsAtBottom) Alignment.BottomEnd else Alignment.TopEnd
+            }
             Row(
-                modifier = Modifier.align(Alignment.TopEnd)
-                    .padding(end = contentPadding.calculateEndPadding(direction) + 16.dp,
-                        top = contentPadding.calculateTopPadding() + 8.dp),
+                modifier = Modifier.align(iconsAlignment)
+                    .padding(
+                        start = contentPadding.calculateStartPadding(direction) + 16.dp,
+                        end = contentPadding.calculateEndPadding(direction) + 16.dp,
+                        top = contentPadding.calculateTopPadding() + 8.dp,
+                        bottom = contentPadding.calculateBottomPadding() + 8.dp)
+                    .offset(x = settings.iconsOffsetXDp.dp, y = settings.iconsOffsetYDp.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 FilledTonalIconButton(

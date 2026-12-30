@@ -1163,6 +1163,16 @@
     <string name="feed_resolving">Looking for the feed…</string>
     <string name="feed_resolve_failed">No working feed was found at that address. Check it and try again; nothing was saved.</string>
     <string name="feed_source_corrected">Feed address corrected to %1$s</string>
+    <string name="feed_icons_position">Feed icons position</string>
+    <string name="feed_icons_bottom">Icons at the bottom</string>
+    <string name="feed_icons_bottom_hint">Off: at the top, as now. On: at the bottom, above the gesture bar.</string>
+    <string name="feed_icons_horizontal">Horizontal position</string>
+    <string name="feed_icons_start">Left</string>
+    <string name="feed_icons_center">Center</string>
+    <string name="feed_icons_end">Right</string>
+    <string name="feed_icons_offset_x">Fine adjust left/right</string>
+    <string name="feed_icons_offset_y">Fine adjust up/down</string>
+    <string name="feed_icons_reset">Reset icons position</string>
     <string name="feed_source_delete">Delete %1$s</string>
     <string name="feed_source_category">Category (optional)</string>
     <string name="feed_source_category_hint">Group this source, for example News, Games or Technology. Leave it empty for no category.</string>

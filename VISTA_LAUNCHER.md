@@ -40,6 +40,14 @@ a todos los archivos).
 
 Acumulados en la rama sin compilar; se genera APK cuando Maik lo pida.
 
+- Posición de los iconos del Feed: el grupo de tres (categorías, +/− y
+  engranaje) se mueve como grupo desde Ajustes › Pantalla de feed, con
+  vista previa en vivo: arriba/abajo, izquierda/centro/derecha y ajuste
+  fino horizontal (-160 a 160 dp) y vertical (-240 a 240 dp), con
+  restablecer. Defecto arriba a la derecha, como hasta ahora. La lista
+  reserva la franja donde esté el grupo para no tapar artículos; abajo
+  queda sobre la barra de gestos y el tirar para actualizar sigue arriba.
+
 - Resolvedor de URL del Feed: al añadir o editar una fuente se puede pegar
   la web tal cual, sin esquema o con http antiguo; se normaliza, se prueba
   la dirección, si es una página se busca el feed que declara

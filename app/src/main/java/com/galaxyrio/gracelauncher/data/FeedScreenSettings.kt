@@ -32,6 +32,11 @@ data class FeedScreenSettings(
     // On-device ML Kit translation of titles/excerpts to Spanish; the text
     // never leaves the phone, so it is on by default (models via Wi-Fi).
     val translateToSpanish: Boolean = true,
+    /** Vista Launcher: feed corner icons group position; defaults = top end. */
+    val iconsAtBottom: Boolean = false,
+    val iconsHorizontal: String = "end", // start | center | end
+    val iconsOffsetXDp: Int = 0,
+    val iconsOffsetYDp: Int = 0,
 ) {
     /** Declared categories plus any a source already carries, sorted. */
     val allCategories: List<String>
@@ -72,9 +77,16 @@ data class FeedScreenSettings(
         put("categories", JSONArray(allCategories))
         selectedCategory?.let { put("selectedCategory", it) }
         put("translateToSpanish", translateToSpanish)
+        put("iconsAtBottom", iconsAtBottom)
+        put("iconsHorizontal", normalizedIconsHorizontal(iconsHorizontal))
+        put("iconsOffsetXDp", iconsOffsetXDp.coerceIn(-160, 160))
+        put("iconsOffsetYDp", iconsOffsetYDp.coerceIn(-240, 240))
     }.toString()
 
     companion object {
+        internal fun normalizedIconsHorizontal(value: String): String =
+            value.lowercase().takeIf { it in listOf("start", "center", "end") } ?: "end"
+
         // Zero means manual refresh only (the default, including old
         // backups where zero used to mean the 30-minute default). The old
         // 180-minute choice maps to 240, the closest longer option.
@@ -130,6 +142,10 @@ data class FeedScreenSettings(
                 selectedCategory = if (data.has("selectedCategory"))
                     data.optString("selectedCategory").trim().take(60) else null,
                 translateToSpanish = data.optBoolean("translateToSpanish", true),
+                iconsAtBottom = data.optBoolean("iconsAtBottom", false),
+                iconsHorizontal = normalizedIconsHorizontal(data.optString("iconsHorizontal", "end")),
+                iconsOffsetXDp = data.optInt("iconsOffsetXDp", 0).coerceIn(-160, 160),
+                iconsOffsetYDp = data.optInt("iconsOffsetYDp", 0).coerceIn(-240, 240),
             )
         }.getOrDefault(FeedScreenSettings())
     }

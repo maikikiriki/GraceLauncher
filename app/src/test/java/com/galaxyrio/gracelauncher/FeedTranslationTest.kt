@@ -1,5 +1,6 @@
 package com.galaxyrio.gracelauncher
 
+import com.galaxyrio.gracelauncher.data.FeedScreenSettings
 import com.galaxyrio.gracelauncher.data.feedTranslationCacheKey
 import com.galaxyrio.gracelauncher.data.feedTranslationSource
 import org.junit.Assert.assertEquals
@@ -24,6 +25,16 @@ class FeedTranslationTest {
         assertEquals("ca", feedTranslationSource("ca"))
         assertEquals("fr", feedTranslationSource("FR_fr"))
         assertEquals("zh", feedTranslationSource("zh-CN"))
+    }
+
+    @Test fun feedIconsPositionDefaultsAndNormalization() {
+        val defaults = FeedScreenSettings()
+        assertEquals(false, defaults.iconsAtBottom)
+        assertEquals("end", defaults.iconsHorizontal)
+        assertEquals(0, defaults.iconsOffsetXDp)
+        assertEquals(0, defaults.iconsOffsetYDp)
+        assertEquals("start", FeedScreenSettings.normalizedIconsHorizontal("START"))
+        assertEquals("end", FeedScreenSettings.normalizedIconsHorizontal("wherever"))
     }
 
     @Test fun cacheKeyIsStablePerArticleText() {

@@ -1516,6 +1516,16 @@
     <string name="feed_resolving">Buscando el feed…</string>
     <string name="feed_resolve_failed">No se encontró ningún feed que funcione en esa dirección. Revísala e inténtalo otra vez; no se ha guardado nada.</string>
     <string name="feed_source_corrected">Dirección del feed corregida a %1$s</string>
+    <string name="feed_icons_position">Posición de los iconos del feed</string>
+    <string name="feed_icons_bottom">Iconos abajo</string>
+    <string name="feed_icons_bottom_hint">Apagado: arriba, como ahora. Encendido: abajo, sobre la barra de gestos.</string>
+    <string name="feed_icons_horizontal">Posición horizontal</string>
+    <string name="feed_icons_start">Izquierda</string>
+    <string name="feed_icons_center">Centro</string>
+    <string name="feed_icons_end">Derecha</string>
+    <string name="feed_icons_offset_x">Ajuste fino izquierda/derecha</string>
+    <string name="feed_icons_offset_y">Ajuste fino arriba/abajo</string>
+    <string name="feed_icons_reset">Restablecer la posición de los iconos</string>
     <string name="feed_source_delete">Eliminar %1$s</string>
     <string name="feed_source_category">Categoría (opcional)</string>
     <string name="feed_source_category_hint">Agrupa esta fuente, por ejemplo Noticias, Juegos o Tecnología. Déjala vacía para no tener categoría.</string>
