@@ -40,6 +40,15 @@ a todos los archivos).
 
 Acumulados en la rama sin compilar; se genera APK cuando Maik lo pida.
 
+- Botón Vista por página: en Ajustes › Botón Vista › Posición y tamaño,
+  «Mostrar en» pasa a cuatro interruptores independientes —Pantalla de
+  inicio (activado por defecto), Lista de aplicaciones, Pantalla del
+  feed y Pantalla de widgets (desactivados por defecto)—. Instalaciones
+  y copias antiguas, que solo guardaban Favoritos/Lista/Ambos, quedan
+  solo en inicio hasta que se activen las demás páginas. En diseños
+  partidos de pantalla ancha cuenta cualquiera de las dos superficies
+  visibles.
+
 - Pantalla completa en horizontal (Fold abierto apaisado): opción
   «Pantalla completa en horizontal» en Ajustes › Tabletas y plegables,
   activada por defecto también en copias antiguas. En ventana ancha

@@ -3,7 +3,7 @@ package com.galaxyrio.gracelauncher
 import com.galaxyrio.gracelauncher.data.GraceButtonAlignment
 import com.galaxyrio.gracelauncher.data.GraceButtonLayout
 import com.galaxyrio.gracelauncher.data.GraceButtonSettings
-import com.galaxyrio.gracelauncher.data.GraceButtonVisibility
+import com.galaxyrio.gracelauncher.data.GraceButtonPage
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -86,22 +86,29 @@ class GraceButtonLayoutTest {
         assertEquals(previous.animationsEnabled, changed.animationsEnabled)
     }
 
-    @Test fun visibilityDefaultsToFavoritesAndRespectsTheMasterSwitch() {
+    @Test fun visibilityDefaultsToHomeOnlyAndRespectsTheMasterSwitch() {
         val defaults = GraceButtonSettings()
-        assertTrue(defaults.isVisible(appList = false))
-        assertFalse(defaults.isVisible(appList = true))
-        GraceButtonVisibility.entries.forEach { visibility ->
-            val settings = defaults.copy(layout = defaults.layout.copy(showOn = visibility))
-            assertEquals(visibility != GraceButtonVisibility.AppList, settings.isVisible(appList = false))
-            assertEquals(visibility != GraceButtonVisibility.Favorites, settings.isVisible(appList = true))
-            assertFalse(settings.copy(enabled = false).isVisible(appList = false))
-            assertFalse(settings.copy(enabled = false).isVisible(appList = true))
+        assertTrue(defaults.isVisible(GraceButtonPage.Home))
+        GraceButtonPage.entries.filterNot { it == GraceButtonPage.Home }.forEach { page ->
+            assertFalse(defaults.isVisible(page))
+        }
+        // Each page is independent and the master switch hides all of them.
+        val all = defaults.copy(layout = GraceButtonPage.entries.fold(defaults.layout) { layout, page ->
+            layout.withPage(page, true)
+        })
+        GraceButtonPage.entries.forEach { page ->
+            assertTrue(all.isVisible(page))
+            assertFalse(all.copy(enabled = false).isVisible(page))
+            assertFalse(all.copy(layout = all.layout.withPage(page, false)).isVisible(page))
         }
     }
 
     @Test fun draggingAndNormalizingPreserveVisibility() {
-        val layout = GraceButtonLayout(showOn = GraceButtonVisibility.Both)
-        assertEquals(layout.showOn, layout.normalized().showOn)
-        assertEquals(layout.showOn, layout.movedTo(15f, 610f, 400f, 800f).showOn)
+        val layout = GraceButtonLayout(showOnHome = false, showOnAppList = true,
+            showOnFeed = true, showOnWidgets = true)
+        GraceButtonPage.entries.forEach { page ->
+            assertEquals(layout.showsOn(page), layout.normalized().showsOn(page))
+            assertEquals(layout.showsOn(page), layout.movedTo(15f, 610f, 400f, 800f).showsOn(page))
+        }
     }
 }

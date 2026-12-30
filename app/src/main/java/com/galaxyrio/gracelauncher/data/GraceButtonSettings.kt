@@ -66,7 +66,7 @@ data class GraceButtonSettings(
     val doubleTapIntervalMs: Int? = null,
     val layout: GraceButtonLayout = GraceButtonLayout(),
 ) {
-    fun isVisible(appList: Boolean): Boolean = enabled && layout.showOn.includes(appList)
+    fun isVisible(page: GraceButtonPage): Boolean = enabled && layout.showsOn(page)
 
     fun target(gesture: GraceButtonGesture): GraceButtonTarget = when (gesture) {
         GraceButtonGesture.Tap -> tap
@@ -117,7 +117,8 @@ data class GraceButtonSettings(
         val placement = layout.normalized()
         put("layout", JSONObject().put("alignment", placement.alignment.name)
             .put("sideMargin", placement.sideMargin).put("bottomMargin", placement.bottomMargin).put("size", placement.size)
-            .put("showOn", placement.showOn.name))
+            .put("showOnHome", placement.showOnHome).put("showOnAppList", placement.showOnAppList)
+            .put("showOnFeed", placement.showOnFeed).put("showOnWidgets", placement.showOnWidgets))
         GraceButtonGesture.entries.forEach { gesture ->
             val target = target(gesture)
             put(gesture.storageKey, JSONObject().put("action", target.action.name).put("key", target.itemKey)
@@ -156,7 +157,12 @@ data class GraceButtonSettings(
                     sideMargin = layout.optDouble("sideMargin", defaults.layout.sideMargin.toDouble()).toFloat(),
                     bottomMargin = layout.optDouble("bottomMargin", defaults.layout.bottomMargin.toDouble()).toFloat(),
                     size = layout.optDouble("size", defaults.layout.size.toDouble()).toFloat(),
-                    showOn = GraceButtonVisibility.entries.firstOrNull { it.name == layout.optString("showOn") } ?: defaults.layout.showOn,
+                    // Old saves only had showOn (Favorites/AppList/Both): they land on
+                    // home-only, the new default, until the user opts pages in.
+                    showOnHome = layout.optBoolean("showOnHome", defaults.layout.showOnHome),
+                    showOnAppList = layout.optBoolean("showOnAppList", defaults.layout.showOnAppList),
+                    showOnFeed = layout.optBoolean("showOnFeed", defaults.layout.showOnFeed),
+                    showOnWidgets = layout.optBoolean("showOnWidgets", defaults.layout.showOnWidgets),
                 ).normalized(),
             )
             GraceButtonGesture.entries.forEach { gesture ->

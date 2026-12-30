@@ -139,6 +139,7 @@ import com.galaxyrio.gracelauncher.platform.GraceSystemActions
 import com.galaxyrio.gracelauncher.data.media.MediaAccess
 import com.galaxyrio.gracelauncher.data.media.IdleMediaSessionId
 import com.galaxyrio.gracelauncher.data.GraceButtonAction
+import com.galaxyrio.gracelauncher.data.GraceButtonPage
 import com.galaxyrio.gracelauncher.data.GraceButtonTarget
 import com.galaxyrio.gracelauncher.ui.components.GraceButton
 import com.galaxyrio.gracelauncher.ui.components.GraceButtonOrigin
@@ -1700,7 +1701,20 @@ internal fun LauncherScreen(
             // Side pages hide the idle glyphs while keeping edge touches active.
             autoHide = if (listVisible) !alphabet.showInAppList else !showHomeAlphabet || homePager.currentPage != homeIndex,
         )
-        if (!editingWidgetScreen && !editingHomeContent && (editingHeight || uiState.settings.graceButton.isVisible(drawerOpen))) {
+        // Vista button visibility is per page (home only by default). Split
+        // desktop layouts show two surfaces at once, so either one counts.
+        val vistaButtonPage = when {
+            drawerOpen -> GraceButtonPage.AppList
+            else -> when (pages.getOrNull(homePager.currentPage)) {
+                DesktopPage.Feed -> GraceButtonPage.Feed
+                DesktopPage.Widgets -> GraceButtonPage.Widgets
+                else -> GraceButtonPage.Home
+            }
+        }
+        val vistaButtonVisible = uiState.settings.graceButton.isVisible(vistaButtonPage) ||
+            (appsOnRight && uiState.settings.graceButton.isVisible(GraceButtonPage.AppList)) ||
+            (widgetsOnRight && uiState.settings.graceButton.isVisible(GraceButtonPage.Widgets))
+        if (!editingWidgetScreen && !editingHomeContent && (editingHeight || vistaButtonVisible)) {
             val buttonBounds = uiState.settings.graceButton.layout.bounds(maxWidth.value, maxHeight.value,
                 statusBarHeight.value, bottomInset.value)
             GraceButton(settings = uiState.settings.graceButton, editing = editingHeight,

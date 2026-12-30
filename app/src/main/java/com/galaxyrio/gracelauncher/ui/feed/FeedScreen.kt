@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.galaxyrio.gracelauncher.R
 import com.galaxyrio.gracelauncher.data.FeedScreenSettings
+import com.galaxyrio.gracelauncher.data.GraceButtonPage
 import com.galaxyrio.gracelauncher.ui.LauncherActions
 import com.galaxyrio.gracelauncher.ui.LauncherUiState
 import com.galaxyrio.gracelauncher.ui.components.statusBarContentFade
@@ -39,7 +40,7 @@ internal fun FeedScreen(
         val visibleOffset = offset.coerceIn(0f, maxOffset).dp
         val top = if (settings.alignWithHome) homeContentTop else defaultTop + visibleOffset
         val button = uiState.settings.graceButton
-        val bottom = if (button.isVisible(appList = false)) {
+        val bottom = if (button.isVisible(GraceButtonPage.Feed)) {
             maxHeight - button.layout.bounds(maxWidth.value, maxHeight.value, topInset.value, bottomInset.value).top.dp
         } else bottomInset
         FeedContent(

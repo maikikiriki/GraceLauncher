@@ -30,7 +30,6 @@ import com.galaxyrio.gracelauncher.data.AppRepository
 import com.galaxyrio.gracelauncher.data.FolderPlacement
 import com.galaxyrio.gracelauncher.data.GraceButtonLayout
 import com.galaxyrio.gracelauncher.data.GraceButtonSettings
-import com.galaxyrio.gracelauncher.data.GraceButtonVisibility
 import com.galaxyrio.gracelauncher.data.ItemIcon
 import com.galaxyrio.gracelauncher.data.LauncherApp
 import com.galaxyrio.gracelauncher.data.LauncherFolder
@@ -533,7 +532,7 @@ class SettingsNavigationTest {
 
     @Test fun closingSearchFromScrolledDrawerKeepsTheSameRowInPlace() {
         val apps = List(50) { LauncherApp(ComponentName("fixture.app$it", "Main"), "Item %02d".format(it), null) }
-        val settings = LauncherSettings(graceButton = GraceButtonSettings(layout = GraceButtonLayout(showOn = GraceButtonVisibility.Both)))
+        val settings = LauncherSettings(graceButton = GraceButtonSettings(layout = GraceButtonLayout(showOnAppList = true)))
         showLauncher(drawer = true, state = LauncherUiState(apps = apps, settings = settings, isLoadingApps = false))
         val rowTag = "app:" + apps[35].key
         compose.onNodeWithTag("app_drawer").performScrollToNode(hasTestTag(rowTag))
