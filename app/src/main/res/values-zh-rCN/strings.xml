@@ -255,7 +255,7 @@
     <string name="private_space_unlock_edit">解锁后编辑</string>
     <string name="private_space_lock">锁定私密空间</string>
     <!-- 核心 -->
-    <string name="app_name">Grace 启动器</string>
+    <string name="app_name">Grace Maiki</string>
     <string name="alphabet_scroller">字母快速索引</string>
     <string name="back_home">返回主页</string>
     <string name="jump_to_letter">以 %1$s 开头的应用</string>

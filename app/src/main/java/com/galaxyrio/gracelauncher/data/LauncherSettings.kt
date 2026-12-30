@@ -69,7 +69,7 @@ data class LauncherSettings(
     val feedScreen: FeedScreenSettings = FeedScreenSettings(),
     /** Null until the legacy favorite order has been migrated. */
     val appCategories: List<AppCategory>? = null,
-    val preferNonAccessibility: Boolean = false,
+    val preferNonAccessibility: Boolean = true,
     val calendar: CalendarPreferences = CalendarPreferences(),
 ) {
     /** System icons implicitly follow these sources. Keep package lookups free of the designer entry. */

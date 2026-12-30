@@ -94,7 +94,7 @@
     <string name="private_space_security_required">Définissez un verrouillage d\'écran pour activer la protection par mot de passe</string>
     <string name="private_space_unlock_edit">Déverrouiller pour modifier</string>
     <string name="private_space_lock">Verrouiller l’espace privé</string>
-    <string name="app_name">Grace Launcher</string>
+    <string name="app_name">Grace Maiki</string>
     <string name="alphabet_scroller">Défilement alphabétique rapide</string>
     <string name="back_home">Retour à l’accueil</string>
     <string name="jump_to_letter">Applications commençant par %1$s</string>

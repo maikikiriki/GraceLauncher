@@ -9,13 +9,22 @@ import org.junit.Test
 class SystemActionRoutingTest {
     private val panels = listOf(GraceButtonAction.Notifications, GraceButtonAction.QuickSettings)
 
-    @Test fun defaultsKeepExistingAccessibilityBehavior() {
-        assertFalse(LauncherSettings().preferNonAccessibility)
+    @Test fun defaultsPreferStatusBarApiForPanels() {
+        // Grace Maiki default: panels open without accessibility permission.
+        assertTrue(LauncherSettings().preferNonAccessibility)
+        panels.forEach { action ->
+            assertFalse(action.requiresAccessibility(LauncherSettings().preferNonAccessibility))
+        }
+        assertTrue(GraceButtonAction.LockScreen.requiresAccessibility(LauncherSettings().preferNonAccessibility))
+    }
+
+    @Test fun optingOutKeepsAccessibilityBehavior() {
+        assertFalse(LauncherSettings(preferNonAccessibility = false).preferNonAccessibility)
         (panels + GraceButtonAction.LockScreen).forEach { action ->
             assertTrue(action.requiresAccessibility(false))
             assertTrue(performGlobalSystemAction(action, false,
                 accessibility = { assertEquals(action, it); true },
-                statusBar = { error("Alternative must be opt-in") }))
+                statusBar = { error("Opted out: must use accessibility") }))
         }
     }
 

@@ -223,7 +223,7 @@
     <string name="private_space_unlock_edit">ロックを解除して編集</string>
     <string name="private_space_lock">プライベート スペースをロック</string>
     <!-- Core -->
-    <string name="app_name">Grace Launcher</string>
+    <string name="app_name">Grace Maiki</string>
     <string name="alphabet_scroller">アルファベットでクイックスクロール</string>
     <string name="back_home">ホームに戻る</string>
     <string name="jump_to_letter">%1$s で始まるアプリ</string>
