@@ -102,11 +102,18 @@ internal fun AppStack(
             onPopupDrag = if (onWallpaper && !gridManaged && gestures != null) ({ gestures.onDrag(owner, anchor, it) }) else null,
             onPopupDragEnd = { gestures?.onDragEnd?.invoke(it) },
             onPull = { distance, active -> pull = distance; dragging = active })
-    BoxWithConstraints(modifier.fillMaxWidth()) {
+    // Home only: the user can move the pill block up/down and give it more
+    // air around it; other surfaces (drawer, widgets, popup) never shift.
+    val homePlacement = if (surface == AppStackSurface.Home)
+        Modifier.padding(vertical = style.blockSpacingDp.dp)
+            .offset(y = style.verticalOffsetDp.dp) else Modifier
+    BoxWithConstraints(modifier.then(homePlacement).fillMaxWidth()) {
         val density = LocalDensity.current
         val columns = appStackColumns(maxWidth.value, displayedIconSize.value)
         val inset = AppStackInset.dp
-        val rowStep = displayedIconSize + AppStackRowGap.dp
+        val rowGap = if (surface == AppStackSurface.Home)
+            AppStackRowGap + style.blockSpacingDp else AppStackRowGap
+        val rowStep = displayedIconSize + rowGap.dp
         val overflow = apps.size > columns
         val rows = appStackRows(apps.size, columns, open)
         val slots = if (overflow && !open) columns else apps.size + if (overflow) 1 else 0
@@ -125,7 +132,7 @@ internal fun AppStack(
         val compact = !style.showFullWidth && alignment != AppStackAlignment.Justify && apps.size in 1 until columns
         val start = if (compact) slotX(0) - inset else 0.dp
         val width = if (compact) slotX(apps.lastIndex) + displayedIconSize + inset - start else maxWidth
-        val height by animateDpAsState(appStackHeight(rows, displayedIconSize.value).dp,
+        val height by animateDpAsState(appStackHeight(rows, displayedIconSize.value, rowGap).dp,
             MaterialTheme.motionScheme.defaultSpatialSpec(), label = "stackHeight")
         val shape = RoundedCornerShape(appStackCornerRadius(displayedIconSize, style.cornerPercent))
         Box(Modifier.offset(x = start).width(width).height(height).then(rowInput).graphicsLayer { translationX = offset }

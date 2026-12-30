@@ -1199,6 +1199,9 @@
     <string name="app_stack_text_size">Text size</string>
     <string name="app_stack_text_weight">Text weight</string>
     <string name="app_stack_reset">Reset pill appearance</string>
+    <string name="app_stack_position">Pill position</string>
+    <string name="app_stack_vertical_offset">Move up or down</string>
+    <string name="app_stack_block_spacing">Separation</string>
     <string name="app_stack_shade">Background color</string>
     <string name="app_stack_follow_wallpaper">Follow wallpaper</string>
     <string name="app_stack_show_dot">Show notification dot</string>

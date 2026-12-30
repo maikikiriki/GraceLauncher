@@ -225,6 +225,21 @@ private fun AppStackControls(draft: AppStackAppearance, controls: LazyListState,
                 onPreview = { onPreview(draft.copy(textWeight = (it / 100) * 100)) }) { value ->
                 save { it.copy(textWeight = (value / 100) * 100) } }
         }
+        item("position") { SettingsHeading(stringResource(R.string.app_stack_position)) }
+        item("vertical_offset") {
+            ListSpacingSlider(stringResource(R.string.app_stack_vertical_offset), draft.verticalOffsetDp,
+                defaults.verticalOffsetDp, -96..96, 0, 2, "app_stack_vertical_offset", suffix = "dp",
+                centered = true, enabled = enabled,
+                onPreview = { onPreview(draft.copy(verticalOffsetDp = it)) }) { value ->
+                save { it.copy(verticalOffsetDp = value) } }
+        }
+        item("block_spacing") {
+            ListSpacingSlider(stringResource(R.string.app_stack_block_spacing), draft.blockSpacingDp,
+                defaults.blockSpacingDp, 0..48, 1, 2, "app_stack_block_spacing", suffix = "dp",
+                enabled = enabled,
+                onPreview = { onPreview(draft.copy(blockSpacingDp = it)) }) { value ->
+                save { it.copy(blockSpacingDp = value) } }
+        }
         item("reset") {
             SettingsActionItem(stringResource(R.string.app_stack_reset), null, 0, 1,
                 "app_stack_reset", enabled = enabled) { save { AppStackAppearance() } }

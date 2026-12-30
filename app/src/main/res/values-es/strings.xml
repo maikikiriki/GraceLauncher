@@ -1373,6 +1373,9 @@
     <string name="app_stack_text_size">Tamaño de la letra</string>
     <string name="app_stack_text_weight">Grosor de la letra</string>
     <string name="app_stack_reset">Restablecer la pastilla</string>
+    <string name="app_stack_position">Posición de la pastilla</string>
+    <string name="app_stack_vertical_offset">Subir o bajar</string>
+    <string name="app_stack_block_spacing">Separación</string>
     <string name="settings_full_width_landscape">Pantalla completa en horizontal</string>
     <string name="settings_full_width_landscape_summary">Con la pantalla ancha en apaisado, usa todo el ancho en una sola pantalla en vez de dividirla en dos</string>
     <string name="settings_dual_column_home">Mostrar las aplicaciones en dos columnas en la pantalla de inicio</string>

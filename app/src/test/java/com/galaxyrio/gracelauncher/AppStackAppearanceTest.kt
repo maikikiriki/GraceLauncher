@@ -24,5 +24,10 @@ class AppStackAppearanceTest {
         assertEquals(200, wild.textSizePercent)
         assertEquals(900, wild.textWeight)
         assertEquals(100, AppStackAppearance(textWeight = 40).normalized().textWeight)
+        assertEquals(0, AppStackAppearance().verticalOffsetDp)
+        assertEquals(0, AppStackAppearance().blockSpacingDp)
+        assertEquals(96, AppStackAppearance(verticalOffsetDp = 500).normalized().verticalOffsetDp)
+        assertEquals(-96, AppStackAppearance(verticalOffsetDp = -500).normalized().verticalOffsetDp)
+        assertEquals(48, AppStackAppearance(blockSpacingDp = 500).normalized().blockSpacingDp)
     }
 }

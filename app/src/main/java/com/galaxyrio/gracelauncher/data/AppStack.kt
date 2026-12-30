@@ -24,13 +24,19 @@ data class AppStackAppearance(
     val textSizePercent: Int = 100,
     val textWeight: Int = 400,
     val textColor: IconColor? = null,
+    /** Vista Launcher home pill block position; 0 keeps the current place. */
+    val verticalOffsetDp: Int = 0,
+    /** Extra space around the home pill block and between its expanded rows. */
+    val blockSpacingDp: Int = 0,
 ) {
     fun iconPercent(listSize: Int) = (if (inheritIconSize) listSize else iconSize).coerceIn(IconDesign.IconSizeRange)
     fun normalized() = copy(iconSize = iconSize.coerceIn(IconDesign.IconSizeRange), shadeOpacity = shadeOpacity.coerceIn(0, 100),
         blurRadius = blurRadius.coerceIn(NotificationIndicatorStyle.ShadeBlurRange),
         cornerPercent = cornerPercent.coerceIn(0, 100),
         textSizePercent = textSizePercent.coerceIn(50, 200),
-        textWeight = (textWeight.coerceIn(100, 900) / 100) * 100)
+        textWeight = (textWeight.coerceIn(100, 900) / 100) * 100,
+        verticalOffsetDp = verticalOffsetDp.coerceIn(-96, 96),
+        blockSpacingDp = blockSpacingDp.coerceIn(0, 48))
 
     internal fun json() = JSONObject().apply {
         put("inheritIconSize", inheritIconSize)
@@ -49,6 +55,8 @@ data class AppStackAppearance(
         put("textSizePercent", textSizePercent)
         put("textWeight", textWeight)
         put("textColor", textColor?.json())
+        put("verticalOffsetDp", verticalOffsetDp)
+        put("blockSpacingDp", blockSpacingDp)
     }
 
     companion object {
@@ -73,6 +81,8 @@ data class AppStackAppearance(
                 textSizePercent = value.optInt("textSizePercent", defaults.textSizePercent),
                 textWeight = value.optInt("textWeight", defaults.textWeight),
                 textColor = IconColor.decode(value.optJSONObject("textColor")),
+                verticalOffsetDp = value.optInt("verticalOffsetDp", defaults.verticalOffsetDp),
+                blockSpacingDp = value.optInt("blockSpacingDp", defaults.blockSpacingDp),
             ).normalized()
         }
     }
@@ -100,8 +110,8 @@ internal fun appStackSlotX(width: Float, iconSize: Float, columns: Int, occupied
     }
 }
 
-internal fun appStackHeight(rows: Int, iconSize: Float): Float =
-    AppStackInset * 2 + iconSize + (rows.coerceAtLeast(1) - 1) * (iconSize + AppStackRowGap)
+internal fun appStackHeight(rows: Int, iconSize: Float, rowGap: Float = AppStackRowGap): Float =
+    AppStackInset * 2 + iconSize + (rows.coerceAtLeast(1) - 1) * (iconSize + rowGap)
 
 /** Reserve the last slot for the toggle only when a stack overflows one row. */
 internal fun appStackRows(count: Int, columns: Int, expanded: Boolean): Int {

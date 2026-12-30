@@ -40,6 +40,14 @@ a todos los archivos).
 
 Acumulados en la rama sin compilar; se genera APK cuando Maik lo pida.
 
+- Posición y separación de las pastillas: en el mismo ajuste, deslizador
+  «Subir o bajar» (-96 a 96 dp, defecto 0 = sitio actual) y «Separación»
+  (0-48 dp extra alrededor del bloque y entre filas al expandir, defecto
+  0). Solo afecta al bloque en la pantalla de inicio (y su vista previa);
+  lista, widgets y ventanas emergentes no se mueven. En los extremos puede
+  acercarse al botón Vista o a otros bloques: es a gusto de cada persona y
+  «Restablecer la pastilla» lo devuelve todo a su sitio.
+
 - Pastillas personalizables: en Ajustes › Pila de aplicaciones, con vista
   previa en vivo, color de fondo y transparencia (ya existían), forma
   (redondez de esquinas 0-100 %, 100 % = pastilla actual, más bajo = más
