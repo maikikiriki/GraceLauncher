@@ -88,7 +88,7 @@ class WidgetSetupActivity : ComponentActivity() {
             try {
                 val settings = repository.snapshots.first().settings
                 gridColumns = settings.widgetScreen.columns
-                homeSidePadding = settings.listAppearance.sidePadding
+                homeSidePadding = settings.listAppearance.effectiveHomeSidePadding
                 val current = settings.homeLayout
                 val popupWidgets = itemsRepository.snapshots.first().popups.values.flatten().mapNotNull { it.widget?.widgetId }.toSet()
                 // Only discard this host's abandoned setup IDs; never touch the saved widget.

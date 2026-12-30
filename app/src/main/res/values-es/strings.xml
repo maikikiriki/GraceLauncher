@@ -570,6 +570,8 @@
     <string name="font_delete_summary">¿Eliminar %1$d fuentes importadas? Los componentes que las utilizan volverán a la fuente predeterminada.</string>
     <string name="settings_favorites_app_list">Lista de aplicaciones</string>
     <string name="list_app_spacing">Espacio entre aplicaciones</string>
+    <string name="list_home_side_padding">Márgenes laterales de inicio</string>
+    <string name="list_home_font_size">Tamaño de letra en inicio</string>
     <string name="list_side_padding">Márgenes laterales de la lista</string>
     <string name="list_icon_name_gap">Espacio entre icono y nombre</string>
     <string name="list_font_color">Color de la fuente</string>

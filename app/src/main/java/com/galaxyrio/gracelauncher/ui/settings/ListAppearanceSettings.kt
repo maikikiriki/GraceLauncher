@@ -141,22 +141,26 @@ internal fun ListAppearanceSettings(uiState: LauncherUiState, actions: LauncherA
                     contentPadding = PaddingValues(bottom = 24.dp + LocalSettingsBottomInset.current), verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
                     item("layout_heading") { SettingsHeading(stringResource(R.string.list_layout_heading)) }
                     item("icon_size") {
-                        DesignerSegment(0, 4, "list_icon_size") {
+                        DesignerSegment(0, 5, "list_icon_size") {
                             Text(stringResource(R.string.icon_designer_icon_size_title))
                             DesignerSlider(stringResource(R.string.icon_designer_icon_size), iconSize.toFloat(), 100f, IconDesign.IconSizeRange.sliderRange,
                                 enabled, "list_icon_size_slider", onFinished = { saveSize(it.roundToInt()) }) { iconSize = it.roundToInt() }
                         }
                     }
                     item("app_spacing") {
-                        ListSpacingSlider(stringResource(R.string.list_app_spacing), draft.appSpacing, 16, 0..64, 1, 4, "list_app_spacing",
+                        ListSpacingSlider(stringResource(R.string.list_app_spacing), draft.appSpacing, 16, 0..64, 1, 5, "list_app_spacing",
                             { draft = draft.copy(appSpacing = it) }) { value -> change { it.copy(appSpacing = value) } }
                     }
                     item("side_padding") {
-                        ListSpacingSlider(stringResource(R.string.list_side_padding), draft.sidePadding, 44, ListAppearance.SidePaddingRange, 2, 4, "list_side_padding",
+                        ListSpacingSlider(stringResource(R.string.list_side_padding), draft.sidePadding, 44, ListAppearance.SidePaddingRange, 2, 5, "list_side_padding",
                             { draft = draft.copy(sidePadding = it) }) { value -> change { it.copy(sidePadding = value) } }
                     }
+                    item("home_side_padding") {
+                        ListSpacingSlider(stringResource(R.string.list_home_side_padding), draft.effectiveHomeSidePadding, 44, ListAppearance.SidePaddingRange, 3, 5, "list_home_side_padding",
+                            { draft = draft.copy(homeSidePadding = it) }) { value -> change { it.copy(homeSidePadding = value) } }
+                    }
                     item("icon_gap") {
-                        ListSpacingSlider(stringResource(R.string.list_icon_name_gap), draft.iconNameGap, 20, 0..64, 3, 4, "list_icon_name_gap",
+                        ListSpacingSlider(stringResource(R.string.list_icon_name_gap), draft.iconNameGap, 20, 0..64, 4, 5, "list_icon_name_gap",
                             { draft = draft.copy(iconNameGap = it) }) { value -> change { it.copy(iconNameGap = value) } }
                     }
                     item("symbol_heading") { SettingsHeading(stringResource(R.string.list_symbol_heading)) }
@@ -174,8 +178,12 @@ internal fun ListAppearanceSettings(uiState: LauncherUiState, actions: LauncherA
                     textControls(ListTextGroup.Symbol, 2, enabled && !draft.hideSymbol, colorModifier)
                     item("app_name_heading") { SettingsHeading(stringResource(R.string.list_app_name_heading)) }
                     textControls(ListTextGroup.AppName, 0, enabled, colorModifier)
+                    item("home_font_size") {
+                        ListSpacingSlider(stringResource(R.string.list_home_font_size), draft.effectiveHomeFontSize, 16, 10..32, 3, 5, "list_home_font_size",
+                            { draft = draft.copy(homeFontSize = it) }, suffix = "sp") { value -> change { it.copy(homeFontSize = value) } }
+                    }
                     item("names") {
-                        DesignerSegment(3, 5, "list_show_names") {
+                        DesignerSegment(4, 6, "list_show_names") {
                             Text(stringResource(R.string.list_show_names))
                             Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(top = 12.dp),
                                 horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
@@ -203,7 +211,7 @@ internal fun ListAppearanceSettings(uiState: LauncherUiState, actions: LauncherA
                     }
                     item("names_in_folders") {
                         SettingsToggleItem(stringResource(R.string.list_names_in_folders), null,
-                            draft.applyNameVisibilityToFolders, 4, 5, "list_names_in_folders", enabled = enabled) { value ->
+                            draft.applyNameVisibilityToFolders, 5, 6, "list_names_in_folders", enabled = enabled) { value ->
                             change { it.copy(applyNameVisibilityToFolders = value) }
                         }
                     }

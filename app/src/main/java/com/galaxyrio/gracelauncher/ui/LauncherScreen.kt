@@ -1437,6 +1437,7 @@ internal fun LauncherScreen(
         val alphabet = uiState.settings.listAppearance.alphabet.normalized()
         val railLayout = alphabet.layout(maxHeight.value, model.letters.size + if (homeEnabled) 1 else 0)
         val outerMargin = desktop.outerMargin(maxWidth, uiState.settings.listAppearance)
+        val homeOuterMargin = desktop.outerMargin(maxWidth, uiState.settings.listAppearance.forHome())
         val halfWidth = maxWidth / 2
         // Margins belong to the moving page. Only a pinned drawer takes space from the pager.
         val pageEndMargin = if (appsOnRight) 0.dp else outerMargin
@@ -1495,6 +1496,7 @@ internal fun LauncherScreen(
             }
            }
            if (page == DesktopPage.Home && (homeEnabled || editingHome)) {
+            CompositionLocalProvider(LocalListAppearance provides uiState.settings.listAppearance.forHome()) {
             HomeScreen(
                 uiState = uiState,
                 topSpace = homeTop,
@@ -1533,10 +1535,11 @@ internal fun LauncherScreen(
                 onDismissMedia = actions.dismissMedia,
                 modifier = Modifier.weight(1f),
                 wideLayout = desktop.wide,
-                outerMargin = outerMargin,
+                outerMargin = homeOuterMargin,
                 dualColumn = desktop == DesktopLayout.DualColumn,
                 blankOnRight = desktop == DesktopLayout.HomeAndBlank,
             )
+            }
            }
            if (page == DesktopPage.Widgets || (page == DesktopPage.Home && widgetsOnRight)) {
             CompositionLocalProvider(LocalHomeAnimationTarget provides false) {
