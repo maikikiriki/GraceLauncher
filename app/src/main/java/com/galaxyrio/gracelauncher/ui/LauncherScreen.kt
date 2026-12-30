@@ -1496,6 +1496,7 @@ internal fun LauncherScreen(
             CompositionLocalProvider(LocalHomeAnimationTarget provides false) {
                 FeedScreen(uiState, actions, statusBarHeight, bottomInset, linkedTop,
                     startMargin = outerMargin, endMargin = pageEndMargin,
+                    onOpenSettings = { overlay = LauncherOverlay.SettingsDestination("FeedScreen") },
                     editingLayout = editingFeedHeight,
                     enabled = settledPage == DesktopPage.Feed && !drawerOpen && !editingHeight && overlay == null && !systemActionAccess &&
                         buttonTransition == null && homePager.settledPage == index && !homePager.isScrollInProgress,
@@ -1568,6 +1569,7 @@ internal fun LauncherScreen(
                             buttonTransition == null && homePager.settledPage == index && !homePager.isScrollInProgress,
                         onEditingChange = { editingWidgetScreen = it },
                         onEdit = { editingWidgetScreen = false; overlay = LauncherOverlay.SettingsDestination("WidgetScreenEditor") },
+                        onOpenSettings = { overlay = LauncherOverlay.SettingsDestination("WidgetScreen") },
                         onLaunchApp = onLaunchApp, onAppDetails = { overlay = LauncherOverlay.AppDetails(it) },
                         onOpenFolder = { folder, bounds -> openFolder(folder, bounds, fromList = false) },
                         stackGestures = rowGestures, modifier = Modifier.weight(1f))

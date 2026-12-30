@@ -1631,4 +1631,6 @@
     <string name="voice_confirm_clear_cache">¿Borrar la caché de %1$s?</string>
     <string name="voice_freeform_failed">Abierta normal: este dispositivo no ha permitido ventana flotante. En Samsung, activa el redimensionado libre/ventanas libres en opciones de desarrollador o Good Lock, o activa Shizuku.</string>
     <string name="voice_shizuku_needed">Eso necesita Shizuku activo (Ajustes › Avanzado › Shizuku), así que no ha cambiado nada.</string>
+    <string name="feed_open_settings">Ajustes del feed</string>
+    <string name="widget_screen_open_settings">Ajustes de la pantalla de widgets</string>
 </resources>

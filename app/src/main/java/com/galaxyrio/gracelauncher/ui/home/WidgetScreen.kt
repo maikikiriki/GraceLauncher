@@ -41,6 +41,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.semantics.scrollBy as semanticsScrollBy
@@ -75,6 +76,7 @@ import kotlin.math.roundToInt
 internal fun WidgetScreen(
     uiState: LauncherUiState, actions: LauncherActions, topInset: Dp, bottomInset: Dp,
     editing: Boolean, enabled: Boolean, onEditingChange: (Boolean) -> Unit, onEdit: () -> Unit,
+    onOpenSettings: () -> Unit = {},
     onLaunchApp: (LauncherApp) -> Unit, onAppDetails: (LauncherApp) -> Unit,
     onOpenFolder: (LauncherFolder, Rect) -> Unit,
     modifier: Modifier = Modifier,
@@ -482,6 +484,31 @@ internal fun WidgetScreen(
             // Keep the entire 40 dp handle below the status bar, including at zero offset.
             modifier = Modifier.padding(horizontal = side).offset(y = topInset + visibleOffset),
         )
+        if (!editingLayout && !showControls) {
+            // Same corner buttons as the feed: + adds through the existing
+            // editor flow, the gear opens this screen's settings directly.
+            Row(
+                modifier = Modifier.align(Alignment.TopEnd)
+                    .padding(end = contentPadding.calculateEndPadding(androidx.compose.ui.unit.LayoutDirection.Ltr) + 16.dp,
+                        top = topInset + 8.dp).zIndex(5f),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                FilledTonalIconButton(
+                    onClick = onEdit, enabled = inputEnabled,
+                    modifier = Modifier.size(48.dp).testTag("widget_screen_add_button"),
+                ) {
+                    Icon(painterResource(R.drawable.ms_add),
+                        contentDescription = stringResource(R.string.widget_screen_add_items))
+                }
+                FilledTonalIconButton(
+                    onClick = onOpenSettings, enabled = inputEnabled,
+                    modifier = Modifier.size(48.dp).testTag("widget_screen_open_settings"),
+                ) {
+                    Icon(painterResource(R.drawable.ms_settings),
+                        contentDescription = stringResource(R.string.widget_screen_open_settings))
+                }
+            }
+        }
         if (showControls) {
             val selectedKey = requireNotNull(grid.selectedKey)
             Box(Modifier.align(Alignment.TopCenter).padding(top = topInset + 8.dp, start = 4.dp, end = 4.dp)

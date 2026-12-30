@@ -61,6 +61,7 @@ internal fun FeedContent(
     settings: FeedScreenSettings, enabled: Boolean, editingLayout: Boolean,
     modifier: Modifier = Modifier, contentPadding: PaddingValues = PaddingValues(0.dp),
     onUpdateFeed: (FeedScreenSettings.() -> FeedScreenSettings) -> Unit = {},
+    onOpenSettings: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
@@ -211,6 +212,13 @@ internal fun FeedContent(
                     // +/- : add or remove source addresses without settings.
                     Text("+/-", style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold)
+                }
+                FilledTonalIconButton(
+                    onClick = onOpenSettings, enabled = enabled,
+                    modifier = Modifier.size(48.dp).testTag("feed_open_settings"),
+                ) {
+                    Icon(painterResource(R.drawable.ms_settings),
+                        contentDescription = stringResource(R.string.feed_open_settings))
                 }
             }
         }

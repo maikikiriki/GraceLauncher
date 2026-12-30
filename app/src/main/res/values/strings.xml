@@ -1665,4 +1665,6 @@
     <string name="voice_confirm_clear_cache">Clear the cache of %1$s?</string>
     <string name="voice_freeform_failed">Opened normally: this device did not allow a floating window. On Samsung, enable “Force activities to be resizable”/freeform in developer options or Good Lock, or activate Shizuku.</string>
     <string name="voice_shizuku_needed">That needs Shizuku active (Settings › Advanced › Shizuku), so nothing changed.</string>
+    <string name="feed_open_settings">Feed settings</string>
+    <string name="widget_screen_open_settings">Widget screen settings</string>
 </resources>

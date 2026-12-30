@@ -35,6 +35,11 @@ a todos los archivos).
 
 Acumulados en la rama sin compilar; se genera APK cuando Maik lo pida.
 
+- Botones de esquina en Feed y widgets: en el Feed, engranaje junto a
+  categorías y +/− que abre directo los ajustes del Feed; en la pantalla
+  de widgets, botón + (añadir mediante el editor existente) y engranaje
+  que abre directo sus ajustes, mismo estilo que el Feed.
+
 - Márgenes de inicio selectivos: interruptores «Mover reloj», «Mover píldoras
   y widgets» y «Mover aplicaciones» bajo el deslizador de márgenes.
 - Vista previa real de inicio en ajustes: fondo, reloj, píldoras y favoritos
