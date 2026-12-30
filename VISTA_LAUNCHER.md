@@ -1,0 +1,101 @@
+# Vista Launcher
+
+Fork personal de [Galaxy-rio/GraceLauncher](https://github.com/Galaxy-rio/GraceLauncher),
+licencia GPL-3.0. Icono provisional propio; el glifo deriva del original.
+Historial de nombre: nació como «Grace Maiki» (2026-12-30) y ese mismo día
+Maik lo renombró a **Vista Launcher** en todos los sitios visibles
+(app_name en todos los idiomas, textos, Acerca de con atribución GPL-3.0 a
+Grace Launcher, y nombres de archivo de copia vista-launcher-*; las copias
+antiguas se siguen pudiendo restaurar porque el formato interno no cambia).
+El applicationId `com.maikikiriki.gracemaiki` y los nombres internos de
+código se quedan como están a propósito: cambiarlos rompería la
+actualización encima y la restauración de copias.
+
+Versión: fase 1 con versionName «1.0.0» en todas las APK hasta que Maik
+diga que está óptimo; a partir de ahí empezarán a subir las versiones
+visibles. El versionCode es interno y debe seguir subiendo en cada APK
+para que Android acepte actualizar encima (21 en el renombrado).
+
+Cambios Fase 1: applicationId `com.maikikiriki.gracemaiki` para coexistir con el
+original, calendario cada hora por defecto, desenfoque desactivado por defecto
+(segundos ya venían desactivados), pantalla de widgets sin componer hasta visitarla,
+y tamaño/márgenes de texto independientes para inicio y lista.
+
+Feed y Search integrados: Vista Launcher ya no usa las apps externas Grace Feed
+ni Grace Search (sus proveedores rechazaban al fork por paquete/firma). El
+feed RSS/Atom y la búsqueda de archivos/sugerencias/divisas son internos;
+las apps aparte ya no hacen falta y Maik puede desinstalarlas cuando pruebe
+la APK. El sistema genérico de extensiones de terceros se mantiene, pero
+excluye expresamente esos dos paquetes. Permisos nuevos: INTERNET (el
+original no lo tenía; solo fuentes configuradas y opciones de búsqueda que
+Maik active) y medios (solo al activar la búsqueda de archivos, sin acceso
+a todos los archivos).
+
+## Cambios acumulados pendientes de APK
+
+Acumulados en la rama sin compilar; se genera APK cuando Maik lo pida.
+
+- Márgenes de inicio selectivos: interruptores «Mover reloj», «Mover píldoras
+  y widgets» y «Mover aplicaciones» bajo el deslizador de márgenes.
+- Vista previa real de inicio en ajustes: fondo, reloj, píldoras y favoritos
+  reales, sin lanzar ni editar nada desde ajustes.
+- Alto de la zona táctil A-Z regulable (30–100 %, defecto 100 %), centrado en
+  las letras, también en la vista previa de edición.
+- Notificaciones y ajustes rápidos sin permiso de accesibilidad por defecto
+  (vía StatusBarManager); migración que lo activa en instalaciones existentes
+  y interruptor en Lab para desactivarlo. Bloquear pantalla sigue requiriendo
+  accesibilidad.
+- Nombre «Vista Launcher» en todos los sitios visibles (antes «Grace
+  Maiki»); versionName «1.0.0» fijo en fase 1, versionCode interno subiendo.
+- Animaciones de inicio: deslizador «Pantalla de inicio» en Lab › Animación
+  (100–1500 ms, defecto 260 ms, el tween fijo anterior) para la transición
+  inicio↔lista; sin escudo a pantalla completa durante la animación, la
+  página entrante acepta toques desde el primer instante y solo la saliente
+  queda bloqueada, para no perder el toque rápido al volver a inicio.
+- Animación de carpetas y ventanas: deslizador «Carpetas y ventanas» en
+  Lab › Animación (100–1500 ms, defecto 200 ms; antes era el spring
+  expresivo de Material sin duración fija, que se sentía lento) y selector
+  de estilo de apertura: Elástica (defecto, spring con ligero overshoot
+  desde el origen, tipo iOS), Suave, Zoom y Deslizante. Se aplica a
+  carpetas y popups que comparten SwipeRevealPanel (carpetas, accesos
+  directos y selector de color de widget); las hojas de agenda/ajustes usan
+  otro mecanismo y no se ven afectadas. Con la animación general
+  desactivada en Lab, abren sin animación.
+
+- Feed integrado propio (sin Grace Feed): fuentes RSS/Atom editables en
+  Ajustes › Pantalla de feed › Fuentes (añadir/editar/borrar), importar
+  OPML, artículos con lector y apertura en navegador. Actualización manual
+  por defecto: icono de actualizar (solo icono) siempre visible en la
+  pantalla del feed; en opciones, intervalo automático a elegir (Manual,
+  1, 5, 15, 30 min, 1, 2, 4, 6, 12, 24 h). En manual no se refresca solo
+  ni al abrir; con intervalo solo al abrir si la caché lo supera, sin
+  sondeo en segundo plano ni WorkManager. Copias antiguas: el antiguo
+  defecto (0 = 30 min) pasa a Manual y la opción de 3 h a 4 h. Parser XML propio sin entidades
+  externas (DOCTYPE rechazado), descarga acotada a 2 MB por fuente.
+  Limitaciones: sin imágenes de artículos ni iconos de fuente (inicial),
+  sin cuentas FreshRSS/Google Reader (fase siguiente si Maik la quiere).
+- Search integrado propio (sin Grace Search): archivos locales por
+  MediaStore (fotos, vídeos, audios y descargas; permiso de medios solo al
+  activar la opción, sin MANAGE_EXTERNAL_STORAGE), sugerencias web
+  opcionales desactivadas por defecto (Google/Bing/DuckDuckGo directos) y
+  conversión de divisas con tipos BCE vía Frankfurter, solo al buscar una
+  divisa. Sin búsqueda en la nube WebDAV/Nextcloud (no simulada; fase
+  siguiente si Maik la quiere). Ajustes antiguos se leen de forma tolerante:
+  la opción de nube guardada se ignora y las sugerencias quedan apagadas
+  salvo que estuvieran activadas expresamente en el ajuste nuevo.
+- Área de gestos regulable: con «Reducir zona de gesto» activado, deslizador
+  «Extender la zona de gesto tras el nombre» (0–100 % del espacio restante
+  de la fila; defecto 0 % = icono+nombre como antes, 100 % = fila completa),
+  con vista previa en ajustes. Solo inicio, como la reducción actual; las
+  filas con notificaciones siguen respondiendo a todo el ancho.
+- Copia de seguridad en la nube: sección «Copia en la nube» en Copia de
+  seguridad y restaurar. «Guardar copia en la nube» y «Restaurar desde la
+  nube» usan el selector de documentos del sistema (SAF), así que sirven
+  Google Drive, Dropbox, OneDrive, pCloud, MEGA y cualquier nube instalada,
+  sin OAuth, sin SDKs de terceros y sin contraseñas en la app. Mismo formato
+  .zip de siempre, nombre vista-launcher-copia-AAAA-MM-DD.zip. La última
+  ubicación elegida se recuerda con permiso persistente (preferencias
+  propias, fuera de la copia) y «Actualizar copia en la nube» la sobrescribe
+  de un toque. Al restaurar, el archivo se valida entero antes de pedir
+  confirmación; una copia inválida no toca la configuración actual. Sin
+  subidas automáticas en segundo plano (fase siguiente si Maik la quiere).

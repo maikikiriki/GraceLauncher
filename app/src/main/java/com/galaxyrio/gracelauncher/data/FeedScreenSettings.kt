@@ -52,9 +52,15 @@ data class FeedScreenSettings(
     }.toString()
 
     companion object {
-        // Zero means the built-in 30-minute default.
-        internal val SyncIntervalOptions = listOf(0, 15, 30, 60, 180, 360, 720, 1440)
-        private fun normalizedInterval(minutes: Int) = if (minutes in SyncIntervalOptions) minutes else 0
+        // Zero means manual refresh only (the default, including old
+        // backups where zero used to mean the 30-minute default). The old
+        // 180-minute choice maps to 240, the closest longer option.
+        internal val SyncIntervalOptions = listOf(0, 1, 5, 15, 30, 60, 120, 240, 360, 720, 1440)
+        private fun normalizedInterval(minutes: Int) = when {
+            minutes == 180 -> 240
+            minutes in SyncIntervalOptions -> minutes
+            else -> 0
+        }
 
         internal const val MaxTopOffsetDp = 1200f
         private fun normalizedOffset(value: Float) = if (value.isFinite()) value.coerceIn(0f, MaxTopOffsetDp) else 0f

@@ -76,7 +76,7 @@ internal fun FeedSettings(uiState: LauncherUiState, actions: LauncherActions, ba
 
 @Composable
 private fun feedSyncLabel(minutes: Int): String = when {
-    minutes == 0 -> pluralStringResource(R.plurals.feed_sync_minutes, 30, 30)
+    minutes == 0 -> stringResource(R.string.feed_sync_manual)
     minutes < 60 -> pluralStringResource(R.plurals.feed_sync_minutes, minutes, minutes)
     else -> pluralStringResource(R.plurals.feed_sync_hours, minutes / 60, minutes / 60)
 }

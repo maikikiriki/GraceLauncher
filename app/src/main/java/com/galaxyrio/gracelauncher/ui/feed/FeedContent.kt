@@ -74,9 +74,15 @@ internal fun FeedContent(
                 value = Index(emptyList(), 0L)
                 return@repeatOnLifecycle
             }
-            val intervalMs = (if (settings.syncIntervalMinutes == 0) 30 else settings.syncIntervalMinutes) * 60_000L
-            val stale = System.currentTimeMillis() - (value?.updated ?: 0L) >= intervalMs
-            if (retry == handledRetry && !stale && value?.articles != null) return@repeatOnLifecycle
+            // Manual (0) never refreshes on its own, not even on open; an
+            // interval only refreshes while the page is open and the cache
+            // is older than it. No background polling either way.
+            val intervalMs = settings.syncIntervalMinutes * 60_000L
+            val stale = intervalMs > 0 && System.currentTimeMillis() - (value?.updated ?: 0L) >= intervalMs
+            if (retry == handledRetry && !stale) {
+                if (value?.articles == null) value = Index(emptyList(), 0L)
+                return@repeatOnLifecycle
+            }
             handledRetry = retry
             val fresh = context.refreshBuiltInFeed(settings.sources)
             value = if (fresh == null) Index(value?.articles?.takeIf { it.isNotEmpty() }, value?.updated ?: 0L, failed = true)
@@ -123,14 +129,6 @@ internal fun FeedContent(
                     }
                 }
                 else -> {
-                    item(key = "feed_refresh", contentType = "refresh") {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                            TextButton(onClick = { retry++ }, enabled = enabled,
-                                modifier = Modifier.testTag("feed_refresh")) {
-                                Text(stringResource(R.string.feed_refresh))
-                            }
-                        }
-                    }
                     days.forEach { (date, articles) ->
                     item(key = "day:$date", contentType = "date") { FeedDayHeader(date, today) }
                     itemsIndexed(articles, key = { _, article -> article.id }) { i, article ->
@@ -138,6 +136,18 @@ internal fun FeedContent(
                     }
                     }
                 }
+            }
+        }
+        if (!editingLayout && settings.enabled) {
+            FilledTonalIconButton(
+                onClick = { retry++ }, enabled = enabled,
+                modifier = Modifier.align(Alignment.TopEnd)
+                    .padding(end = contentPadding.calculateEndPadding(direction) + 16.dp,
+                        top = contentPadding.calculateTopPadding() + 8.dp)
+                    .size(48.dp).testTag("feed_refresh"),
+            ) {
+                Icon(painterResource(R.drawable.ms_update),
+                    contentDescription = stringResource(R.string.feed_refresh))
             }
         }
     }

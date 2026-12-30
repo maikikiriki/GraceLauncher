@@ -1089,7 +1089,8 @@
     <string name="feed_original_method_feed">Vista Feed</string>
     <string name="feed_original_method_browser">Browser</string>
     <string name="feed_sync_frequency">Sync frequency</string>
-    <string name="feed_sync_summary">%1$s\nSources are only checked while the feed page is open, when the last download is older than this, or when you refresh manually.</string>
+    <string name="feed_sync_summary">%1$s\nManual only refreshes when you tap the refresh icon. With an interval, sources are checked while the feed page is open once the last download is older than it. Nothing runs in the background.</string>
+    <string name="feed_sync_manual">Manual</string>
     <string name="feed_sync_live">Every 30 minutes</string>
     <plurals name="feed_sync_minutes">
         <item quantity="one">%1$d minute</item>

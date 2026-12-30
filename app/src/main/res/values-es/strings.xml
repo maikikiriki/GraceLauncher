@@ -1508,7 +1508,8 @@
     <string name="feed_original_method_feed">Vista Feed</string>
     <string name="feed_original_method_browser">Navegador</string>
     <string name="feed_sync_frequency">Frecuencia de sincronización</string>
-    <string name="feed_sync_summary">%1$s\nLas fuentes solo se comprueban con la página del feed abierta, cuando la última descarga supera este tiempo o al actualizar a mano.</string>
+    <string name="feed_sync_summary">%1$s\nEn manual solo se actualiza al tocar el icono de actualizar. Con un intervalo, las fuentes se comprueban con la página del feed abierta cuando la última descarga supera ese tiempo. Nada se ejecuta en segundo plano.</string>
+    <string name="feed_sync_manual">Manual</string>
     <string name="feed_sync_live">Cada 30 minutos</string>
     <plurals name="feed_sync_minutes">
         <item quantity="one">%1$d minuto</item>
