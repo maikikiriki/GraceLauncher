@@ -69,6 +69,9 @@ data class ListAppearance(
     val fontId: String? = null,
     val fontSize: Int = 16,
     val fontColor: IconColor? = null,
+    /** Grace Maiki: null inherits the shared list value (migration-safe). */
+    val homeFontSize: Int? = null,
+    val homeSidePadding: Int? = null,
     val names: AppNameVisibility = AppNameVisibility.Both,
     val leftAlphabet: Boolean = true,
     /** null keeps the automatic, contrast-aware primary tint. */
@@ -94,6 +97,10 @@ data class ListAppearance(
     val rightScreen: RightScreen = RightScreen.Widget,
 ) {
     val appNameText = ListTextAppearance(fontId, fontSize, fontColor)
+    val effectiveHomeFontSize: Int get() = homeFontSize ?: fontSize
+    val effectiveHomeSidePadding: Int get() = homeSidePadding ?: sidePadding
+    /** Appearance as home favorites should render it. */
+    fun forHome(): ListAppearance = copy(fontSize = effectiveHomeFontSize, sidePadding = effectiveHomeSidePadding)
 
     fun showNames(favorites: Boolean, insideFolder: Boolean = false): Boolean =
         if (insideFolder && !applyNameVisibilityToFolders) true else when (names) {
@@ -106,6 +113,7 @@ data class ListAppearance(
     fun normalized() = copy(appSpacing = appSpacing.coerceIn(0, 64), sidePadding = sidePadding.coerceIn(SidePaddingRange),
         iconNameGap = iconNameGap.coerceIn(0, 64), fontSize = fontSize.coerceIn(10, 32), alphabet = alphabet.normalized(),
         symbolHorizontalOffset = symbolHorizontalOffset.coerceIn(-16, 16),
+        homeFontSize = homeFontSize?.coerceIn(10, 32), homeSidePadding = homeSidePadding?.coerceIn(SidePaddingRange),
         symbolText = symbolText.normalized(), notificationText = notificationText.normalized(),
         notificationTitle = notificationTitle.normalized(), notificationBody = notificationBody.normalized(),
         recentlyInstalledName = recentlyInstalledName?.trim()?.takeIf(String::isNotEmpty), appList = appList.normalized(),
@@ -115,6 +123,7 @@ data class ListAppearance(
         put("appSpacing", safe.appSpacing); put("sidePadding", safe.sidePadding); put("iconNameGap", safe.iconNameGap)
         put("fontId", safe.fontId ?: JSONObject.NULL); put("fontSize", safe.fontSize)
         put("fontColor", safe.fontColor?.json())
+        put("homeFontSize", safe.homeFontSize ?: JSONObject.NULL); put("homeSidePadding", safe.homeSidePadding ?: JSONObject.NULL)
         put("wallpaperDimColor", safe.wallpaperDimColor?.json())
         put("wallpaperEffectsOnHome", safe.wallpaperEffectsOnHome)
         put("alphabet", safe.alphabet.json())
@@ -144,6 +153,8 @@ data class ListAppearance(
             ListAppearance(
                 appSpacing = value.optInt("appSpacing", 16), sidePadding = value.optInt("sidePadding", 44),
                 iconNameGap = value.optInt("iconNameGap", 20), fontSize = names.size, fontId = names.fontId, fontColor = names.color,
+                homeFontSize = if (value.isNull("homeFontSize")) null else value.optInt("homeFontSize"),
+                homeSidePadding = if (value.isNull("homeSidePadding")) null else value.optInt("homeSidePadding"),
                 wallpaperDimColor = IconColor.decode(value.optJSONObject("wallpaperDimColor")),
                 wallpaperEffectsOnHome = value.optBoolean("wallpaperEffectsOnHome", false),
                 alphabet = AlphabetAppearance.decode(value.optJSONObject("alphabet")),
