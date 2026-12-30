@@ -1,0 +1,35 @@
+package com.galaxyrio.gracelauncher
+
+import com.galaxyrio.gracelauncher.data.WidgetScreenSettings
+import com.galaxyrio.gracelauncher.data.WidgetUpdatePolicy
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class WidgetUpdatePolicyTest {
+    @Test fun defaultsKeepCurrentBehaviour() {
+        val settings = WidgetScreenSettings()
+        assertEquals(WidgetUpdatePolicy.Auto, settings.defaultUpdatePolicy)
+        assertEquals(WidgetUpdatePolicy.Auto, settings.updatePolicyFor(42))
+        assertFalse(WidgetUpdatePolicy.isDue(WidgetUpdatePolicy.Auto, 0L, Long.MAX_VALUE / 2))
+        assertFalse(WidgetUpdatePolicy.isDue(WidgetUpdatePolicy.Manual, 0L, Long.MAX_VALUE / 2))
+    }
+
+    @Test fun perWidgetWinsOverGeneral() {
+        val settings = WidgetScreenSettings(defaultUpdatePolicy = "60",
+            widgetUpdatePolicies = mapOf(7 to WidgetUpdatePolicy.Manual))
+        assertEquals(WidgetUpdatePolicy.Manual, settings.updatePolicyFor(7))
+        assertEquals("60", settings.updatePolicyFor(8))
+        assertEquals(WidgetUpdatePolicy.Auto, WidgetUpdatePolicy.normalized("whenever"))
+        assertEquals("15", WidgetUpdatePolicy.normalized(" 15 "))
+    }
+
+    @Test fun intervalsAreDueOnlyAfterTheirTime() {
+        val now = 10_000_000_000L
+        assertTrue(WidgetUpdatePolicy.isDue("15", 0L, now))
+        assertFalse(WidgetUpdatePolicy.isDue("15", now - 14 * 60_000L, now))
+        assertTrue(WidgetUpdatePolicy.isDue("15", now - 15 * 60_000L, now))
+        assertFalse(WidgetUpdatePolicy.isDue("1440", now - 60 * 60_000L, now))
+    }
+}

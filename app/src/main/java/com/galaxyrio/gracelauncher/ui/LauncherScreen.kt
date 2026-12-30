@@ -181,6 +181,7 @@ import com.galaxyrio.gracelauncher.ui.theme.rememberLauncherAppearance
 import com.galaxyrio.gracelauncher.ui.theme.rememberLauncherHaptics
 import com.galaxyrio.gracelauncher.ui.theme.WallpaperBlur
 import com.galaxyrio.gracelauncher.ui.widgets.LocalWidgetHost
+import com.galaxyrio.gracelauncher.ui.widgets.WidgetUpdateEngine
 import com.galaxyrio.gracelauncher.ui.widgets.rememberWidgetHost
 import com.galaxyrio.gracelauncher.ui.theme.wallpaperTint
 import com.galaxyrio.gracelauncher.ui.components.LocalNotificationShadeBlur
@@ -733,6 +734,7 @@ internal fun LauncherScreen(
     val listVisible = drawerOpen || appsOnRight
     val feedSettings = uiState.settings.feedScreen
     val widgetSettings = uiState.settings.widgetScreen
+    WidgetUpdateEngine(widgetSettings, actions)
     // A gesture-only side page joins the pager for a direct visit. Remove it when
     // the user returns, so a disabled swipe never swallows drags on the other side.
     var settledPage by rememberSaveable { mutableStateOf(DesktopPage.Home) }

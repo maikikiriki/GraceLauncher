@@ -40,6 +40,17 @@ a todos los archivos).
 
 Acumulados en la rama sin compilar; se genera APK cuando Maik lo pida.
 
+- Actualización de widgets a elección de Maik: en Ajustes › Pantalla de
+  widgets, ajuste general para widgets nuevos y ajuste individual por
+  widget colocado (Automático = comportamiento actual, Solo manual, o
+  cada 15/30 min, 1/3/6/12 h o 1 día), botón «Actualizar ahora» por
+  widget y última vez que se pidió. Manual = cero peticiones de Vista en
+  segundo plano; los intervalos se comprueban cada minuto solo mientras
+  Vista está en uso, sin despertares en segundo plano. Límite honesto,
+  dicho en la propia pantalla: la app del widget puede actualizarse por
+  su cuenta cuando quiera y Android no permite a un launcher impedirlo;
+  Vista decide sus peticiones, no las del proveedor.
+
 - Posición de los iconos del Feed: el grupo de tres (categorías, +/− y
   engranaje) se mueve como grupo desde Ajustes › Pantalla de feed, con
   vista previa en vivo: arriba/abajo, izquierda/centro/derecha y ajuste

@@ -1106,6 +1106,14 @@
         <item quantity="one">%1$d hour</item>
         <item quantity="other">%1$d hours</item>
     </plurals>
+    <plurals name="widget_update_minutes">
+        <item quantity="one">Every %1$d minute</item>
+        <item quantity="other">Every %1$d minutes</item>
+    </plurals>
+    <plurals name="widget_update_hours">
+        <item quantity="one">Every %1$d hour</item>
+        <item quantity="other">Every %1$d hours</item>
+    </plurals>
     <string name="feed_undated">Undated</string>
     <string name="feed_tab">Feed</string>
     <string name="feed_reader">Article</string>
@@ -1173,6 +1181,15 @@
     <string name="feed_icons_offset_x">Fine adjust left/right</string>
     <string name="feed_icons_offset_y">Fine adjust up/down</string>
     <string name="feed_icons_reset">Reset icons position</string>
+    <string name="widget_update_heading">Widget updates</string>
+    <string name="widget_update_general">New widgets</string>
+    <string name="widget_update_policy">Update policy</string>
+    <string name="widget_update_use_general">Use the general setting</string>
+    <string name="widget_update_auto">Automatic (widget decides)</string>
+    <string name="widget_update_manual">Manual only</string>
+    <string name="widget_update_now">Update now</string>
+    <string name="widget_update_last">last asked %1$s</string>
+    <string name="widget_update_honesty">You decide when Vista Launcher asks each widget to refresh. Manual means Vista never asks in the background, only when you tap update. Honest limit: the widget's own app can still update itself whenever it wants; Android does not let a launcher stop that. Intervals are checked while you use Vista, with no background wakeups.</string>
     <string name="feed_source_delete">Delete %1$s</string>
     <string name="feed_source_category">Category (optional)</string>
     <string name="feed_source_category_hint">Group this source, for example News, Games or Technology. Leave it empty for no category.</string>

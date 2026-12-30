@@ -26,11 +26,25 @@ data class WidgetScreenSettings(
     val topOffsetDp: Float = 0f,
     val disableScrolling: Boolean = false,
     val alignWithHome: Boolean = false,
+    /** Vista Launcher widget refresh policy: general, per widget, last asked. */
+    val defaultUpdatePolicy: String = WidgetUpdatePolicy.Auto,
+    val widgetUpdatePolicies: Map<Int, String> = emptyMap(),
+    val widgetLastUpdated: Map<Int, Long> = emptyMap(),
 ) {
+    fun updatePolicyFor(appWidgetId: Int): String =
+        WidgetUpdatePolicy.effective(widgetUpdatePolicies[appWidgetId], defaultUpdatePolicy)
+
     fun encode(): String = JSONObject().put("enabled", enabled).put("swipeToOpen", swipeToOpen)
         .put("columns", columns.coerceIn(2, 8)).put("editingLocked", editingLocked)
         .put("topOffsetDp", normalizedOffset(topOffsetDp)).put("disableScrolling", disableScrolling)
-        .put("alignWithHome", alignWithHome).toString()
+        .put("alignWithHome", alignWithHome)
+        .put("defaultUpdatePolicy", WidgetUpdatePolicy.normalized(defaultUpdatePolicy))
+        .put("widgetUpdatePolicies", JSONObject().apply {
+            widgetUpdatePolicies.forEach { (id, policy) ->
+                put(id.toString(), WidgetUpdatePolicy.normalized(policy)) } })
+        .put("widgetLastUpdated", JSONObject().apply {
+            widgetLastUpdated.forEach { (id, at) -> put(id.toString(), at) } })
+        .toString()
 
     companion object {
         internal const val MaxTopOffsetDp = 1200f
@@ -39,10 +53,24 @@ data class WidgetScreenSettings(
 
         fun decode(json: String?): WidgetScreenSettings = runCatching {
             val data = JSONObject(json ?: "{}")
+            fun policies(key: String): Map<Int, String> =
+                data.optJSONObject(key)?.let { json ->
+                    json.keys().asSequence().mapNotNull { id ->
+                        id.toIntOrNull()?.let { it to WidgetUpdatePolicy.normalized(json.optString(id)) }
+                    }.toMap()
+                }.orEmpty()
+            fun stamps(key: String): Map<Int, Long> =
+                data.optJSONObject(key)?.let { json ->
+                    json.keys().asSequence().mapNotNull { id ->
+                        id.toIntOrNull()?.let { it to json.optLong(id) }
+                    }.filter { it.second > 0 }.toMap()
+                }.orEmpty()
             WidgetScreenSettings(data.optBoolean("enabled", true), data.optBoolean("swipeToOpen", true),
                 data.optInt("columns", 4).coerceIn(2, 8), data.optBoolean("editingLocked", false),
                 normalizedOffset(data.optDouble("topOffsetDp", 0.0).toFloat()), data.optBoolean("disableScrolling", false),
-                data.optBoolean("alignWithHome", false))
+                data.optBoolean("alignWithHome", false),
+                WidgetUpdatePolicy.normalized(data.optString("defaultUpdatePolicy", WidgetUpdatePolicy.Auto)),
+                policies("widgetUpdatePolicies"), stamps("widgetLastUpdated"))
         }.getOrDefault(WidgetScreenSettings())
     }
 }

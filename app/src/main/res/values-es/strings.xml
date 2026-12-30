@@ -1526,6 +1526,15 @@
     <string name="feed_icons_offset_x">Ajuste fino izquierda/derecha</string>
     <string name="feed_icons_offset_y">Ajuste fino arriba/abajo</string>
     <string name="feed_icons_reset">Restablecer la posición de los iconos</string>
+    <string name="widget_update_heading">Actualización de widgets</string>
+    <string name="widget_update_general">Widgets nuevos</string>
+    <string name="widget_update_policy">Cuándo actualizar</string>
+    <string name="widget_update_use_general">Usar el ajuste general</string>
+    <string name="widget_update_auto">Automático (decide el widget)</string>
+    <string name="widget_update_manual">Solo manual</string>
+    <string name="widget_update_now">Actualizar ahora</string>
+    <string name="widget_update_last">última vez %1$s</string>
+    <string name="widget_update_honesty">Tú decides cuándo pide Vista Launcher a cada widget que se actualice. Manual significa que Vista nunca lo pide en segundo plano, solo cuando tocas actualizar. Límite honesto: la app del widget puede seguir actualizándose por su cuenta cuando quiera; Android no permite a un launcher impedirlo. Los intervalos se comprueban mientras usas Vista, sin despertares en segundo plano.</string>
     <string name="feed_source_delete">Eliminar %1$s</string>
     <string name="feed_source_category">Categoría (opcional)</string>
     <string name="feed_source_category_hint">Agrupa esta fuente, por ejemplo Noticias, Juegos o Tecnología. Déjala vacía para no tener categoría.</string>
@@ -1565,6 +1574,14 @@
         <item quantity="one">%1$d hora</item>
         <item quantity="many">%1$d horas</item>
         <item quantity="other">%1$d horas</item>
+    </plurals>
+    <plurals name="widget_update_minutes">
+        <item quantity="one">Cada %1$d minuto</item>
+        <item quantity="other">Cada %1$d minutos</item>
+    </plurals>
+    <plurals name="widget_update_hours">
+        <item quantity="one">Cada %1$d hora</item>
+        <item quantity="other">Cada %1$d horas</item>
     </plurals>
     <string name="feed_undated">Sin fecha</string>
     <string name="feed_original_error">No se pudo abrir el artículo original.</string>
