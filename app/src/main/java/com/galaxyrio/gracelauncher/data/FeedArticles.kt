@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -169,6 +170,6 @@ internal suspend fun Context.readFeedImage(
             sample *= 2
         val options = android.graphics.BitmapFactory.Options().apply { inSampleSize = sample }
         android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
-            ?.let { androidx.compose.ui.graphics.asImageBitmap(it) }
+            ?.asImageBitmap()
     }.getOrNull()
 }
