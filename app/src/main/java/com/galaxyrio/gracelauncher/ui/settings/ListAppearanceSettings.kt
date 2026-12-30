@@ -44,7 +44,7 @@ private val ListAppearanceDraftSaver = Saver<ListAppearance, String>(
     save = { it.encode() }, restore = { ListAppearance.decode(it) },
 )
 
-private enum class AppearanceTab { Home, AppList }
+private enum class ListAppearanceTab { Home, AppList }
 
 private enum class ListTextGroup(val tag: String, val defaultSize: Int) {
     Symbol("list_symbol", 18), AppName("list", 16);
@@ -64,7 +64,7 @@ internal fun ListAppearanceSettings(uiState: LauncherUiState, actions: LauncherA
     var draft by rememberSaveable(settings.listAppearance, stateSaver = ListAppearanceDraftSaver) { mutableStateOf(settings.listAppearance) }
     val savedSize = settings.iconDesign?.design?.iconSize ?: 100
     var iconSize by remember(savedSize) { mutableIntStateOf(savedSize) }
-    var tab by rememberSaveable { mutableStateOf(AppearanceTab.Home) }
+    var tab by rememberSaveable { mutableStateOf(ListAppearanceTab.Home) }
     var fontTarget by rememberSaveable { mutableStateOf<ListTextGroup?>(null) }
     var colorTarget by rememberSaveable { mutableStateOf<ListTextGroup?>(null) }
     // Keep the source row in place while its color picker occupies the controls pane.
@@ -125,7 +125,7 @@ internal fun ListAppearanceSettings(uiState: LauncherUiState, actions: LauncherA
             onSelect = { id -> change { list -> target.update(list) { it.copy(fontId = id) } }; fontTarget = null },
             onManage = { fontTarget = null; onManageFonts() }, onDismiss = { fontTarget = null }, tag = "${target.tag}_font_picker")
     }
-    ListPreviewScaffold(uiState, if (tab == AppearanceTab.Home) draft.forHome() else draft, iconSize, showNotifications = false, homePreview = tab == AppearanceTab.Home,
+    ListPreviewScaffold(uiState, if (tab == ListAppearanceTab.Home) draft.forHome() else draft, iconSize, showNotifications = false, homePreview = tab == ListAppearanceTab.Home,
         onBack = { if (colorTarget != null) closeColor() else onBack() }) {
         SharedTransitionLayout(Modifier.fillMaxSize()) {
             AnimatedContent(colorTarget, modifier = Modifier.fillMaxSize(),
@@ -148,14 +148,14 @@ internal fun ListAppearanceSettings(uiState: LauncherUiState, actions: LauncherA
                     item("appearance_tab") {
                         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(top = 4.dp),
                             horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
-                            AppearanceTab.entries.forEach { option ->
+                            ListAppearanceTab.entries.forEach { option ->
                                 ToggleButton(checked = tab == option, onCheckedChange = { if (it) tab = option },
-                                    shapes = if (option == AppearanceTab.Home) ButtonGroupDefaults.connectedLeadingButtonShapes()
+                                    shapes = if (option == ListAppearanceTab.Home) ButtonGroupDefaults.connectedLeadingButtonShapes()
                                         else ButtonGroupDefaults.connectedTrailingButtonShapes(),
                                     modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 48.dp)
-                                        .testTag(if (option == AppearanceTab.Home) "list_tab_home" else "list_tab_app_list"),
+                                        .testTag(if (option == ListAppearanceTab.Home) "list_tab_home" else "list_tab_app_list"),
                                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp)) {
-                                    Text(stringResource(if (option == AppearanceTab.Home) R.string.settings_home_screen
+                                    Text(stringResource(if (option == ListAppearanceTab.Home) R.string.settings_home_screen
                                         else R.string.settings_folder_app_list))
                                 }
                             }
@@ -174,7 +174,7 @@ internal fun ListAppearanceSettings(uiState: LauncherUiState, actions: LauncherA
                             { draft = draft.copy(appSpacing = it) }) { value -> change { it.copy(appSpacing = value) } }
                     }
                     item("side_padding_" + tab.name) {
-                        if (tab == AppearanceTab.Home) ListSpacingSlider(stringResource(R.string.list_side_padding),
+                        if (tab == ListAppearanceTab.Home) ListSpacingSlider(stringResource(R.string.list_side_padding),
                             draft.effectiveHomeSidePadding, 44, ListAppearance.SidePaddingRange, 2, 4, "list_home_side_padding",
                             { draft = draft.copy(homeSidePadding = it) }) { value -> change { it.copy(homeSidePadding = value) } }
                         else ListSpacingSlider(stringResource(R.string.list_side_padding), draft.sidePadding, 44,
@@ -199,7 +199,7 @@ internal fun ListAppearanceSettings(uiState: LauncherUiState, actions: LauncherA
                     }
                     textControls(ListTextGroup.Symbol, 2, enabled && !draft.hideSymbol, colorModifier)
                     item("app_name_heading") { SettingsHeading(stringResource(R.string.list_app_name_heading)) }
-                    textControls(ListTextGroup.AppName, 0, enabled, colorModifier, homeFont = tab == AppearanceTab.Home)
+                    textControls(ListTextGroup.AppName, 0, enabled, colorModifier, homeFont = tab == ListAppearanceTab.Home)
                     item("names") {
                         DesignerSegment(3, 5, "list_show_names") {
                             Text(stringResource(R.string.list_show_names))
