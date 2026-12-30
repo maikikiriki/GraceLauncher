@@ -36,6 +36,9 @@ internal class WidgetGridState(
     private var pointerInCell = Offset.Zero
     private var before = emptyList<WidgetGridCell>()
     private var resizeDelta = Offset.Zero
+    private var resizeEdge: WidgetResizeEdge? = null
+    private var resizeLimits: WidgetResizeLimits? = null
+    private var resizePointerY = 0f
     val busy get() = draggingKey != null || resizing
     private val pointerViewport get() = dragPosition + pointerInCell + origin - Offset(0f, scroll)
     val scrolling = ScrollableState { delta ->
@@ -94,6 +97,7 @@ internal class WidgetGridState(
 
     /** Leave space below the current viewport while held, so dragging can grow the canvas indefinitely. */
     fun autoScroll(edge: Float, maxStep: Float, viewportTranslation: Float = 0f) {
+        if (resizing) return autoScrollResize(edge, maxStep, viewportTranslation)
         if (draggingKey == null) return
         val y = pointerViewport.y
         // The adjustable gap moves the cells, never the viewport's drag threshold.
@@ -107,6 +111,37 @@ internal class WidgetGridState(
         val previous = scroll
         scroll = (scroll + factor * maxStep).coerceIn(0f, maxScroll)
         if (scroll != previous) drag(Offset(0f, scroll - previous))
+    }
+
+    /**
+     * While stretching a widget past the visible edge, scroll the canvas and
+     * feed the scrolled distance into the resize, so the bottom handle can
+     * keep growing the widget far below the screen (and the top handle above
+     * it) without lifting the finger.
+     */
+    private fun autoScrollResize(edge: Float, maxStep: Float, viewportTranslation: Float) {
+        val resizeEdge = resizeEdge ?: return
+        val limits = resizeLimits ?: return
+        val y = resizePointerY
+        val topEdge = origin.y - scrollableTop + edge
+        val factor = when {
+            resizeEdge == WidgetResizeEdge.Top && y < topEdge ->
+                -((topEdge - y) / edge).coerceIn(0f, 1f)
+            resizeEdge == WidgetResizeEdge.Bottom &&
+                y > viewport - viewportTranslation - bottomInset - edge ->
+                ((y - viewport + viewportTranslation + bottomInset + edge) / edge).coerceIn(0f, 1f)
+            else -> 0f
+        }
+        if (factor == 0f) return
+        updateScrollRange()
+        val previous = scroll
+        scroll = (scroll + factor * maxStep).coerceIn(0f, maxScroll)
+        val scrolled = scroll - previous
+        if (scrolled == 0f) return
+        // The finger stays put while the canvas moves under it: that movement
+        // is exactly how much more the widget stretches.
+        resizeDelta += Offset(0f, if (resizeEdge == WidgetResizeEdge.Bottom) scrolled else -scrolled)
+        applyResize(resizeEdge, limits)
     }
 
     fun finishDrag(cancelled: Boolean) {
@@ -126,12 +161,18 @@ internal class WidgetGridState(
 
     fun startResize(key: String) {
         if (busy || selectedKey != key) return
-        before = cells; resizeDelta = Offset.Zero; resizing = true
+        before = cells; resizeDelta = Offset.Zero; resizeEdge = null; resizeLimits = null; resizing = true
+        updateScrollRange()
     }
 
-    fun resize(edge: WidgetResizeEdge, delta: Offset, limits: WidgetResizeLimits) {
+    fun resize(edge: WidgetResizeEdge, delta: Offset, limits: WidgetResizeLimits, pointerY: Float = 0f) {
         if (!resizing) return
         resizeDelta += delta
+        resizeEdge = edge; resizeLimits = limits; resizePointerY = pointerY
+        applyResize(edge, limits)
+    }
+
+    private fun applyResize(edge: WidgetResizeEdge, limits: WidgetResizeLimits) {
         val original = before.firstOrNull { it.key == selectedKey } ?: return
         val dx = (resizeDelta.x / cellWidth).roundToInt()
         val dy = (resizeDelta.y / cellHeight).roundToInt()
@@ -159,7 +200,7 @@ internal class WidgetGridState(
 
     fun finishResize(cancelled: Boolean) {
         if (!resizing) return
-        resizing = false
+        resizing = false; resizeEdge = null; resizeLimits = null
         cells = if (cancelled) before else compactWidgetRows(cells)
         if (!cancelled) commit(cells, null)
         updateScrollRange()
@@ -169,7 +210,7 @@ internal class WidgetGridState(
 
     fun cancelInteraction() {
         if (busy) cells = before
-        draggingKey = null; resizing = false
+        draggingKey = null; resizing = false; resizeEdge = null; resizeLimits = null
         deselect(); updateScrollRange()
     }
 
@@ -192,7 +233,7 @@ internal class WidgetGridState(
         val end = origin.y + rows * cellHeight + bottomInset + cellHeight * .3f
         // Even one row can scroll up to the original grid inset.
         maxScroll = if (rows == 0) 0f else (end - viewport).coerceAtLeast(scrollableTop)
-        if (draggingKey != null) maxScroll = maxOf(maxScroll, scroll + cellHeight * 2f)
+        if (draggingKey != null || resizing) maxScroll = maxOf(maxScroll, scroll + cellHeight * 2f)
         scroll = scroll.coerceIn(0f, maxScroll)
     }
 

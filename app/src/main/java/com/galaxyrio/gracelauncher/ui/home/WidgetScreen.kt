@@ -243,7 +243,7 @@ internal fun WidgetScreen(
         val widgetStackSizes = widgetStacks.mapValues { (_, stack) ->
             val count = uiState.popups[stack.key].orEmpty().count { it.widget?.hasWidget == true }
             val height = requireNotNull(stack.widgetStack).layoutHeight(count)
-            WidgetGridSize(columns, ceil((height + gap.value) / cellHeight.value).toInt().coerceIn(1, 20))
+            WidgetGridSize(columns, ceil((height + gap.value) / cellHeight.value).toInt().coerceIn(1, MaxWidgetRows))
         }
         val baseCells = remember(entries, columns, specs, stacks.keys, widgetStackSizes) {
             restoreWidgetGrid(entries, columns, specs.mapValues { it.value.first } + stacks.keys.associateWith { WidgetGridSize(columns, 1) } + widgetStackSizes)
@@ -306,10 +306,10 @@ internal fun WidgetScreen(
         val contentReveal by rememberWidgetEditorOffset(showControls, selectedWidgetTop.takeIf { it.isFinite() },
             controlsBottom.takeIf { it.isFinite() } ?: 0f, revealGap, grid.busy)
         val currentContentReveal by rememberUpdatedState(contentReveal)
-        LaunchedEffect(grid.draggingKey, heightPx) {
-            if (grid.draggingKey != null) {
+        LaunchedEffect(grid.draggingKey, grid.resizing, heightPx) {
+            if (grid.draggingKey != null || grid.resizing) {
                 var last = withFrameNanos { it }
-                while (isActive && grid.draggingKey != null) {
+                while (isActive && (grid.draggingKey != null || grid.resizing)) {
                     val now = withFrameNanos { it }
                     val seconds = ((now - last) / 1_000_000_000f).coerceIn(0f, .032f)
                     last = now
@@ -453,7 +453,7 @@ internal fun WidgetScreen(
                                         Box(Modifier.matchParentSize().pointerInput(Unit) {
                                             awaitPointerEventScope { while (true) awaitPointerEvent() }
                                         })
-                                        val providerLimits = specs[cell.key]?.second ?: WidgetResizeLimits(1, columns, 1, 20, true, true)
+                                        val providerLimits = specs[cell.key]?.second ?: WidgetResizeLimits(1, columns, 1, MaxWidgetRows, true, true)
                                         val limits = if (fullWidth) providerLimits.copy(minColumns = columns, maxColumns = columns, horizontal = false) else providerLimits
                                         WidgetResizeFrame(grid, cell.key, limits, resizeLabel, fullWidth)
                                     }
@@ -625,7 +625,7 @@ private fun BoxScope.WidgetResizeFrame(grid: WidgetGridState, key: String, limit
                             val change = event.changes.firstOrNull { it.id == down.id } ?: break
                             if (event.changes.count { it.pressed } > 1) break
                             val position = coordinates?.localToRoot(change.position) ?: change.position
-                            grid.resize(edge, position - previous, latestLimits)
+                            grid.resize(edge, position - previous, latestLimits, position.y)
                             previous = position
                             change.consume()
                             if (!change.pressed) { grid.finishResize(false); completed = true; break }
@@ -641,9 +641,9 @@ private fun BoxScope.WidgetResizeFrame(grid: WidgetGridState, key: String, limit
 /** Provider dimensions are pixels; convert once to grid spans, including the host's widget padding. */
 private fun widgetGridSpec(info: AppWidgetProviderInfo?, columns: Int, width: Float, height: Float,
     horizontalPadding: Float, verticalPadding: Float): Pair<WidgetGridSize, WidgetResizeLimits> {
-    if (info == null) return WidgetGridSize(2.coerceAtMost(columns), 2) to WidgetResizeLimits(1, columns, 1, 20, true, true)
+    if (info == null) return WidgetGridSize(2.coerceAtMost(columns), 2) to WidgetResizeLimits(1, columns, 1, MaxWidgetRows, true, true)
     val x = info.widthBounds(horizontalPadding, width, columns)
-    val y = info.heightBounds(verticalPadding, height, 20)
+    val y = info.heightBounds(verticalPadding, height, MaxWidgetRows)
     val target = if (Build.VERSION.SDK_INT >= 31) widgetTargetSize(x, y, info.targetCellWidth, info.targetCellHeight)
         else x.initial to y.initial
     return WidgetGridSize(target.first, target.second) to WidgetResizeLimits(x.min, x.max, y.min, y.max, x.canResize, y.canResize)

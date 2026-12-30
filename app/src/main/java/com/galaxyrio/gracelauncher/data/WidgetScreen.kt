@@ -6,6 +6,14 @@ import org.json.JSONObject
 /** Reuse mixed-content storage and widget ownership, without creating a fake folder. */
 const val WidgetScreenKey = "com.galaxyrio.gracelauncher/widget-screen"
 
+/**
+ * Safe ceiling for a widget's height on the widget screen, in grid rows.
+ * The screen scrolls vertically and grows as widgets are added or stretched,
+ * so this is not a screen limit: 200 rows (about 200 x 112 dp) only guards
+ * against corrupt data. A provider's own maxResizeHeight still applies.
+ */
+const val MaxWidgetRows = 200
+
 fun widgetScreenOwner(label: String) = LauncherApp(
     requireNotNull(ComponentName.unflattenFromString(WidgetScreenKey)), label, null,
 )
@@ -51,7 +59,7 @@ data class WidgetGridPlacement(val column: Int?, val row: Int?, val columns: Int
         fun decode(value: JSONObject?): WidgetGridPlacement? = value?.let {
             WidgetGridPlacement(it.optInt("column", -1).takeIf { n -> n >= 0 },
                 it.optInt("row", -1).takeIf { n -> n >= 0 },
-                it.optInt("columns", 1).coerceIn(1, 8), it.optInt("rows", 1).coerceIn(1, 20),
+                it.optInt("columns", 1).coerceIn(1, 8), it.optInt("rows", 1).coerceIn(1, MaxWidgetRows),
                 it.optInt("restoreColumn", -1).takeIf { n -> n >= 0 }?.coerceAtMost(7),
                 it.optInt("restoreColumns", -1).takeIf { n -> n > 0 }?.coerceAtMost(8))
         }
@@ -85,7 +93,7 @@ internal fun restoreWidgetGrid(entries: List<PopupItem>, columns: Int, sizes: Ma
         val requested = if (entry.widget == null) sizes[entry.key] ?: WidgetGridSize() else
             saved?.let { WidgetGridSize(it.columns, it.rows) } ?: sizes[entry.key] ?: WidgetGridSize(2, 2)
         val fullWidth = entry.widget?.widgetFullWidth == true
-        val size = WidgetGridSize(if (fullWidth) width else requested.columns.coerceIn(1, width), requested.rows.coerceIn(1, 20))
+        val size = WidgetGridSize(if (fullWidth) width else requested.columns.coerceIn(1, width), requested.rows.coerceIn(1, MaxWidgetRows))
         val cell = WidgetGridCell(entry.key, if (fullWidth) 0 else (saved?.column ?: 0).coerceIn(0, width - size.columns),
             saved?.row?.coerceAtLeast(0) ?: 0, size)
         placed += vacantWidgetCell(cell, width, placed)

@@ -99,3 +99,11 @@ Acumulados en la rama sin compilar; se genera APK cuando Maik lo pida.
   de un toque. Al restaurar, el archivo se valida entero antes de pedir
   confirmación; una copia inválida no toca la configuración actual. Sin
   subidas automáticas en segundo plano (fase siguiente si Maik la quiere).
+- Pantalla de widgets infinita en vertical: el lienzo ya hacía scroll y
+  crecía al arrastrar; ahora también al redimensionar. Al estirar un widget
+  por el borde inferior (o superior) hasta el borde de la pantalla, el
+  lienzo se desplaza solo y esa distancia se suma al estirado, sin soltar
+  el dedo. El tope propio de altura pasa de 20 a 200 filas (MaxWidgetRows,
+  límite seguro contra datos corruptos, no de pantalla); el máximo que
+  declare cada proveedor (maxResizeHeight) sigue aplicando. Alturas y
+  posiciones se guardan como antes y solo se compone lo visible.

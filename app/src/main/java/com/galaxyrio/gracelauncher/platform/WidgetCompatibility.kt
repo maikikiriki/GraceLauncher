@@ -10,6 +10,7 @@ import android.os.Build
 import android.os.Bundle
 import android.util.SizeF
 import com.galaxyrio.gracelauncher.data.HomeContentKey
+import com.galaxyrio.gracelauncher.data.MaxWidgetRows
 import com.galaxyrio.gracelauncher.data.WidgetScreenKey
 import kotlin.math.ceil
 import kotlin.math.floor
@@ -71,7 +72,7 @@ internal fun initialWidgetOptions(context: Context, info: AppWidgetProviderInfo,
         val cellWidth = ((screenWidth - 32f) / count).coerceAtLeast(1f)
         val cellHeight = cellWidth.coerceIn(88f, 112f)
         val width = info.widthBounds((gridHorizontal + 8f) * density, cellWidth * density, count)
-        val height = info.heightBounds(8f * density, cellHeight * density, 20)
+        val height = info.heightBounds(8f * density, cellHeight * density, MaxWidgetRows)
         val target = if (Build.VERSION.SDK_INT >= 31)
             widgetTargetSize(width, height, info.targetCellWidth, info.targetCellHeight)
         else width.initial to height.initial
