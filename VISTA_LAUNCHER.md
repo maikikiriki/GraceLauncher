@@ -1,7 +1,12 @@
 # Vista Launcher
 
 Fork personal de [Galaxy-rio/GraceLauncher](https://github.com/Galaxy-rio/GraceLauncher),
-licencia GPL-3.0. Icono provisional propio; el glifo deriva del original.
+licencia GPL-3.0. Símbolo propio: una «V» dibujada para este fork con el
+lenguaje visual de la «G» de Grace Launcher (mismo artboard de 1080 px,
+banda geométrica gruesa, terminales planos, trazo de 18 px con uniones a
+inglete) y los colores propios de Vista (fondo verde azulado #0F766E,
+glifo menta #ECFDF5). Es un diseño derivado del original, no el archivo de
+la G reutilizado; la atribución GPL-3.0 a Grace Launcher se mantiene.
 Historial de nombre: nació como «Grace Maiki» (2026-12-30) y ese mismo día
 Maik lo renombró a **Vista Launcher** en todos los sitios visibles
 (app_name en todos los idiomas, textos, Acerca de con atribución GPL-3.0 a
@@ -34,6 +39,13 @@ a todos los archivos).
 ## Cambios acumulados pendientes de APK
 
 Acumulados en la rama sin compilar; se genera APK cuando Maik lo pida.
+
+- Símbolo «V» de Vista Launcher: icono adaptativo completo (foreground,
+  background y monocromo), glifo interno (botón Vista, Acerca de, licencias
+  y directorio de ajustes), SVG de diseño, todo con
+  la V propia descrita arriba; los PNG heredados pre-v26 se retiran
+  (minSdk 28: el icono adaptativo es el que se usa siempre); ya no se muestra la G de Grace como símbolo
+  propio en ningún sitio.
 
 - Botones de esquina en Feed y widgets: en el Feed, engranaje junto a
   categorías y +/− que abre directo los ajustes del Feed; en la pantalla

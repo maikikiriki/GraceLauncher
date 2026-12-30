@@ -169,7 +169,7 @@ class SettingsRefinementTest {
     @Test fun changelogIsEmptyAndAboutGlyphIsSmallerWithoutShrinkingItsContainer() {
         showSettings()
         clickSetting("settings_category_about")
-        val g = compose.onNodeWithTag("about_logo_g", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val g = compose.onNodeWithTag("about_logo_v", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         val container = compose.onNodeWithTag("about_logo_container", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         assertEquals(92f * 0.72f * context.resources.displayMetrics.density, g.width, 1f)
         assertEquals(container.center.x, g.center.x, 1f)

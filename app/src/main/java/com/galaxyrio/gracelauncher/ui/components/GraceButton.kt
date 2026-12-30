@@ -196,7 +196,7 @@ internal fun GraceButtonArtwork(artwork: ImageBitmap?, design: IconDesign, size:
         shadowElevation = if (!editing && (trayShadowDesign != null || design.shape == IconShape.None)) 0.dp else 6.dp * (size / 54.dp)) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             if (!editing && artwork != null) Image(artwork, null, Modifier.fillMaxSize())
-            else Icon(painterResource(if (editing) R.drawable.ms_check else R.drawable.ic_grace_solid), null,
+            else Icon(painterResource(if (editing) R.drawable.ms_check else R.drawable.ic_vista_solid), null,
                 Modifier.size(size * (if (editing) 26f else 40f) / 54f))
         }
     }
