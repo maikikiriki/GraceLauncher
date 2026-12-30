@@ -26,7 +26,21 @@ data class FeedScreenSettings(
     val emphasizeWords: Boolean = false,
     val prefixLength: Int = 2,
     val sources: List<FeedSource> = emptyList(),
+    val categories: List<String> = emptyList(),
+    // null = every category, "" = sources without a category, else its name.
+    val selectedCategory: String? = null,
 ) {
+    /** Declared categories plus any a source already carries, sorted. */
+    val allCategories: List<String>
+        get() = (categories + sources.map { it.category }).map { it.trim() }
+            .filter { it.isNotEmpty() }.distinct().sorted()
+
+    fun sourcesIn(category: String?): List<FeedSource> = when (category) {
+        null -> sources
+        "" -> sources.filter { it.category.isBlank() }
+        else -> sources.filter { it.category == category }
+    }
+
     fun text(field: FeedText) = typography[field] ?: ListTextAppearance(size = field.defaultSize)
 
     internal fun withoutFonts(ids: Set<String>) = copy(typography = typography.mapValues { it.value.withoutFonts(ids) })
@@ -48,7 +62,12 @@ data class FeedScreenSettings(
         put("lineHeight", lineHeight)
         put("emphasizeWords", emphasizeWords)
         put("prefixLength", prefixLength)
-        put("sources", JSONArray().apply { sources.forEach { put(JSONObject().put("name", it.name).put("url", it.url)) } })
+        put("sources", JSONArray().apply { sources.forEach { source ->
+            put(JSONObject().put("name", source.name).put("url", source.url)
+                .apply { if (source.category.isNotBlank()) put("category", source.category) })
+        } })
+        put("categories", JSONArray(allCategories))
+        selectedCategory?.let { put("selectedCategory", it) }
     }.toString()
 
     companion object {
@@ -69,7 +88,8 @@ data class FeedScreenSettings(
             if (array == null) return emptyList()
             return (0 until minOf(array.length(), 200)).mapNotNull { index ->
                 val item = array.optJSONObject(index) ?: return@mapNotNull null
-                FeedSource(item.optString("name"), item.optString("url")).normalized()
+                FeedSource(item.optString("name"), item.optString("url"),
+                    item.optString("category")).normalized()
             }.distinctBy { it.url }
         }
 
@@ -99,6 +119,12 @@ data class FeedScreenSettings(
                 emphasizeWords = data.optBoolean("emphasizeWords"),
                 prefixLength = data.optInt("prefixLength", 2).coerceIn(1, 5),
                 sources = decodeSources(data.optJSONArray("sources")),
+                categories = data.optJSONArray("categories")?.let { array ->
+                    (0 until minOf(array.length(), 100)).map { array.optString(it).trim().take(60) }
+                        .filter { it.isNotEmpty() }.distinct()
+                }.orEmpty(),
+                selectedCategory = if (data.has("selectedCategory"))
+                    data.optString("selectedCategory").trim().take(60) else null,
             )
         }.getOrDefault(FeedScreenSettings())
     }

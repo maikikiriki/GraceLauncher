@@ -48,6 +48,7 @@ internal fun FeedScreen(
             settings = settings,
             enabled = enabled && !editingLayout && !uiState.isLoadingSettings && !uiState.settingsLoadFailed,
             editingLayout = editingLayout,
+            onUpdateFeed = { change -> actions.updateSettings { it.copy(feedScreen = it.feedScreen.change()) } },
         )
         if (editingLayout && !settings.alignWithHome) HomeEditHandle(
             label = stringResource(R.string.homepage_adjust_height), changed = offset != 0f,

@@ -1091,7 +1091,7 @@
     <string name="feed_original_method_feed">Vista Feed</string>
     <string name="feed_original_method_browser">Browser</string>
     <string name="feed_sync_frequency">Sync frequency</string>
-    <string name="feed_sync_summary">%1$s\nManual only refreshes when you tap the refresh icon. With an interval, sources are checked while the feed page is open once the last download is older than it. Nothing runs in the background.</string>
+    <string name="feed_sync_summary">%1$s\nManual only refreshes when you pull down at the top of the feed. With an interval, sources are checked while the feed page is open once the last download is older than it. Nothing runs in the background.</string>
     <string name="feed_sync_manual">Manual</string>
     <string name="feed_sync_live">Every 30 minutes</string>
     <plurals name="feed_sync_minutes">
@@ -1157,6 +1157,14 @@
     <string name="feed_source_url_hint">Paste the RSS or Atom address of a site, for example https://example.com/feed.xml</string>
     <string name="feed_source_url_error">Enter a valid http or https address.</string>
     <string name="feed_source_delete">Delete %1$s</string>
+    <string name="feed_source_category">Category (optional)</string>
+    <string name="feed_source_category_hint">Group this source, for example News, Games or Technology. Leave it empty for no category.</string>
+    <string name="feed_categories">Categories</string>
+    <string name="feed_category_all">All</string>
+    <string name="feed_category_none">No category</string>
+    <string name="feed_category_new">New category</string>
+    <string name="feed_category_create">Create and show</string>
+    <string name="feed_category_empty">No articles in this category yet. Pull down to refresh, or pick another category.</string>
     <string name="feed_opml_import">Import OPML</string>
     <string name="feed_opml_hint">Bring your subscriptions from another reader with an .opml file.</string>
     <string name="feed_opml_imported">Imported %1$d sources.</string>

@@ -28,6 +28,8 @@ internal data class FeedArticle(
     val sampleBody: String? = null,
     val mediaVersion: Long = 0L,
     val inlineImages: List<InlineImage>? = null,
+    val imageUrl: String = "",
+    val iconUrl: String = "",
 )
 
 /** The built-in feed opens originals in the browser; no extension app is needed. */
@@ -125,9 +127,48 @@ internal suspend fun Context.readArticle(article: FeedArticle): ArticleContent? 
 
 internal data class InlineImage(val id: Long, val position: Int)
 
-/** The built-in feed does not download article images yet. */
 internal fun Context.inlineImages(article: FeedArticle): Flow<List<InlineImage>> = flowOf(emptyList())
 
+/**
+ * Source icon / article image, downloaded only from the source or article
+ * domain the feed itself named, capped, cached on disk (no backup), decoded
+ * sampled to the size shown. A failure is remembered for a day so scrolling
+ * does not retry it, and the UI keeps its initial-letter placeholder.
+ */
 internal suspend fun Context.readFeedImage(
     article: FeedArticle, icon: Boolean, limit: Int, inlineId: Long? = null,
-): ImageBitmap? = null
+): ImageBitmap? = withContext(Dispatchers.IO) {
+    val url = webLink(if (icon) article.iconUrl else article.imageUrl) ?: return@withContext null
+    val dir = java.io.File(noBackupFilesDir, "feed-images").apply { mkdirs() }
+    val key = java.security.MessageDigest.getInstance("SHA-256")
+        .digest(url.toByteArray(Charsets.UTF_8))
+        .joinToString("") { "%02x".format(it) }
+    val file = java.io.File(dir, key)
+    val failed = java.io.File(dir, "$key.fail")
+    val bytes = when {
+        file.isFile && file.length() > 0 -> runCatching { file.readBytes() }.getOrNull()
+        failed.isFile && System.currentTimeMillis() - failed.lastModified() < 24 * 60 * 60_000L -> null
+        else -> downloadBytes(url, "image/*", if (icon) 512 * 1024 else 2 * 1024 * 1024)
+            .also { downloaded ->
+                if (downloaded == null) runCatching { failed.writeText("") }
+                else runCatching {
+                    file.writeBytes(downloaded); failed.delete()
+                    // Keep the cache bounded: oldest first past 300 files.
+                    dir.listFiles()?.filter { it.isFile && !it.name.endsWith(".fail") }
+                        ?.sortedBy { it.lastModified() }
+                        ?.dropLast(300)?.forEach { it.delete() }
+                }
+            }
+    } ?: return@withContext null
+    runCatching {
+        val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@runCatching null
+        var sample = 1
+        while (bounds.outWidth / (sample * 2) >= limit && bounds.outHeight / (sample * 2) >= limit)
+            sample *= 2
+        val options = android.graphics.BitmapFactory.Options().apply { inSampleSize = sample }
+        android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
+            ?.let { androidx.compose.ui.graphics.asImageBitmap(it) }
+    }.getOrNull()
+}

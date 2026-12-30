@@ -13,10 +13,11 @@ import java.util.Locale
 import javax.xml.parsers.DocumentBuilderFactory
 
 /** A subscription edited inside Vista Launcher. No separate feed app is involved. */
-data class FeedSource(val name: String, val url: String) {
+data class FeedSource(val name: String, val url: String, val category: String = "") {
     fun normalized(): FeedSource? {
         val cleanUrl = webLink(url.trim()) ?: return null
-        return FeedSource(name.trim().take(120).ifEmpty { hostOf(cleanUrl) }, cleanUrl)
+        return FeedSource(name.trim().take(120).ifEmpty { hostOf(cleanUrl) }, cleanUrl,
+            category.trim().take(60))
     }
     companion object {
         fun hostOf(url: String): String =
@@ -63,12 +64,14 @@ internal object FeedParser {
 
     fun parseFeed(bytes: ByteArray, source: FeedSource): List<FeedRow> {
         val root = document(bytes)
+        val channel = root.children("channel").firstOrNull()
         val items = when (root.localName ?: root.nodeName) {
-            "rss" -> root.children("channel").firstOrNull()?.children("item").orEmpty()
+            "rss" -> channel?.children("item").orEmpty()
             "feed" -> root.children("entry")
             "RDF" -> root.children("item")
             else -> emptyList()
         }
+        val iconUrl = channelIcon(root, channel, source)
         return items.take(50).mapNotNull { item ->
             val title = stripHtml(item.childText("title")).take(1024)
             val link = webLink(itemLink(item)).orEmpty()
@@ -79,10 +82,13 @@ internal object FeedParser {
                 .take(512)
             val published = parseDate(item.childText("pubDate", "published", "updated", "date"))
             val author = stripHtml(item.childText("creator", "author", "name")).take(512)
+            val imageUrl = articleImage(item, rawBody, link.ifEmpty { source.url })
             val article = FeedArticle(
                 id = stableId(source.url, link.ifEmpty { title }),
                 source = source.name, title = title.ifEmpty { link }, summary = summary,
-                published = published, link = link, icon = false, image = false,
+                published = published, link = link,
+                icon = iconUrl.isNotEmpty(), image = imageUrl.isNotEmpty(),
+                imageUrl = imageUrl, iconUrl = iconUrl,
             )
             FeedRow(article, body.ifEmpty { summary }.ifEmpty { null }, author, "")
         }
@@ -97,6 +103,90 @@ internal object FeedParser {
         return links.firstOrNull()?.textContent?.trim().orEmpty()
     }
 
+    private fun Element.descendants(name: String): List<Element> = buildList {
+        val nodes = getElementsByTagNameNS("*", name)
+        for (i in 0 until nodes.length) (nodes.item(i) as? Element)?.let { add(it) }
+        if (isEmpty()) {
+            val plain = getElementsByTagName(name)
+            for (i in 0 until plain.length) (plain.item(i) as? Element)?.let { add(it) }
+        }
+    }
+
+    private fun resolveUrl(value: String, base: String): String {
+        val clean = value.trim().replace("&amp;", "&")
+        if (clean.isEmpty() || clean.startsWith("data:", ignoreCase = true)) return ""
+        val absolute = runCatching { URL(URL(base), clean).toString() }.getOrNull() ?: clean
+        return webLink(absolute).orEmpty()
+    }
+
+    /** Channel image (RSS image/url, Atom icon/logo, iTunes image) or the site favicon. */
+    internal fun channelIcon(root: Element, channel: Element?, source: FeedSource): String {
+        val candidates = listOfNotNull(
+            channel?.children("image")?.firstOrNull()?.childText("url"),
+            root.childText("icon"), root.childText("logo"),
+            channel?.descendants("image")?.firstOrNull { it.getAttribute("href").isNotBlank() }
+                ?.getAttribute("href"),
+            root.descendants("image").firstOrNull { it.getAttribute("href").isNotBlank() }
+                ?.getAttribute("href"),
+        )
+        for (candidate in candidates) resolveUrl(candidate, source.url).takeIf { it.isNotEmpty() }
+            ?.let { return it }
+        val host = runCatching { URL(source.url) }.getOrNull() ?: return ""
+        return resolveUrl("/favicon.ico", source.url)
+            .ifEmpty { "https://${host.host}/favicon.ico" }
+    }
+
+    /**
+     * Article image: media:content/thumbnail, image enclosure, Atom enclosure
+     * link, then the first real <img> in the content. Tracking pixels skipped.
+     */
+    internal fun articleImage(item: Element, rawBody: String, base: String): String {
+        val media = (item.descendants("content") + item.descendants("thumbnail"))
+            .filter { element ->
+                val url = element.getAttribute("url")
+                val type = element.getAttribute("type").lowercase()
+                val medium = element.getAttribute("medium").lowercase()
+                url.isNotBlank() && (medium == "image" || type.startsWith("image/") ||
+                    (medium.isEmpty() && type.isEmpty() && looksLikeImage(url)))
+            }
+            .sortedByDescending { it.getAttribute("width").toIntOrNull() ?: 0 }
+        for (element in media) {
+            val width = element.getAttribute("width").toIntOrNull() ?: 0
+            val height = element.getAttribute("height").toIntOrNull() ?: 0
+            if (width in 1..2 || height in 1..2) continue
+            resolveUrl(element.getAttribute("url"), base).takeIf { it.isNotEmpty() }
+                ?.let { return it }
+        }
+        for (enclosure in item.descendants("enclosure")) {
+            if (enclosure.getAttribute("type").lowercase().startsWith("image/"))
+                resolveUrl(enclosure.getAttribute("url"), base).takeIf { it.isNotEmpty() }
+                    ?.let { return it }
+        }
+        for (link in item.children("link")) {
+            if (link.getAttribute("rel") == "enclosure" &&
+                link.getAttribute("type").lowercase().startsWith("image/"))
+                resolveUrl(link.getAttribute("href"), base).takeIf { it.isNotEmpty() }
+                    ?.let { return it }
+        }
+        item.childText("image").takeIf { it.isNotBlank() }
+            ?.let { resolveUrl(it, base).takeIf { url -> url.isNotEmpty() }?.let { url -> return url } }
+        val img = Regex("""<img[^>]+src\s*=\s*["']([^"']+)["']""", RegexOption.IGNORE_CASE)
+            .findAll(rawBody)
+        for (match in img) {
+            val url = match.groupValues[1]
+            if (url.contains("pixel", ignoreCase = true) ||
+                url.contains("tracking", ignoreCase = true)) continue
+            resolveUrl(url, base).takeIf { it.isNotEmpty() }?.let { return it }
+        }
+        return ""
+    }
+
+    private fun looksLikeImage(url: String): Boolean =
+        url.substringBefore('?').lowercase().let {
+            it.endsWith(".jpg") || it.endsWith(".jpeg") || it.endsWith(".png") ||
+                it.endsWith(".webp") || it.endsWith(".gif") || it.endsWith(".avif")
+        }
+
     fun parseOpml(bytes: ByteArray): List<FeedSource> {
         val root = document(bytes)
         val outlines = root.getElementsByTagName("outline")
@@ -106,7 +196,18 @@ internal object FeedParser {
                 val url = outline.getAttribute("xmlUrl").trim()
                 if (url.isEmpty()) continue
                 val name = outline.getAttribute("title").ifEmpty { outline.getAttribute("text") }
-                FeedSource(name, url).normalized()?.let { add(it) }
+                // OPML folders become categories, so an imported list keeps
+                // the grouping it already had.
+                var category = ""
+                var parent = outline.parentNode
+                while (parent is Element) {
+                    if (parent.tagName == "outline" && parent.getAttribute("xmlUrl").isBlank()) {
+                        category = parent.getAttribute("title").ifEmpty { parent.getAttribute("text") }
+                        break
+                    }
+                    parent = parent.parentNode
+                }
+                FeedSource(name, url, category).normalized()?.let { add(it) }
                 if (size >= 200) break
             }
         }.distinctBy { it.url }
@@ -161,7 +262,8 @@ internal class DownloadResult(val bytes: ByteArray?, val reason: FeedFailureReas
 internal fun downloadFeed(url: String): DownloadResult =
     downloadBytesResult(url, "application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9, */*;q=0.5")
 
-internal fun downloadBytes(url: String, accept: String): ByteArray? = downloadBytesResult(url, accept).bytes
+internal fun downloadBytes(url: String, accept: String, maxBytes: Int = 5 * 1024 * 1024): ByteArray? =
+    downloadBytesResult(url, accept, maxBytes).bytes
 
 /**
  * Old OPML lists are full of http:// URLs. Android blocks cleartext and
@@ -169,12 +271,12 @@ internal fun downloadBytes(url: String, accept: String): ByteArray? = downloadBy
  * used to fail silently twice over. Try the https upgrade first, follow
  * redirects by hand across protocols, and report the exact failure.
  */
-internal fun downloadBytesResult(url: String, accept: String): DownloadResult {
+internal fun downloadBytesResult(url: String, accept: String, maxBytes: Int = 5 * 1024 * 1024): DownloadResult {
     val target = webLink(url) ?: return DownloadResult(null, FeedFailureReason.Network)
     val candidates = feedCandidates(target)
     var last = DownloadResult(null, FeedFailureReason.Network)
     for (candidate in candidates) {
-        last = downloadOnce(candidate, accept)
+        last = downloadOnce(candidate, accept, maxBytes)
         if (last.bytes != null) return last
     }
     return last
@@ -185,7 +287,7 @@ internal fun feedCandidates(url: String): List<String> =
     if (url.startsWith("http://", ignoreCase = true))
         listOf("https://" + url.substring(7), url) else listOf(url)
 
-private fun downloadOnce(start: String, accept: String): DownloadResult {
+private fun downloadOnce(start: String, accept: String, maxBytes: Int): DownloadResult {
     var current = start
     repeat(6) {
         val connection = runCatching { URL(current).openConnection() as HttpURLConnection }.getOrNull()
@@ -220,7 +322,7 @@ private fun downloadOnce(start: String, accept: String): DownloadResult {
                 while (true) {
                     val count = it.read(buffer)
                     if (count < 0) break
-                    if (output.size() + count > 5 * 1024 * 1024)
+                    if (output.size() + count > maxBytes)
                         return DownloadResult(null, FeedFailureReason.TooLarge)
                     output.write(buffer, 0, count)
                 }

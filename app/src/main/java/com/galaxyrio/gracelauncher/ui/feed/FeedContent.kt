@@ -42,6 +42,10 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.galaxyrio.gracelauncher.R
 import com.galaxyrio.gracelauncher.data.*
 import com.galaxyrio.gracelauncher.ui.home.rememberHomeTime
+import com.galaxyrio.gracelauncher.ui.settings.FeedSourceDialog
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import com.galaxyrio.gracelauncher.ui.theme.rememberAppFontFamily
 import java.time.Instant
 import java.time.LocalDate
@@ -56,11 +60,13 @@ private data class Index(val articles: List<FeedArticle>?, val updated: Long, va
 internal fun FeedContent(
     settings: FeedScreenSettings, enabled: Boolean, editingLayout: Boolean,
     modifier: Modifier = Modifier, contentPadding: PaddingValues = PaddingValues(0.dp),
+    onUpdateFeed: (FeedScreenSettings.() -> FeedScreenSettings) -> Unit = {},
 ) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
     var retry by remember { mutableIntStateOf(0) }
     var handledRetry by remember { mutableIntStateOf(0) }
+    var refreshing by remember { mutableStateOf(false) }
     // Manual means no repeat refreshes; the very first load with an empty
     // cache still happens on open, or the page would look broken forever.
     val firstLoadDone = remember(settings.sources) { mutableStateOf(false) }
@@ -90,7 +96,9 @@ internal fun FeedContent(
             }
             handledRetry = retry
             firstLoadDone.value = true
+            refreshing = true
             val fresh = context.refreshBuiltInFeed(settings.sources)
+            refreshing = false
             value = if (fresh.articles == null) Index(value?.articles?.takeIf { it.isNotEmpty() },
                     value?.updated ?: 0L, failed = true, failures = fresh.failures, totalSources = fresh.totalSources)
                 else Index(fresh.articles, System.currentTimeMillis(),
@@ -101,24 +109,40 @@ internal fun FeedContent(
     val now by rememberHomeTime()
     val zone = ZoneId.systemDefault()
     val today = now.atZone(zone).toLocalDate()
-    val days = remember(current?.articles, zone) {
-        current?.articles.orEmpty().groupBy { article ->
+    val categoryNames = remember(settings.sources, settings.selectedCategory) {
+        settings.sourcesIn(settings.selectedCategory).map { it.name }.toSet()
+    }
+    val visibleArticles = remember(current?.articles, categoryNames, settings.selectedCategory) {
+        val all = current?.articles.orEmpty()
+        if (settings.selectedCategory == null) all else all.filter { it.source in categoryNames }
+    }
+    val days = remember(visibleArticles, zone) {
+        visibleArticles.groupBy { article ->
             article.published.takeIf { it > 0 }?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalDate() }
         }
     }
     val direction = LocalLayoutDirection.current
+    var showCategories by remember { mutableStateOf(false) }
+    var showManage by remember { mutableStateOf(false) }
+    var addingSource by remember { mutableStateOf(false) }
     Box(modifier) {
+      PullToRefreshBox(
+        isRefreshing = refreshing,
+        onRefresh = { if (enabled && settings.sources.isNotEmpty()) retry++ },
+        modifier = Modifier.fillMaxSize(),
+      ) {
         LazyColumn(Modifier.fillMaxSize().testTag("feed_list"),
             contentPadding = PaddingValues(
                 start = contentPadding.calculateStartPadding(direction) + 16.dp,
                 end = contentPadding.calculateEndPadding(direction) + 16.dp,
-                top = contentPadding.calculateTopPadding(),
+                top = contentPadding.calculateTopPadding() +
+                    if (!editingLayout && settings.enabled) 56.dp else 0.dp,
                 bottom = contentPadding.calculateBottomPadding() + 16.dp),
             verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap), userScrollEnabled = enabled) {
             when {
                 editingLayout -> item { FeedCard(sampleFeedArticle(), settings, interactive = false) }
                 current == null -> item { if (enabled) LinearProgressIndicator(Modifier.fillMaxWidth()) }
-                current.articles.isNullOrEmpty() -> item {
+                visibleArticles.isEmpty() && current.articles != null -> item {
                     val noSources = settings.sources.isEmpty()
                     Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh,
                         modifier = Modifier.fillMaxWidth().testTag("feed_empty")) {
@@ -128,6 +152,8 @@ internal fun FeedContent(
                             Text(stringResource(when {
                                 noSources -> R.string.feed_no_sources_hint
                                 current.failed -> R.string.feed_error
+                                settings.selectedCategory != null && !current.articles.isNullOrEmpty() ->
+                                    R.string.feed_category_empty
                                 else -> R.string.feed_empty_hint
                             }), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
                             if (current.failures.isNotEmpty()) {
@@ -163,19 +189,152 @@ internal fun FeedContent(
                 }
             }
         }
+      }
         if (!editingLayout && settings.enabled) {
-            FilledTonalIconButton(
-                onClick = { retry++ }, enabled = enabled,
+            Row(
                 modifier = Modifier.align(Alignment.TopEnd)
                     .padding(end = contentPadding.calculateEndPadding(direction) + 16.dp,
-                        top = contentPadding.calculateTopPadding() + 8.dp)
-                    .size(48.dp).testTag("feed_refresh"),
+                        top = contentPadding.calculateTopPadding() + 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Icon(painterResource(R.drawable.ms_update),
-                    contentDescription = stringResource(R.string.feed_refresh))
+                FilledTonalIconButton(
+                    onClick = { showCategories = true }, enabled = enabled,
+                    modifier = Modifier.size(48.dp).testTag("feed_categories"),
+                ) {
+                    Icon(painterResource(R.drawable.ms_category),
+                        contentDescription = stringResource(R.string.feed_categories))
+                }
+                FilledTonalIconButton(
+                    onClick = { showManage = true }, enabled = enabled,
+                    modifier = Modifier.size(48.dp).testTag("feed_manage_sources"),
+                ) {
+                    // +/- : add or remove source addresses without settings.
+                    Text("+/-", style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold)
+                }
             }
         }
     }
+    if (showCategories) FeedCategoryDialog(settings,
+        onDismiss = { showCategories = false },
+        onSelect = { category ->
+            onUpdateFeed { copy(selectedCategory = category) }
+            showCategories = false
+        },
+        onCreate = { category ->
+            onUpdateFeed { copy(categories = (categories + category).distinct(),
+                selectedCategory = category) }
+            showCategories = false
+        })
+    if (showManage) FeedManageSourcesDialog(settings,
+        onDismiss = { showManage = false },
+        onAdd = { showManage = false; addingSource = true },
+        onDelete = { source ->
+            onUpdateFeed { copy(sources = sources.filterNot { it.url == source.url }) }
+        })
+    if (addingSource) FeedSourceDialog(
+        initial = null, categories = settings.allCategories,
+        onDismiss = { addingSource = false },
+        onSave = { source ->
+            onUpdateFeed { copy(sources = (sources + source).distinctBy { it.url }.take(200),
+                categories = if (source.category.isBlank()) categories
+                    else (categories + source.category).distinct()) }
+            addingSource = false
+            retry++
+        })
+}
+
+@Composable
+private fun FeedCategoryDialog(settings: FeedScreenSettings, onDismiss: () -> Unit,
+    onSelect: (String?) -> Unit, onCreate: (String) -> Unit) {
+    var newCategory by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.feed_categories)) },
+        text = {
+            Column(Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                FeedCategoryRow(stringResource(R.string.feed_category_all),
+                    settings.selectedCategory == null) { onSelect(null) }
+                if (settings.sources.any { it.category.isBlank() }) FeedCategoryRow(
+                    stringResource(R.string.feed_category_none),
+                    settings.selectedCategory == "") { onSelect("") }
+                settings.allCategories.forEach { category ->
+                    FeedCategoryRow(category, settings.selectedCategory == category) {
+                        onSelect(category)
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(newCategory, onValueChange = { newCategory = it.take(60) },
+                    singleLine = true,
+                    label = { Text(stringResource(R.string.feed_category_new)) },
+                    modifier = Modifier.fillMaxWidth().testTag("feed_category_new"))
+                TextButton(
+                    onClick = { newCategory.trim().takeIf { it.isNotEmpty() }?.let(onCreate) },
+                    enabled = newCategory.isNotBlank(),
+                    modifier = Modifier.testTag("feed_category_create"),
+                ) { Text(stringResource(R.string.feed_category_create)) }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = onDismiss) {
+            Text(stringResource(R.string.settings_cancel)) } },
+    )
+}
+
+@Composable
+private fun FeedCategoryRow(label: String, selected: Boolean, onClick: () -> Unit) {
+    Surface(onClick = onClick, shape = RoundedCornerShape(16.dp),
+        color = if (selected) MaterialTheme.colorScheme.secondaryContainer
+            else MaterialTheme.colorScheme.surfaceContainerHigh,
+        modifier = Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+            if (selected) Icon(painterResource(R.drawable.ms_check), contentDescription = null)
+        }
+    }
+}
+
+@Composable
+private fun FeedManageSourcesDialog(settings: FeedScreenSettings, onDismiss: () -> Unit,
+    onAdd: () -> Unit, onDelete: (FeedSource) -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.feed_manage)) },
+        text = {
+            Column(Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (settings.sources.isEmpty()) Text(stringResource(R.string.feed_sources_empty))
+                settings.sources.forEach { source ->
+                    Row(verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.weight(1f)) {
+                            Text(source.name, style = MaterialTheme.typography.bodyLarge,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(if (source.category.isBlank()) source.url
+                                    else "${source.category} · ${source.url}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        IconButton(onClick = { onDelete(source) },
+                            modifier = Modifier.testTag("feed_manage_delete:${source.url}")) {
+                            Icon(painterResource(R.drawable.ms_delete),
+                                stringResource(R.string.feed_source_delete, source.name))
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onAdd, modifier = Modifier.testTag("feed_manage_add")) {
+                Text(stringResource(R.string.feed_source_add))
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) {
+            Text(stringResource(R.string.settings_cancel)) } },
+    )
 }
 
 @Composable

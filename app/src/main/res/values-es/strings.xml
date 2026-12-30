@@ -1502,6 +1502,14 @@
     <string name="feed_source_url_hint">Pega la dirección RSS o Atom de un sitio, por ejemplo https://ejemplo.com/feed.xml</string>
     <string name="feed_source_url_error">Escribe una dirección http o https válida.</string>
     <string name="feed_source_delete">Eliminar %1$s</string>
+    <string name="feed_source_category">Categoría (opcional)</string>
+    <string name="feed_source_category_hint">Agrupa esta fuente, por ejemplo Noticias, Juegos o Tecnología. Déjala vacía para no tener categoría.</string>
+    <string name="feed_categories">Categorías</string>
+    <string name="feed_category_all">Todas</string>
+    <string name="feed_category_none">Sin categoría</string>
+    <string name="feed_category_new">Nueva categoría</string>
+    <string name="feed_category_create">Crear y mostrar</string>
+    <string name="feed_category_empty">Todavía no hay artículos en esta categoría. Tira hacia abajo para actualizar o elige otra categoría.</string>
     <string name="feed_opml_import">Importar OPML</string>
     <string name="feed_opml_hint">Trae tus suscripciones de otro lector con un archivo .opml.</string>
     <string name="feed_opml_imported">Importadas %1$d fuentes.</string>
@@ -1518,7 +1526,7 @@
     <string name="feed_original_method_feed">Vista Feed</string>
     <string name="feed_original_method_browser">Navegador</string>
     <string name="feed_sync_frequency">Frecuencia de sincronización</string>
-    <string name="feed_sync_summary">%1$s\nEn manual solo se actualiza al tocar el icono de actualizar. Con un intervalo, las fuentes se comprueban con la página del feed abierta cuando la última descarga supera ese tiempo. Nada se ejecuta en segundo plano.</string>
+    <string name="feed_sync_summary">%1$s\nEn manual solo se actualiza tirando hacia abajo desde arriba del feed. Con un intervalo, las fuentes se comprueban con la página del feed abierta cuando la última descarga supera ese tiempo. Nada se ejecuta en segundo plano.</string>
     <string name="feed_sync_manual">Manual</string>
     <string name="feed_sync_live">Cada 30 minutos</string>
     <plurals name="feed_sync_minutes">

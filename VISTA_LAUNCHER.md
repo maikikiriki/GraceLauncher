@@ -71,8 +71,9 @@ Acumulados en la rama sin compilar; se genera APK cuando Maik lo pida.
 - Feed integrado propio (sin Grace Feed): fuentes RSS/Atom editables en
   Ajustes › Pantalla de feed › Fuentes (añadir/editar/borrar), importar
   OPML, artículos con lector y apertura en navegador. Actualización manual
-  por defecto: icono de actualizar (solo icono) siempre visible en la
-  pantalla del feed; en opciones, intervalo automático a elegir (Manual,
+  por defecto: sin icono de actualizar, se recarga tirando hacia abajo
+  desde arriba del todo del feed (pull-to-refresh); en opciones, intervalo
+  automático a elegir (Manual,
   1, 5, 15, 30 min, 1, 2, 4, 6, 12, 24 h). En manual no se refresca solo
   ni al abrir; con intervalo solo al abrir si la caché lo supera, sin
   sondeo en segundo plano ni WorkManager; la primera carga con la caché
@@ -84,8 +85,22 @@ Acumulados en la rama sin compilar; se genera APK cuando Maik lo pida.
   entre protocolos; si una fuente falla, la pantalla dice cuál y por qué
   (código HTTP, tiempo agotado, http bloqueado, demasiado grande, ilegible
   o sin artículos), también cuando el resto sí carga.
-  Limitaciones: sin imágenes de artículos ni iconos de fuente (inicial),
-  sin cuentas FreshRSS/Google Reader (fase siguiente si Maik la quiere).
+  Icono +/− en el propio feed para añadir o eliminar direcciones sin ir a
+  ajustes, e icono de categorías para ver Todas, Sin categoría o una
+  categoría creada por Maik (Noticias, Juegos, Tecnología…); cada fuente
+  lleva su categoría (editable en ajustes y en el alta, las carpetas OPML
+  se importan como categoría) y las fuentes antiguas quedan sin categoría,
+  sin perder nada; la selección se guarda en la copia de seguridad.
+  Iconos de fuente (imagen del canal RSS/Atom o favicon del sitio) e
+  imágenes de artículo (media:content/thumbnail, enclosure de imagen,
+  primera img real del contenido, píxeles de rastreo descartados):
+  descarga acotada (512 KB icono, 2 MB imagen, http→https como las
+  fuentes), caché en disco sin copia de seguridad (máx. 300 archivos,
+  fallo recordado un día), decodificación al tamaño mostrado y placeholder
+  con inicial si falla; solo se contacta con dominios que el propio feed
+  nombra, sin telemetría.
+  Limitaciones: sin cuentas FreshRSS/Google Reader (fase siguiente si Maik
+  la quiere).
 - Search integrado propio (sin Grace Search): archivos locales por
   MediaStore (fotos, vídeos, audios y descargas; permiso de medios solo al
   activar la opción, sin MANAGE_EXTERNAL_STORAGE), sugerencias web

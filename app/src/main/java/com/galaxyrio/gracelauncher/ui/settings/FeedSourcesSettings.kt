@@ -77,7 +77,8 @@ internal fun FeedSourcesSection(uiState: LauncherUiState, actions: LauncherActio
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         sources.forEachIndexed { index, source ->
-            SettingsActionItem(source.name, source.url, index, sources.size + 2, "feed_source:$index",
+            SettingsActionItem(source.name,
+                if (source.category.isBlank()) source.url else "${source.category} · ${source.url}", index, sources.size + 2, "feed_source:$index",
                 leading = { SettingsIcon(R.drawable.ms_link) },
                 trailing = {
                     IconButton(onClick = {
@@ -99,6 +100,7 @@ internal fun FeedSourcesSection(uiState: LauncherUiState, actions: LauncherActio
     editing?.let { index ->
         FeedSourceDialog(
             initial = sources.getOrNull(index),
+            categories = uiState.settings.feedScreen.allCategories,
             onDismiss = { editing = null },
             onSave = { source ->
                 actions.updateFeed {
@@ -112,11 +114,14 @@ internal fun FeedSourcesSection(uiState: LauncherUiState, actions: LauncherActio
     }
 }
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun FeedSourceDialog(initial: FeedSource?, onDismiss: () -> Unit, onSave: (FeedSource) -> Unit) {
+internal fun FeedSourceDialog(initial: FeedSource?, categories: List<String> = emptyList(),
+    onDismiss: () -> Unit, onSave: (FeedSource) -> Unit) {
     var name by rememberSaveable { mutableStateOf(initial?.name.orEmpty()) }
     var url by rememberSaveable { mutableStateOf(initial?.url.orEmpty()) }
-    val candidate = remember(name, url) { FeedSource(name, url).normalized() }
+    var category by rememberSaveable { mutableStateOf(initial?.category.orEmpty()) }
+    val candidate = remember(name, url, category) { FeedSource(name, url, category).normalized() }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(if (initial == null) R.string.feed_source_add else R.string.feed_source_edit)) },
@@ -136,9 +141,23 @@ private fun FeedSourceDialog(initial: FeedSource?, onDismiss: () -> Unit, onSave
                             else R.string.feed_source_url_hint))
                     },
                     isError = url.isNotBlank() && candidate == null,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { candidate?.let(onSave) }),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next),
                     modifier = Modifier.fillMaxWidth().testTag("feed_source_url"))
+                OutlinedTextField(category, onValueChange = { category = it.take(60) }, singleLine = true,
+                    label = { Text(stringResource(R.string.feed_source_category)) },
+                    supportingText = { Text(stringResource(R.string.feed_source_category_hint)) },
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { candidate?.let(onSave) }),
+                    modifier = Modifier.fillMaxWidth().testTag("feed_source_category"))
+                if (categories.isNotEmpty()) FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    categories.forEach { existing ->
+                        FilterChip(selected = category == existing,
+                            onClick = { category = if (category == existing) "" else existing },
+                            label = { Text(existing) })
+                    }
+                }
             }
         },
         confirmButton = {

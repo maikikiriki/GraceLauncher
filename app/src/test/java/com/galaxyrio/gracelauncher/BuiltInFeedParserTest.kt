@@ -1,6 +1,7 @@
 package com.galaxyrio.gracelauncher
 
 import com.galaxyrio.gracelauncher.data.FeedParser
+import com.galaxyrio.gracelauncher.data.FeedScreenSettings
 import com.galaxyrio.gracelauncher.data.FeedSource
 import com.galaxyrio.gracelauncher.data.feedCandidates
 import org.junit.Assert.assertEquals
@@ -72,6 +73,60 @@ class BuiltInFeedParserTest {
         assertEquals("Post title", rows[0].article.title)
         assertEquals("Author", rows[0].author)
         assertTrue(rows[0].body!!.contains("Full body"))
+    }
+
+    @Test fun extractsArticleImageAndChannelIcon() {
+        val xml = """<?xml version="1.0"?><rss version="2.0"
+            xmlns:media="http://search.yahoo.com/mrss/"><channel><title>Site</title>
+            <image><url>https://example.com/logo.png</url></image>
+            <item><title>One</title><link>https://example.com/a</link>
+            <media:content url="https://example.com/small.jpg" medium="image" width="100"/>
+            <media:content url="https://example.com/big.jpg" medium="image" width="1200"/>
+            </item>
+            <item><title>Two</title><link>https://example.com/b</link>
+            <enclosure url="/photo.webp" type="image/webp"/></item>
+            <item><title>Three</title><link>https://example.com/c</link>
+            <description>&lt;img src="https://example.com/tracking-pixel.gif"&gt;
+            &lt;img src="https://example.com/real.jpg"&gt;</description></item>
+            </channel></rss>"""
+        val rows = FeedParser.parseFeed(xml.toByteArray(), source)
+        assertEquals("https://example.com/logo.png", rows[0].article.iconUrl)
+        assertEquals("https://example.com/big.jpg", rows[0].article.imageUrl)
+        assertEquals("https://example.com/photo.webp", rows[1].article.imageUrl)
+        assertEquals("https://example.com/real.jpg", rows[2].article.imageUrl)
+        assertTrue(rows.all { it.article.icon && it.article.image })
+    }
+
+    @Test fun faviconFallbackAndOpmlCategories() {
+        val xml = """<?xml version="1.0"?><feed xmlns="http://www.w3.org/2005/Atom">
+            <title>Site</title><entry><title>Post</title>
+            <link rel="alternate" href="https://example.com/p"/>
+            <link rel="enclosure" type="image/png" href="https://example.com/p.png"/>
+            </entry></feed>"""
+        val rows = FeedParser.parseFeed(xml.toByteArray(), source)
+        assertEquals("https://example.com/favicon.ico", rows[0].article.iconUrl)
+        assertEquals("https://example.com/p.png", rows[0].article.imageUrl)
+
+        val opml = """<?xml version="1.0"?><opml version="2.0"><body>
+            <outline text="Tecnología"><outline text="One" xmlUrl="https://one.example/feed"/></outline>
+            <outline text="Two" xmlUrl="https://two.example/feed"/>
+            </body></opml>"""
+        val sources = FeedParser.parseOpml(opml.toByteArray())
+        assertEquals("Tecnología", sources[0].category)
+        assertEquals("", sources[1].category)
+    }
+
+    @Test fun categoriesGroupSources() {
+        val settings = FeedScreenSettings(
+            sources = listOf(
+                FeedSource("A", "https://a.example/feed", "Noticias"),
+                FeedSource("B", "https://b.example/feed"),
+                FeedSource("C", "https://c.example/feed", "Juegos")),
+            categories = listOf("Tecnología"))
+        assertEquals(listOf("Juegos", "Noticias", "Tecnología"), settings.allCategories)
+        assertEquals(3, settings.sourcesIn(null).size)
+        assertEquals(listOf("B"), settings.sourcesIn("").map { it.name })
+        assertEquals(listOf("A"), settings.sourcesIn("Noticias").map { it.name })
     }
 
     @Test fun stripsHtml() {

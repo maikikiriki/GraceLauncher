@@ -15,22 +15,26 @@ internal data class FeedRow(val article: FeedArticle, val body: String?, val aut
 
 /** Only the last successful local snapshot. Keep articles out of backups and out of the settings export. */
 internal class FeedCache(context: Context) : SQLiteOpenHelper(
-    context, File(context.noBackupFilesDir, "feed-cache.db").absolutePath, null, 1,
+    context, File(context.noBackupFilesDir, "feed-cache.db").absolutePath, null, 2,
 ) {
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("""CREATE TABLE articles(
             _id INTEGER PRIMARY KEY, source TEXT, title TEXT, summary TEXT, published INTEGER, link TEXT,
             icon INTEGER, image INTEGER, media_version INTEGER, inline_images TEXT,
-            body TEXT, author TEXT, links TEXT, updated INTEGER)""")
+            body TEXT, author TEXT, links TEXT, updated INTEGER, image_url TEXT, icon_url TEXT)""")
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        db.execSQL("DROP TABLE IF EXISTS articles")
-        onCreate(db)
+        if (oldVersion < 2) {
+            // Keep the snapshot; old rows simply have no image/icon yet and
+            // the next refresh fills them in.
+            runCatching { db.execSQL("ALTER TABLE articles ADD COLUMN image_url TEXT") }
+            runCatching { db.execSQL("ALTER TABLE articles ADD COLUMN icon_url TEXT") }
+        }
     }
 
     fun index(): CachedFeed? = readableDatabase.rawQuery(
-        """SELECT _id,source,title,summary,published,link,icon,image,media_version,inline_images,updated
+        """SELECT _id,source,title,summary,published,link,icon,image,media_version,inline_images,updated,image_url,icon_url
             FROM articles ORDER BY published DESC,_id DESC LIMIT 100""", null,
     ).use { cursor ->
         if (!cursor.moveToFirst()) return@use null
@@ -57,6 +61,7 @@ internal class FeedCache(context: Context) : SQLiteOpenHelper(
                     "icon" to article.icon, "image" to article.image, "media_version" to article.mediaVersion,
                     "inline_images" to article.inlineImages?.joinToString(",") { "${it.id}:${it.position}" },
                     "body" to body, "author" to author, "links" to links, "updated" to updated,
+                    "image_url" to article.imageUrl, "icon_url" to article.iconUrl,
                 ))
             }
         }
@@ -86,6 +91,8 @@ internal fun Cursor.feedArticle(): FeedArticle {
         image = getInt(getColumnIndexOrThrow("image")) != 0,
         mediaVersion = field("media_version")?.toLongOrNull() ?: 0L,
         inlineImages = inline,
+        imageUrl = webLink(field("image_url")).orEmpty(),
+        iconUrl = webLink(field("icon_url")).orEmpty(),
     )
 }
 
