@@ -20,10 +20,16 @@ internal enum class DesktopLayout {
 
     companion object {
         fun resolve(window: DpSize, list: ListAppearance, homeEnabled: Boolean): DesktopLayout =
-            resolve(isWideWindow(window), list, homeEnabled)
+            resolve(isWideWindow(window), window.width > window.height, list, homeEnabled)
 
-        fun resolve(wide: Boolean, list: ListAppearance, homeEnabled: Boolean): DesktopLayout {
+        fun resolve(wide: Boolean, list: ListAppearance, homeEnabled: Boolean): DesktopLayout =
+            resolve(wide, false, list, homeEnabled)
+
+        fun resolve(wide: Boolean, landscape: Boolean, list: ListAppearance, homeEnabled: Boolean): DesktopLayout {
             if (!wide) return Compact
+            // Vista Launcher: an open foldable in landscape is one full-width
+            // screen (home, list, feed and widgets), not split panels.
+            if (landscape && list.fullWidthLandscape) return Compact
             if (!homeEnabled || list.dualColumnHome) return DualColumn
             return when (list.rightScreen) {
                 RightScreen.Widget -> HomeAndWidgets

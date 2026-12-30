@@ -1366,6 +1366,8 @@
     <string name="app_stack_show_dot">Mostrar el punto de notificación</string>
     <string name="app_stack_gestures">Gestos en las pilas de aplicaciones</string>
     <string name="app_stack_show_full_width">Mostrar el ancho completo</string>
+    <string name="settings_full_width_landscape">Pantalla completa en horizontal</string>
+    <string name="settings_full_width_landscape_summary">Con la pantalla ancha en apaisado, usa todo el ancho en una sola pantalla en vez de dividirla en dos</string>
     <string name="settings_dual_column_home">Mostrar las aplicaciones en dos columnas en la pantalla de inicio</string>
     <string name="settings_right_screen">Lado derecho de la pantalla</string>
     <string name="settings_groups">Carpetas y pila de aplicaciones</string>

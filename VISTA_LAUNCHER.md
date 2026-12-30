@@ -40,6 +40,19 @@ a todos los archivos).
 
 Acumulados en la rama sin compilar; se genera APK cuando Maik lo pida.
 
+- Pantalla completa en horizontal (Fold abierto apaisado): opción
+  «Pantalla completa en horizontal» en Ajustes › Tabletas y plegables,
+  activada por defecto también en copias antiguas. En ventana ancha
+  apaisada, inicio, lista, Feed y widgets usan una sola pantalla a todo
+  el ancho, sin panel partido ni doble columna; en vertical ancho se
+  mantiene el diseño partido (dos columnas / pantalla derecha), y al
+  desactivarla vuelve el partido también en horizontal. La vista previa
+  de disposición sigue la orientación. Limitaciones reales: la altura en
+  apaisado sigue siendo la que es, así que caben las filas que permite el
+  alto (se gana ancho, no alto); los ajustes conservan su panel de
+  navegación en pantallas anchas, que es navegación y no la pantalla de
+  inicio.
+
 - Símbolo «V» de Vista Launcher: icono adaptativo completo (foreground,
   background y monocromo), glifo interno (botón Vista, Acerca de, licencias
   y directorio de ajustes), SVG de diseño, todo con

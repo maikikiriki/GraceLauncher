@@ -99,6 +99,8 @@ data class ListAppearance(
     val appStack: AppStackAppearance = AppStackAppearance(),
     val dualColumnHome: Boolean = true,
     val rightScreen: RightScreen = RightScreen.Widget,
+    /** Vista Launcher: wide landscape (open foldable) uses one full-width screen instead of split panels. */
+    val fullWidthLandscape: Boolean = true,
 ) {
     val appNameText = ListTextAppearance(fontId, fontSize, fontColor)
     val effectiveHomeFontSize: Int get() = homeFontSize ?: fontSize
@@ -142,6 +144,7 @@ data class ListAppearance(
         put("appStack", safe.appStack.json())
         put("dualColumnHome", safe.dualColumnHome)
         put("rightScreen", safe.rightScreen.name)
+        put("fullWidthLandscape", safe.fullWidthLandscape)
         put("symbolHorizontalOffset", safe.symbolHorizontalOffset)
         put("hideSymbol", safe.hideSymbol)
         put("symbolText", safe.symbolText.json())
@@ -178,6 +181,7 @@ data class ListAppearance(
                 appStack = AppStackAppearance.decode(value.optJSONObject("appStack")),
                 dualColumnHome = value.optBoolean("dualColumnHome", true),
                 rightScreen = RightScreen.entries.firstOrNull { it.name == value.optString("rightScreen") } ?: RightScreen.Widget,
+                fullWidthLandscape = value.optBoolean("fullWidthLandscape", true),
                 symbolHorizontalOffset = value.optInt("symbolHorizontalOffset", 0),
                 hideSymbol = value.optBoolean("hideSymbol", false),
                 // Older lists used the name's font and color for section symbols and notification previews.

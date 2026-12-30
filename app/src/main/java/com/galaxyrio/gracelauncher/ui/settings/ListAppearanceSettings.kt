@@ -283,7 +283,7 @@ internal fun ListPreviewScaffold(uiState: LauncherUiState, list: ListAppearance,
     homePreview: Boolean = false, onBack: () -> Unit, controls: @Composable () -> Unit) = BoxWithConstraints(Modifier.fillMaxSize()) {
     // The settings directory can leave less than 600dp for a wide window's detail pane.
     val wide = LocalSettingsDetailPane.current || isWideWindow(DpSize(maxWidth, maxHeight))
-    val desktop = DesktopLayout.resolve(wide, list, uiState.settings.homeLayout.enabled)
+    val desktop = DesktopLayout.resolve(wide, maxWidth > maxHeight, list, uiState.settings.homeLayout.enabled)
     val previewList = if (wide) list.fitWidePreview(maxWidth) else list
     val preview = remember(showNotifications, desktop) { ListAppearancePreviewState(showNotifications) }
     val popupSettings = uiState.settings.shortcutsFolders

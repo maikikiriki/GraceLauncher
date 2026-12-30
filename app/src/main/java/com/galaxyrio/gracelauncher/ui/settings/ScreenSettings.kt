@@ -51,7 +51,7 @@ internal fun TabletsFoldablesSettings(uiState: LauncherUiState, actions: Launche
     val list = uiState.settings.listAppearance
     val selected = RightScreenChoice.entries.first { it.screen == list.rightScreen }
     var showChoices by rememberSaveable { mutableStateOf(false) }
-    if (showChoices && !list.dualColumnHome) {
+    if (showChoices && !list.fullWidthLandscape && !list.dualColumnHome) {
         SettingsSelectionDialog(
             title = stringResource(R.string.settings_right_screen), items = RightScreenChoice.entries,
             selectedItem = selected, tag = "right_screen", itemKey = { it.name },
@@ -68,16 +68,25 @@ internal fun TabletsFoldablesSettings(uiState: LauncherUiState, actions: Launche
     SettingsScaffold(stringResource(R.string.settings_tablets_foldables), "tablets_foldables_settings", onBack) { padding ->
         SettingsList(padding) {
             item { SettingsHeading(stringResource(R.string.home_layout_heading)) }
+            val layoutCount = if (list.fullWidthLandscape) 1 else if (list.dualColumnHome) 2 else 3
             item {
+                SettingsToggleItem(stringResource(R.string.settings_full_width_landscape),
+                    stringResource(R.string.settings_full_width_landscape_summary), list.fullWidthLandscape,
+                    0, layoutCount, "full_width_landscape",
+                    leading = { SettingsIcon(R.drawable.ms_splitscreen_landscape) }) { enabled ->
+                    actions.updateSettings { it.copy(listAppearance = it.listAppearance.copy(fullWidthLandscape = enabled)) }
+                }
+            }
+            if (!list.fullWidthLandscape) item {
                 SettingsToggleItem(stringResource(R.string.settings_dual_column_home), null, list.dualColumnHome,
-                    0, if (list.dualColumnHome) 1 else 2, "dual_column_home",
+                    1, layoutCount, "dual_column_home",
                     leading = { SettingsIcon(R.drawable.ms_splitscreen_landscape) }) { enabled ->
                     actions.updateSettings { it.copy(listAppearance = it.listAppearance.copy(dualColumnHome = enabled)) }
                 }
             }
-            if (!list.dualColumnHome) animatedSettingsItem("right_screen") {
+            if (!list.fullWidthLandscape && !list.dualColumnHome) animatedSettingsItem("right_screen") {
                 SettingsActionItem(stringResource(R.string.settings_right_screen), stringResource(selected.title),
-                    1, 2, "right_screen", leading = { SettingsIcon(R.drawable.ms_horizontal_align_right) }) { showChoices = true }
+                    2, layoutCount, "right_screen", leading = { SettingsIcon(R.drawable.ms_horizontal_align_right) }) { showChoices = true }
             }
             item { SettingsHeading(stringResource(R.string.desktop_screen_rotation)) }
             item {

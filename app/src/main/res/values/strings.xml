@@ -476,6 +476,8 @@
     <string name="settings_remember_screen_position">Remember screen position</string>
     <string name="settings_remember_screen_position_summary">Keep the last screen after unlocking or returning from an app. Back always restores your reading position in the feed.</string>
     <string name="settings_tablets_foldables">Tablets &amp; foldables</string>
+    <string name="settings_full_width_landscape">Full screen in landscape</string>
+    <string name="settings_full_width_landscape_summary">On a wide screen held sideways, use the whole width in one screen instead of splitting it in two</string>
     <string name="settings_dual_column_home">Show apps in two columns on the home screen</string>
     <string name="settings_right_screen">Right side of the screen</string>
     <string name="settings_lab">Lab</string>
