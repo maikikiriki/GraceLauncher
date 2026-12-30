@@ -572,7 +572,7 @@
     <string name="list_app_spacing">Espacio entre aplicaciones</string>
     <string name="list_home_side_padding">Márgenes laterales de inicio</string>
     <string name="list_home_font_size">Tamaño de letra en inicio</string>
-    <string name="list_side_padding">Márgenes laterales de la lista</string>
+    <string name="list_side_padding">Márgenes laterales</string>
     <string name="list_icon_name_gap">Espacio entre icono y nombre</string>
     <string name="list_font_color">Color de la fuente</string>
     <string name="list_color_default">Seguir el color de texto predeterminado</string>

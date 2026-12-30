@@ -122,6 +122,7 @@ import com.galaxyrio.gracelauncher.ui.components.favoriteUsageLabel
 import com.galaxyrio.gracelauncher.ui.components.FolderRow
 import com.galaxyrio.gracelauncher.ui.components.AppStack
 import com.galaxyrio.gracelauncher.ui.components.LauncherLayout
+import com.galaxyrio.gracelauncher.ui.components.LocalListAppearance
 import com.galaxyrio.gracelauncher.ui.components.horizontalPadding
 import com.galaxyrio.gracelauncher.ui.components.stableStatusBarInset
 import com.galaxyrio.gracelauncher.ui.components.desktopBottomInset
@@ -190,7 +191,7 @@ fun HomeScreen(
         homeRows(entries, dualColumn, favoriteFolders.values)
     }
     val rowKeys = rows.keys.toList()
-    val horizontalPadding = if (wideLayout) 0.dp else uiState.settings.listAppearance.horizontalPadding
+    val horizontalPadding = if (wideLayout) 0.dp else LocalListAppearance.current.horizontalPadding
     val media = uiState.homeMedia ?: if (uiState.settings.mediaPlayer && uiState.settings.mediaAlwaysVisible &&
         !uiState.isLoadingSettings && !uiState.settingsLoadFailed) NowPlaying(
         sessionId = IdleMediaSessionId, playerName = stringResource(R.string.settings_media_player),

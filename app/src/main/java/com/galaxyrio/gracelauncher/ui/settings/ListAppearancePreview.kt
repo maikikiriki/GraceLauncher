@@ -35,14 +35,14 @@ import com.galaxyrio.gracelauncher.ui.theme.rememberLauncherAppearance
 
 @Composable
 internal fun ListAppearancePreview(uiState: LauncherUiState, list: ListAppearance, iconSize: Int,
-    desktop: DesktopLayout, availableWidth: Dp, modifier: Modifier, popupState: ListAppearancePreviewState) {
+    desktop: DesktopLayout, availableWidth: Dp, modifier: Modifier, popupState: ListAppearancePreviewState, home: Boolean = false) {
     val appearance = rememberLauncherAppearance(uiState.textMode, uiState.themedIcons, iconSize, uiState.settings.iconDisplay)
     val content = rememberListAppearancePreviewContent(uiState, popupState)
     val sampleState = rememberListPreviewUiState(uiState, list, content)
     val gestures = rememberListPreviewGestures(sampleState, popupState)
     val popupSettings = sampleState.settings.shortcutsFolders
     val notifications = popupSettings.previewNotifications(content.notifications)
-    val showLabel = list.showNames(favorites = false)
+    val showLabel = list.showNames(favorites = home)
     val dualColumn = desktop.dualColumnDrawer
     val outer = desktop.outerMargin(availableWidth, list)
     val start = when (desktop) {
@@ -50,7 +50,7 @@ internal fun ListAppearancePreview(uiState: LauncherUiState, list: ListAppearanc
         DesktopLayout.HomeAndApps -> availableWidth / 2
         else -> outer
     }
-    val end = if (desktop.wide) outer else list.appListEndPadding
+    val end = when { desktop.wide -> outer; home -> list.horizontalPadding; else -> list.appListEndPadding }
     val heading = if (dualColumn) Modifier.fillMaxWidth() else Modifier
 
     @Composable
@@ -74,7 +74,7 @@ internal fun ListAppearancePreview(uiState: LauncherUiState, list: ListAppearanc
                 .clipToBounds().verticalScroll(rememberScrollState())
                 .padding(start = start, end = end),
         ) {
-            AppListSectionHeader("A", heading.testTag("list_preview_section"))
+            if (!home) AppListSectionHeader("A", heading.testTag("list_preview_section"))
             PreviewCells(first = {
                 LauncherAppRow(content.ordinaryApp, {}, {}, Modifier.testTag("list_preview_first_app"),
                     onSwipeRight = { popupState.openNotificationApp(content.ordinaryApp, it) },
@@ -84,7 +84,7 @@ internal fun ListAppearancePreview(uiState: LauncherUiState, list: ListAppearanc
                     onSwipeRight = { popupState.openNotificationApp(content.notificationApp, it) },
                     gestures = gestures, showLabel = showLabel, notifications = content.appNotifications)
             })
-            if (!popupState.showNotifications) {
+            if (!home && !popupState.showNotifications) {
                 val category = uiState.appCategories.firstOrNull { it.placement == CategoryPlacement.AppList }
                 AppListSectionHeader(category?.let { categoryLabel(it) } ?: stringResource(R.string.app_category_pinned),
                     heading.testTag("list_preview_category"), icon = when (category?.icon) {

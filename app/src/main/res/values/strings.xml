@@ -1015,7 +1015,7 @@
     <string name="list_app_spacing">App spacing</string>
     <string name="list_home_side_padding">Home side margins</string>
     <string name="list_home_font_size">Home font size</string>
-    <string name="list_side_padding">List side margins</string>
+    <string name="list_side_padding">Side margins</string>
     <string name="list_icon_name_gap">Icon and name spacing</string>
     <string name="list_font_color">Font color</string>
     <string name="list_color_default">Follow default font color</string>
