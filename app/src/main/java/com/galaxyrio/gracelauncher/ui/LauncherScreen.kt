@@ -733,6 +733,8 @@ internal fun LauncherScreen(
     // A gesture-only side page joins the pager for a direct visit. Remove it when
     // the user returns, so a disabled swipe never swallows drags on the other side.
     var settledPage by rememberSaveable { mutableStateOf(DesktopPage.Home) }
+    // Grace Maiki: do not compose/attach the widget screen until first visited.
+    var widgetScreenVisited by rememberSaveable { mutableStateOf(false) }
     var requestedPage by remember { mutableStateOf<DesktopPage?>(null) }
     val includeFeed = editingFeedHeight || (feedSettings.enabled &&
         (feedSettings.swipeToOpen || requestedPage == DesktopPage.Feed || settledPage == DesktopPage.Feed))
@@ -758,6 +760,11 @@ internal fun LauncherScreen(
             if (homePager.isScrollInProgress) null else homePager.layoutInfo.visiblePagesInfo
                 .firstOrNull { it.index == homePager.currentPage }?.key as? DesktopPage
         }.collect { if (it != null) settledPage = it }
+    }
+    LaunchedEffect(homePager.currentPage, pages, widgetsOnRight, editingWidgetHeight) {
+        if (widgetsOnRight || editingWidgetHeight || pages.getOrNull(homePager.currentPage) == DesktopPage.Widgets) {
+            widgetScreenVisited = true
+        }
     }
     LaunchedEffect(requestedPage, pages) {
         val target = requestedPage ?: return@LaunchedEffect
@@ -1540,6 +1547,8 @@ internal fun LauncherScreen(
                             onClick = { overlay = LauncherOverlay.SettingsDestination("WidgetScreen") },
                         ) { androidx.compose.material3.Text(stringResource(R.string.widget_screen_enable)) }
                     }
+                } else if (!widgetScreenVisited && page == DesktopPage.Widgets && !editingWidgetHeight) {
+                    Box(Modifier.weight(1f).fillMaxSize().padding(widgetMargins))
                 } else {
                     WidgetScreen(uiState, actions, statusBarHeight, bottomInset, editingWidgetScreen,
                         contentPadding = widgetMargins,
