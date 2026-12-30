@@ -1366,6 +1366,13 @@
     <string name="app_stack_show_dot">Mostrar el punto de notificación</string>
     <string name="app_stack_gestures">Gestos en las pilas de aplicaciones</string>
     <string name="app_stack_show_full_width">Mostrar el ancho completo</string>
+    <string name="app_stack_shape">Forma de la pastilla</string>
+    <string name="app_stack_corner">Redondez de las esquinas</string>
+    <string name="app_stack_text">Letra de la pastilla</string>
+    <string name="app_stack_text_color">Color de la letra</string>
+    <string name="app_stack_text_size">Tamaño de la letra</string>
+    <string name="app_stack_text_weight">Grosor de la letra</string>
+    <string name="app_stack_reset">Restablecer la pastilla</string>
     <string name="settings_full_width_landscape">Pantalla completa en horizontal</string>
     <string name="settings_full_width_landscape_summary">Con la pantalla ancha en apaisado, usa todo el ancho en una sola pantalla en vez de dividirla en dos</string>
     <string name="settings_dual_column_home">Mostrar las aplicaciones en dos columnas en la pantalla de inicio</string>

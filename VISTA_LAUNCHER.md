@@ -40,6 +40,16 @@ a todos los archivos).
 
 Acumulados en la rama sin compilar; se genera APK cuando Maik lo pida.
 
+- Pastillas personalizables: en Ajustes › Pila de aplicaciones, con vista
+  previa en vivo, color de fondo y transparencia (ya existían), forma
+  (redondez de esquinas 0-100 %, 100 % = pastilla actual, más bajo = más
+  cuadrada), letra de la pastilla (número de notificaciones y símbolos):
+  tipo de letra entre las de la app/sistema y las importadas, color,
+  tamaño 50-200 % y grosor 100-900, y «Restablecer la pastilla» para
+  volver a los valores por defecto. Defectos idénticos al aspecto actual,
+  así que al actualizar no cambia nada hasta tocarlo; se guarda en la
+  copia de seguridad con el resto de la apariencia de la lista.
+
 - Traducción automática del Feed al español: interruptor «Traducir al
   español» en Ajustes › Pantalla de feed, activado por defecto. Detecta el
   idioma de cada artículo y traduce título y resumen mostrados (también en

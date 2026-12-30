@@ -135,7 +135,9 @@ internal fun IconBadge(app: LauncherApp, badgeSize: Dp, modifier: Modifier = Mod
 @Composable
 fun AppIcon(app: LauncherApp, modifier: Modifier = Modifier, size: Dp = 38.dp, applyDisplaySize: Boolean = true,
     display: IconDisplaySettings = IconDisplaySettings(), notificationCount: Int = 0,
-    showNotificationCount: Boolean = LocalPopupGestureSettings.current.indicatorStyle.showCount) {
+    showNotificationCount: Boolean = LocalPopupGestureSettings.current.indicatorStyle.showCount,
+    badgeFontId: String? = null, badgeTextSizePercent: Int = 100, badgeTextWeight: Int = 400,
+    badgeTextColor: Color? = null) {
     val appearance = LocalLauncherAppearance.current
     val displaySize = size * if (applyDisplaySize) appearance.iconSize / 100f else 1f
     val style = display.style
@@ -153,7 +155,7 @@ fun AppIcon(app: LauncherApp, modifier: Modifier = Modifier, size: Dp = 38.dp, a
                 Box(Modifier.align(Alignment.Center).size(dotSize)) {
                     Box(Modifier.fillMaxSize().background(dotColor, display.dotOutlineShape()))
                     if (showBadge) IconBadge(app, (dotSize * 0.55f).coerceAtLeast(9.dp), Modifier.align(Alignment.BottomEnd))
-                    if (notificationCount > 0) NotificationDot(app, dotSize, notificationCount, Modifier.align(Alignment.TopEnd), showNotificationCount)
+                    if (notificationCount > 0) NotificationDot(app, dotSize, notificationCount, Modifier.align(Alignment.TopEnd), showNotificationCount, badgeFontId, badgeTextSizePercent, badgeTextWeight, badgeTextColor)
                 }
             }
             appearance.themedIcons && app.monochromeIcon != null -> {
@@ -199,7 +201,8 @@ fun AppIcon(app: LauncherApp, modifier: Modifier = Modifier, size: Dp = 38.dp, a
             IconBadge(app, displaySize * 0.42f, Modifier.align(Alignment.BottomEnd))
         }
         if (notificationCount > 0 && style == IconDisplayStyle.Full) NotificationDot(app, displaySize, notificationCount,
-            Modifier.align(Alignment.TopEnd), showNotificationCount)
+            Modifier.align(Alignment.TopEnd), showNotificationCount, badgeFontId, badgeTextSizePercent,
+            badgeTextWeight, badgeTextColor)
     }
 }
 

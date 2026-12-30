@@ -42,8 +42,10 @@ import com.galaxyrio.gracelauncher.data.*
 import com.galaxyrio.gracelauncher.ui.LauncherUiState
 import com.galaxyrio.gracelauncher.ui.theme.LocalLauncherAppearance
 import com.galaxyrio.gracelauncher.ui.theme.LocalWallpaperIsDark
+import com.galaxyrio.gracelauncher.ui.theme.resolvedFontColor
 
-internal fun appStackCornerRadius(iconSize: Dp) = iconSize / 2 + AppStackInset.dp
+internal fun appStackCornerRadius(iconSize: Dp, cornerPercent: Int = 100): Dp =
+    (iconSize / 2 + AppStackInset.dp) * (cornerPercent.coerceIn(0, 100) / 100f)
 
 @Composable
 internal fun AppStackAppearance.shadeColor(): Color = when (shade) {
@@ -76,7 +78,8 @@ internal fun AppStack(
     val gridManaged = surface == AppStackSurface.WidgetScreen
     val appearance = LocalLauncherAppearance.current
     val displayedIconSize = LauncherRowIconSize * (style.iconPercent(appearance.iconSize) / 100f)
-    val symbolColor = if (onWallpaper) appearance.text else LocalContentColor.current
+    val symbolColor = style.textColor?.let { resolvedFontColor(it, onWallpaper = onWallpaper) }
+        ?: if (onWallpaper) appearance.text else LocalContentColor.current
     val apps = uiState.stackApps(stack)
     val open = expansion.isOpen(surface, stack.key)
     val expandLabel = stringResource(if (open) R.string.app_stack_collapse else R.string.app_stack_expand)
@@ -124,7 +127,7 @@ internal fun AppStack(
         val width = if (compact) slotX(apps.lastIndex) + displayedIconSize + inset - start else maxWidth
         val height by animateDpAsState(appStackHeight(rows, displayedIconSize.value).dp,
             MaterialTheme.motionScheme.defaultSpatialSpec(), label = "stackHeight")
-        val shape = RoundedCornerShape(appStackCornerRadius(displayedIconSize))
+        val shape = RoundedCornerShape(appStackCornerRadius(displayedIconSize, style.cornerPercent))
         Box(Modifier.offset(x = start).width(width).height(height).then(rowInput).graphicsLayer { translationX = offset }
             .then(if (style.blurBackground) Modifier.notificationShadeBlur(shape, radius = style.blurRadius.dp) else Modifier)
             .clip(shape).background(style.shadeColor().copy(alpha = style.shadeOpacity / 100f))
@@ -164,7 +167,10 @@ internal fun AppStack(
                         bounds = it.boundsInWindow()
                         if (index == 0) anchor = bounds
                     }, size = displayedIconSize, applyDisplaySize = false, notificationCount = count,
-                        showNotificationCount = style.showCount)
+                        showNotificationCount = style.showCount,
+                        badgeFontId = style.textFontId, badgeTextSizePercent = style.textSizePercent,
+                        badgeTextWeight = style.textWeight,
+                        badgeTextColor = style.textColor?.let { resolvedFontColor(it, onWallpaper = onWallpaper) })
                     // Mask only the feedback, not the icon or its profile badges. The rendered
                     // bitmap preserves custom shapes and icon-pack silhouettes as well.
                     Box(Modifier.matchParentSize()
