@@ -122,3 +122,33 @@ Acumulados en la rama sin compilar; se genera APK cuando Maik lo pida.
   redistribuye). A verificar en dispositivo: arranque/permiso en el Fold,
   «pm clear --cache-only» en su versión de Android y congelar/descongelar
   una app de prueba.
+- Comandos de voz con IA en la nube (apagado por defecto): botón de micrófono
+  en inicio solo si se activa en Ajustes › Avanzado › Comandos de voz;
+  reconocimiento con SpeechRecognizer del sistema solo mientras el diálogo
+  escucha (permiso de micrófono al activar; nada en segundo plano).
+  IA BYOK compatible con API tipo OpenAI (URL base, modelo y clave propia;
+  clave en EncryptedSharedPreferences con Keystore, excluida de la copia de
+  Android y de la del launcher, nunca en registros ni mostrada tras
+  guardarla). La frase transcrita y los nombres de apps van al proveedor
+  elegido solo al usar la voz; HTTP solo para endpoints locales
+  autohospedados. Sin clave, reglas locales básicas ES/EN. La IA devuelve
+  una acción de lista cerrada en JSON validado (nunca texto libre):
+  fondo color/degradado/más claro/más oscuro/tiñe el último fondo puesto por
+  voz, abrir app, abrir app en ventana emergente, buscar en Search interno,
+  abrir ajustes, tema, Feed on/off e intervalo, animaciones, acciones
+  Shizuku y desinstalar. Desinstalar/congelar/borrar caché piden
+  confirmación en pantalla (y desinstalar además el diálogo del sistema).
+  Se muestra lo escuchado y el resultado; si no entiende o la IA falla
+  (timeout 25 s, cancelable), mensaje claro y nada cambia. Siguiente fase
+  no simulada: crear carpetas/recordatorios por voz y gesto configurable
+  más allá del botón.
+- Ventana emergente por voz («abre X en ventana emergente/flotante/en
+  pequeño»): ActivityOptions con launch bounds centrados (tamaño
+  configurable 40–95 % en ajustes de voz) y windowing mode freeform vía API
+  oculta donde el sistema lo permita. Limitaciones reales: Android solo
+  honra freeform si el fabricante lo habilita (Samsung: vista emergente con
+  Good Lock/One UI o «forzar redimensionado» en opciones de desarrollador;
+  en otros fabricantes puede ignorarse). Si no se permite y Shizuku está
+  activo, se intenta «am start --windowingMode 5» vía Shizuku; si tampoco,
+  se abre normal avisando en pantalla, nunca en silencio. A verificar en
+  el Fold plegado y desplegado.

@@ -1,0 +1,79 @@
+package com.galaxyrio.gracelauncher.platform.voice
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+
+/**
+ * BYOK OpenAI-compatible chat completions. Only the transcript and the app
+ * label list are sent, only when the user speaks a command, to the provider
+ * the user configured. The reply must be one JSON object from the closed
+ * action list; it is validated by [parseVoiceActionJson] before anything runs.
+ */
+object VoiceAiClient {
+    private const val SystemPrompt = """You convert a spoken launcher command (Spanish or English) into ONE JSON object, no prose, no markdown.
+Allowed actions:
+{"action":"set_wallpaper_color","color":"#RRGGBB"}
+{"action":"set_wallpaper_gradient","from":"#RRGGBB","to":"#RRGGBB"}
+{"action":"wallpaper_lighter"} {"action":"wallpaper_darker"}
+{"action":"wallpaper_tint","color":"#RRGGBB"}
+{"action":"open_app","app":"<exact app label from the list>"}
+{"action":"open_app_freeform","app":"<exact app label>"} for floating/popup/small window requests
+{"action":"search","query":"..."}
+{"action":"open_settings"}
+{"action":"set_theme","mode":"dark|light|system"}
+{"action":"set_feed","enabled":true|false,"interval_minutes":0|1|5|15|30|60|120|240|360|720|1440}
+{"action":"set_animations","enabled":true|false}
+{"action":"shizuku","operation":"force_stop|clear_cache|freeze|unfreeze","app":"<exact app label>"}
+{"action":"uninstall","app":"<exact app label>"}
+If nothing matches, reply {"action":"unknown"}."""
+
+    fun isAllowedBaseUrl(baseUrl: String): Boolean {
+        val url = runCatching { URL(baseUrl) }.getOrNull() ?: return false
+        if (url.protocol == "https") return true
+        // Plain HTTP only for a self-hosted endpoint on the local network.
+        val host = url.host.lowercase()
+        return url.protocol == "http" && (host == "localhost" || host.startsWith("192.168.") ||
+            host.startsWith("10.") || host.startsWith("172."))
+    }
+
+    suspend fun interpret(config: VoicePrefs.AiConfig, transcript: String, appLabels: List<String>): VoiceAction {
+        if (!config.isUsable || !isAllowedBaseUrl(config.baseUrl)) return VoiceAction.Unknown
+        val body = JSONObject().apply {
+            put("model", config.model)
+            put("temperature", 0)
+            put("messages", JSONArray().apply {
+                put(JSONObject().put("role", "system").put("content", SystemPrompt))
+                put(JSONObject().put("role", "user").put("content",
+                    "Apps: ${appLabels.take(200).joinToString(", ")}\nCommand: $transcript"))
+            })
+        }.toString()
+        val response = withContext(Dispatchers.IO) {
+            val connection = (URL(config.baseUrl.trimEnd('/') + "/chat/completions")
+                .openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                connectTimeout = 10_000
+                readTimeout = 20_000
+                doOutput = true
+                setRequestProperty("Content-Type", "application/json")
+                setRequestProperty("Authorization", "Bearer ${config.apiKey}")
+            }
+            try {
+                connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+                val stream = if (connection.responseCode in 200..299) connection.inputStream
+                    else connection.errorStream
+                stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+            } finally {
+                connection.disconnect()
+            }
+        }
+        val content = runCatching {
+            JSONObject(response).getJSONArray("choices").getJSONObject(0)
+                .getJSONObject("message").getString("content")
+        }.getOrNull() ?: return VoiceAction.Unknown
+        return parseVoiceActionJson(content)
+    }
+}

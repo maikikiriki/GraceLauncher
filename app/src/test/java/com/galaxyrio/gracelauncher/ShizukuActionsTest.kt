@@ -37,5 +37,8 @@ class ShizukuActionsTest {
         assertEquals(listOf("pm", "enable", "--user", "0", "com.example.app"),
             ShizukuAppAction.Unfreeze.command("com.example.app"))
         assertNull(ShizukuAppAction.Freeze.command("com.example; reboot"))
+        assertEquals(listOf("am", "start", "--windowingMode", "5", "-n", "com.example.app/.Main"),
+            ShizukuAppAction.LaunchFreeform.command("com.example.app/.Main"))
+        assertNull(ShizukuAppAction.LaunchFreeform.command("com.example.app/.Main; reboot"))
     }
 }

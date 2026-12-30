@@ -23,6 +23,13 @@ import com.galaxyrio.gracelauncher.data.PopupAnimationStyle
 import com.galaxyrio.gracelauncher.platform.restartAfterRestore
 import com.galaxyrio.gracelauncher.platform.shizuku.ShizukuStatus
 import com.galaxyrio.gracelauncher.platform.shizuku.VistaShizuku
+import com.galaxyrio.gracelauncher.platform.voice.VoicePrefs
+import android.Manifest
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import rikka.shizuku.Shizuku
 import com.galaxyrio.gracelauncher.ui.LauncherActions
 import com.galaxyrio.gracelauncher.ui.LauncherUiState
@@ -76,6 +83,77 @@ internal fun AdvancedSettings(onBack: () -> Unit,
                             SettingsActionItem(stringResource(R.string.shizuku_request_permission), null, 0, 1,
                                 "shizuku_request_permission") { VistaShizuku.requestPermission() }
                         }
+                    }
+                }
+            }
+            item { SettingsHeading(stringResource(R.string.voice_title)) }
+            item {
+                val context = LocalContext.current
+                var voiceEnabled by remember { mutableStateOf(VoicePrefs.isEnabled(context)) }
+                val micLauncher = rememberLauncherForActivityResult(
+                    ActivityResultContracts.RequestPermission()) { }
+                var baseUrl by remember { mutableStateOf(VoicePrefs.aiConfig(context).baseUrl) }
+                var model by remember { mutableStateOf(VoicePrefs.aiConfig(context).model) }
+                var apiKey by remember { mutableStateOf("") }
+                var keySaved by remember { mutableStateOf(VoicePrefs.hasApiKey(context)) }
+                var freeformPercent by remember {
+                    mutableStateOf(VoicePrefs.freeformPercent(context).toFloat())
+                }
+                Column {
+                    SettingsToggleItem(stringResource(R.string.voice_title),
+                        stringResource(R.string.voice_summary), voiceEnabled, 0, 1, "voice_enabled") { value ->
+                        VoicePrefs.setEnabled(context, value)
+                        voiceEnabled = value
+                        if (value) micLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                    }
+                    if (voiceEnabled) {
+                        Text(stringResource(R.string.voice_ai_summary),
+                            Modifier.padding(start = 4.dp, top = 8.dp),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Spacer(Modifier.height(8.dp))
+                        OutlinedTextField(baseUrl, { baseUrl = it },
+                            label = { Text(stringResource(R.string.voice_base_url)) },
+                            singleLine = true, modifier = Modifier.fillMaxWidth().testTag("voice_base_url"))
+                        Spacer(Modifier.height(8.dp))
+                        OutlinedTextField(model, { model = it },
+                            label = { Text(stringResource(R.string.voice_model)) },
+                            singleLine = true, modifier = Modifier.fillMaxWidth().testTag("voice_model"))
+                        Spacer(Modifier.height(8.dp))
+                        OutlinedTextField(apiKey, { apiKey = it },
+                            label = {
+                                Text(stringResource(if (keySaved) R.string.voice_api_key_saved
+                                    else R.string.voice_api_key))
+                            },
+                            singleLine = true,
+                            visualTransformation = PasswordVisualTransformation(),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                            modifier = Modifier.fillMaxWidth().testTag("voice_api_key"))
+                        Spacer(Modifier.height(8.dp))
+                        Row {
+                            Button(onClick = {
+                                VoicePrefs.saveAiConfig(context, baseUrl, model, apiKey)
+                                if (apiKey.isNotBlank()) keySaved = true
+                                apiKey = ""
+                            }, modifier = Modifier.testTag("voice_save")) {
+                                Text(stringResource(R.string.voice_save))
+                            }
+                            if (keySaved) {
+                                Spacer(Modifier.width(8.dp))
+                                TextButton(onClick = {
+                                    VoicePrefs.clearApiKey(context); keySaved = false
+                                }) { Text(stringResource(R.string.voice_clear_key)) }
+                            }
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Text(stringResource(R.string.voice_freeform_size, freeformPercent.toInt()),
+                            style = MaterialTheme.typography.bodyMedium)
+                        Slider(freeformPercent, { freeformPercent = it },
+                            valueRange = 40f..95f, steps = 10,
+                            onValueChangeFinished = {
+                                VoicePrefs.setFreeformPercent(context, freeformPercent.toInt())
+                            },
+                            modifier = Modifier.testTag("voice_freeform_size"))
                     }
                 }
             }

@@ -1,0 +1,58 @@
+package com.galaxyrio.gracelauncher
+
+import com.galaxyrio.gracelauncher.data.ThemeMode
+import com.galaxyrio.gracelauncher.platform.shizuku.ShizukuAppAction
+import com.galaxyrio.gracelauncher.platform.voice.VoiceAction
+import com.galaxyrio.gracelauncher.platform.voice.parseLocalVoiceCommand
+import com.galaxyrio.gracelauncher.platform.voice.parseVoiceActionJson
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class VoiceActionsTest {
+    @Test fun aiJsonClosedList() {
+        assertEquals(VoiceAction.OpenApp("WhatsApp"),
+            parseVoiceActionJson("""{"action":"open_app","app":"WhatsApp"}"""))
+        assertEquals(VoiceAction.OpenAppFreeform("WhatsApp"),
+            parseVoiceActionJson("""{"action":"open_app_freeform","app":"WhatsApp"}"""))
+        assertEquals(VoiceAction.SetWallpaperGradient("#112233", "#445566"),
+            parseVoiceActionJson("""{"action":"set_wallpaper_gradient","from":"#112233","to":"#445566"}"""))
+        assertEquals(VoiceAction.SetTheme(ThemeMode.Dark),
+            parseVoiceActionJson("""{"action":"set_theme","mode":"dark"}"""))
+        assertEquals(VoiceAction.SetFeed(true, 30),
+            parseVoiceActionJson("""{"action":"set_feed","enabled":true,"interval_minutes":30}"""))
+        assertEquals(VoiceAction.Shizuku(ShizukuAppAction.Freeze, "TikTok"),
+            parseVoiceActionJson("""{"action":"shizuku","operation":"freeze","app":"TikTok"}"""))
+    }
+
+    @Test fun aiJsonRejectsOutsideListAndBadValues() {
+        assertEquals(VoiceAction.Unknown, parseVoiceActionJson("""{"action":"run_shell","cmd":"rm -rf /"}"""))
+        assertEquals(VoiceAction.Unknown, parseVoiceActionJson("""{"action":"set_wallpaper_color","color":"blue"}"""))
+        assertEquals(VoiceAction.Unknown, parseVoiceActionJson("""{"action":"set_feed","interval_minutes":7}"""))
+        assertEquals(VoiceAction.Unknown, parseVoiceActionJson("not json"))
+        assertEquals(VoiceAction.Unknown, parseVoiceActionJson("""{"action":"open_app"}"""))
+    }
+
+    @Test fun localRulesSpanish() {
+        assertEquals(VoiceAction.OpenApp("whatsapp"), parseLocalVoiceCommand("Abre WhatsApp"))
+        assertEquals(VoiceAction.OpenAppFreeform("whatsapp"),
+            parseLocalVoiceCommand("abre WhatsApp en ventana emergente"))
+        assertEquals(VoiceAction.OpenAppFreeform("whatsapp"),
+            parseLocalVoiceCommand("abre WhatsApp en pequeño"))
+        assertEquals(VoiceAction.SetTheme(ThemeMode.Dark), parseLocalVoiceCommand("pon el tema oscuro"))
+        assertEquals(VoiceAction.SetWallpaperColor("#1565C0"), parseLocalVoiceCommand("fondo azul"))
+        assertEquals(VoiceAction.WallpaperDarker, parseLocalVoiceCommand("fondo más oscuro"))
+        assertEquals(VoiceAction.SetFeed(null, 30), parseLocalVoiceCommand("feed cada 30 minutos"))
+        assertEquals(VoiceAction.SetFeed(false, null), parseLocalVoiceCommand("desactiva el feed"))
+        assertEquals(VoiceAction.Uninstall("tiktok"), parseLocalVoiceCommand("desinstala TikTok"))
+        assertEquals(VoiceAction.Shizuku(ShizukuAppAction.Freeze, "tiktok"),
+            parseLocalVoiceCommand("congela TikTok"))
+        assertEquals(VoiceAction.Unknown, parseLocalVoiceCommand("cuéntame un chiste"))
+    }
+
+    @Test fun destructiveActionsNeedConfirmation() {
+        assertTrue(VoiceAction.Uninstall("x").needsConfirmation)
+        assertTrue(VoiceAction.Shizuku(ShizukuAppAction.Freeze, "x").needsConfirmation)
+        assertTrue(VoiceAction.Shizuku(ShizukuAppAction.ClearCache, "x").needsConfirmation)
+    }
+}

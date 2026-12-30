@@ -169,9 +169,11 @@ import com.galaxyrio.gracelauncher.ui.settings.LocalSettingsSystemBarBackground
 import com.galaxyrio.gracelauncher.ui.settings.SettingsSystemBarBackground
 import com.galaxyrio.gracelauncher.ui.theme.LocalWallpaperFontColor
 import com.galaxyrio.gracelauncher.ui.overlays.LauncherOverlay
+import com.galaxyrio.gracelauncher.ui.voice.VoiceCommandButton
 import kotlinx.coroutines.CompletableDeferred
 import com.galaxyrio.gracelauncher.ui.overlays.DismissNotificationsDialog
-import com.galaxyrio.gracelauncher.ui.overlays.LauncherOverlays
+import com.galaxyrio.gracelauncher.ui.overlays.LauncherOverlay
+import com.galaxyrio.gracelauncher.ui.voice.VoiceCommandButtons
 import com.galaxyrio.gracelauncher.ui.theme.GraceLauncherTheme
 import com.galaxyrio.gracelauncher.ui.theme.LocalLauncherAppearance
 import com.galaxyrio.gracelauncher.ui.theme.LocalFontShadowEnabled
@@ -1726,6 +1728,20 @@ internal fun LauncherScreen(
           searchEnterAlpha = searchAlpha, searchQuery = searchQuery,
           searchTransition = searchTransition,
         )
+      }
+      if (!drawerOpen && overlay == null && !editingHeight && !editingWidgetScreen && !editingHomeContent) {
+          VoiceCommandButton(
+              uiState = uiState, actions = screenActions,
+              onOpenApp = { app -> launchApp(app, null) },
+              onOpenSettings = { overlay = LauncherOverlay.Settings },
+              onSearch = { query ->
+                  searchQuery.edit { replace(0, length, query) }
+                  overlay = LauncherOverlay.Search
+              },
+              modifier = Modifier.align(Alignment.BottomEnd)
+                  .windowInsetsPadding(WindowInsets.safeDrawing)
+                  .padding(end = 20.dp, bottom = 96.dp),
+          )
       }
       if (systemActionAccess) GraceSystemAccessDialog { systemActionAccess = false }
       buttonTransition?.let { GraceButtonTransitionOverlay(it) }

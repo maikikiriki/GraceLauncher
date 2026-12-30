@@ -12,6 +12,9 @@
          only for the sources the user configures and the search options the
          user explicitly enables. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Voice commands only: requested when the user enables them, and the
+         microphone is used only while the voice button dialog is listening. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- Built-in file search (MediaStore). Requested only when the user
          turns file search on; no all-files access. -->
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
@@ -43,6 +46,9 @@
         <provider android:authorities="org.tasks.api" />
         <package android:name="org.tasks" />
         <package android:name="org.breezyweather" />
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />

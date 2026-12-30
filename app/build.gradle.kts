@@ -106,6 +106,8 @@ dependencies {
     // Optional Shizuku app actions (off by default; MIT API).
     implementation(libs.shizuku.api)
     implementation(libs.shizuku.provider)
+    // Encrypted storage for the user's own voice-AI API key (Keystore).
+    implementation(libs.androidx.security.crypto)
     ksp(libs.androidx.room.compiler)
     testImplementation(libs.junit)
     androidTestImplementation(platform(libs.androidx.compose.bom))

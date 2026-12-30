@@ -2,10 +2,17 @@ package com.galaxyrio.gracelauncher.platform.shizuku
 
 /** The only actions Vista Launcher can ask Shizuku to run. */
 enum class ShizukuAppAction {
-    ForceStop, ClearCache, Freeze, Unfreeze;
+    ForceStop, ClearCache, Freeze, Unfreeze, LaunchFreeform;
 
     /** Fixed argv for this action; never a shell string from the UI. */
     fun command(packageName: String): List<String>? {
+        if (this == LaunchFreeform) {
+            // packageName carries a flattened component "pkg/class".
+            val parts = packageName.split("/")
+            if (parts.size != 2 || !isValidPackageName(parts[0]) ||
+                !Regex("^[a-zA-Z][a-zA-Z0-9_.]*$").matches(parts[1])) return null
+            return listOf("am", "start", "--windowingMode", "5", "-n", packageName)
+        }
         if (!isValidPackageName(packageName)) return null
         return when (this) {
             ForceStop -> listOf("am", "force-stop", packageName)
