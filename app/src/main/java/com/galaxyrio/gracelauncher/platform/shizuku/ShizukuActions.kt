@@ -19,6 +19,8 @@ enum class ShizukuAppAction {
             ClearCache -> listOf("pm", "clear", "--cache-only", packageName)
             Freeze -> listOf("pm", "disable-user", "--user", "0", packageName)
             Unfreeze -> listOf("pm", "enable", "--user", "0", packageName)
+            // Handled above; present so the when stays exhaustive.
+            LaunchFreeform -> null
         }
     }
 

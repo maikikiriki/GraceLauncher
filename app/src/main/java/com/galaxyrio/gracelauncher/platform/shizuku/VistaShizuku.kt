@@ -52,7 +52,12 @@ object VistaShizuku {
 
     /** Returns the command exit code, or null when Shizuku is not usable. */
     suspend fun run(context: Context, action: ShizukuAppAction, packageName: String): Int? {
-        if (status(context) != ShizukuStatus.Active || !isValidPackageName(packageName)) return null
+        // LaunchFreeform carries a flattened component "pkg/class", which
+        // command() validates; the other actions carry a plain package name.
+        val validTarget = if (action == ShizukuAppAction.LaunchFreeform) {
+            action.command(packageName) != null
+        } else isValidPackageName(packageName)
+        if (status(context) != ShizukuStatus.Active || !validTarget) return null
         val args = Shizuku.UserServiceArgs(
             ComponentName(context.packageName, VistaShizukuService::class.java.name),
         ).daemon(false).processNameSuffix("shizuku").version(1).tag("vista-shizuku-actions")

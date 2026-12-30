@@ -162,9 +162,10 @@ fun parseLocalVoiceCommand(raw: String): VoiceAction {
     val text = normalizeVoiceText(raw)
     if (text.isEmpty()) return VoiceAction.Unknown
     fun after(vararg prefixes: String): String? =
-        prefixes.firstOrNull { text.startsWith("$it ") }?.let { text.removePrefix(it).trim() }
-            ?.removePrefix("la app ").removePrefix("la aplicacion ")?.trim()
-            ?.takeIf { it.isNotEmpty() }
+        prefixes.firstOrNull { text.startsWith("$it ") }?.let {
+            text.removePrefix(it).trim()
+                .removePrefix("la app ").removePrefix("la aplicacion ").trim()
+        }?.takeIf { it.isNotEmpty() }
 
     after("desinstala", "uninstall")?.let { return VoiceAction.Uninstall(it) }
     after("congela", "freeze")?.let { return VoiceAction.Shizuku(ShizukuAppAction.Freeze, it) }

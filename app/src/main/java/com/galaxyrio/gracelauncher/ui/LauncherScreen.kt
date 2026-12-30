@@ -172,8 +172,7 @@ import com.galaxyrio.gracelauncher.ui.overlays.LauncherOverlay
 import com.galaxyrio.gracelauncher.ui.voice.VoiceCommandButton
 import kotlinx.coroutines.CompletableDeferred
 import com.galaxyrio.gracelauncher.ui.overlays.DismissNotificationsDialog
-import com.galaxyrio.gracelauncher.ui.overlays.LauncherOverlay
-import com.galaxyrio.gracelauncher.ui.voice.VoiceCommandButtons
+import com.galaxyrio.gracelauncher.ui.overlays.LauncherOverlays
 import com.galaxyrio.gracelauncher.ui.theme.GraceLauncherTheme
 import com.galaxyrio.gracelauncher.ui.theme.LocalLauncherAppearance
 import com.galaxyrio.gracelauncher.ui.theme.LocalFontShadowEnabled
@@ -1732,7 +1731,7 @@ internal fun LauncherScreen(
       if (!drawerOpen && overlay == null && !editingHeight && !editingWidgetScreen && !editingHomeContent) {
           VoiceCommandButton(
               uiState = uiState, actions = screenActions,
-              onOpenApp = { app -> launchApp(app, null) },
+              onOpenApp = onLaunchApp,
               onOpenSettings = { overlay = LauncherOverlay.Settings },
               onSearch = { query ->
                   searchQuery.edit { replace(0, length, query) }
