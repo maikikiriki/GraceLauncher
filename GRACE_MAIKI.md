@@ -65,3 +65,8 @@ Acumulados en la rama sin compilar; se genera APK cuando Maik lo pida.
   siguiente si Maik la quiere). Ajustes antiguos se leen de forma tolerante:
   la opción de nube guardada se ignora y las sugerencias quedan apagadas
   salvo que estuvieran activadas expresamente en el ajuste nuevo.
+- Área de gestos regulable: con «Reducir zona de gesto» activado, deslizador
+  «Extender la zona de gesto tras el nombre» (0–100 % del espacio restante
+  de la fila; defecto 0 % = icono+nombre como antes, 100 % = fila completa),
+  con vista previa en ajustes. Solo inicio, como la reducción actual; las
+  filas con notificaciones siguen respondiendo a todo el ancho.

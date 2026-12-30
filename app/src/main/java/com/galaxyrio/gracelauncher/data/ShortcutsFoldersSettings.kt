@@ -90,6 +90,8 @@ data class ShortcutsFoldersSettings(
     val appStackGestures: Map<PopupGesture, PopupGestureActions> = mapOf(
         PopupGesture.SwipeLeft to swipeLeft, PopupGesture.SwipeRight to swipeRight),
     val reduceGestureArea: Boolean = false,
+    /** Extra gesture width past icon+name, as a percentage of the remaining row. 0 = icon+name only, 100 = full row. */
+    val gestureAreaExtensionPercent: Int = 0,
 ) {
     fun gesture(gesture: PopupGesture, scope: PopupGestureScope = PopupGestureScope.List): PopupGestureActions = when (scope) {
         PopupGestureScope.InsidePopup -> insideGestures[gesture] ?: DefaultInsideGestures.getValue(gesture)
@@ -136,6 +138,7 @@ data class ShortcutsFoldersSettings(
             PopupGestureScope.AppStack.gestures.forEach { put(it.id, gesture(it, PopupGestureScope.AppStack).json()) }
         })
         .put("reduceGestureArea", reduceGestureArea)
+        .put("gestureAreaExtensionPercent", gestureAreaExtensionPercent.coerceIn(0, 100))
         .put("notificationActions", notificationActions)
         .put("notificationDirectReply", notificationDirectReply)
         .put("notificationSuggestedReplies", notificationSuggestedReplies)
@@ -171,6 +174,7 @@ data class ShortcutsFoldersSettings(
                     PopupGesture.SwipeLeft to PopupGestureActions.decode(stack?.optJSONArray("swipeLeft"), left),
                     PopupGesture.SwipeRight to PopupGestureActions.decode(stack?.optJSONArray("swipeRight"), right)),
                 reduceGestureArea = json.optBoolean("reduceGestureArea", false),
+                gestureAreaExtensionPercent = json.optInt("gestureAreaExtensionPercent", 0).coerceIn(0, 100),
                 insideGestures = if (inside == null) PopupGestureActions.legacyInsideGestures(left, right,
                     json.optBoolean("notificationSwipeRightDismiss", true))
                 else PopupGesture.entries.associateWith { gesture ->

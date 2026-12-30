@@ -394,8 +394,12 @@ private fun LauncherRow(
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     fun inSwipeArea(x: Float): Boolean {
         if (!reduced) return true
-        val fromStart = if (rtl) (rowCoordinates?.size?.width ?: return true) - x else x
-        return fromStart <= fixedWidth + (labelWidth?.floatValue ?: 0f)
+        val rowWidth = rowCoordinates?.size?.width?.toFloat() ?: return true
+        val fromStart = if (rtl) rowWidth - x else x
+        val base = fixedWidth + (labelWidth?.floatValue ?: 0f)
+        val extension = (rowWidth - base).coerceAtLeast(0f) *
+            gestureActions.gestureAreaExtensionPercent.coerceIn(0, 100) / 100f
+        return fromStart <= base + extension
     }
     val frameSize = scaledIconSize + AppStackInset.dp * 2
     val outlineRadius = popupSettings.indicatorStyle.outlineRadiusDp?.takeIf { NotificationIndicator.Outline in notificationIndicators }?.dp
@@ -674,4 +678,5 @@ data class AppRowGestures(
     val resolveGesture: ((LauncherApp, PopupGesture, AppNotification?) -> PopupGestureAction?)? = null,
     val onGesture: ((LauncherApp, PopupGesture, Rect, AppNotification?) -> Unit)? = null,
     val reduceGestureArea: Boolean = false,
+    val gestureAreaExtensionPercent: Int = 0,
 )
