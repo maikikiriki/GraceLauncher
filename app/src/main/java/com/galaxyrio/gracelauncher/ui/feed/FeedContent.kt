@@ -54,7 +54,8 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
 private data class Index(val articles: List<FeedArticle>?, val updated: Long, val failed: Boolean = false,
-    val failures: List<FeedSourceFailure> = emptyList(), val totalSources: Int = 0)
+    val failures: List<FeedSourceFailure> = emptyList(), val totalSources: Int = 0,
+    val corrections: List<Pair<String, String>> = emptyList())
 
 @Composable
 internal fun FeedContent(
@@ -100,10 +101,18 @@ internal fun FeedContent(
             refreshing = true
             val fresh = context.refreshBuiltInFeed(settings.sources)
             refreshing = false
+            if (fresh.corrections.isNotEmpty()) onUpdateFeed {
+                val fixed = fresh.corrections.toMap()
+                copy(sources = sources.map { source ->
+                    fixed[source.url]?.let { source.copy(url = it) } ?: source }
+                    .distinctBy { it.url })
+            }
             value = if (fresh.articles == null) Index(value?.articles?.takeIf { it.isNotEmpty() },
-                    value?.updated ?: 0L, failed = true, failures = fresh.failures, totalSources = fresh.totalSources)
+                    value?.updated ?: 0L, failed = true, failures = fresh.failures,
+                    totalSources = fresh.totalSources, corrections = fresh.corrections)
                 else Index(fresh.articles, System.currentTimeMillis(),
-                    failures = fresh.failures, totalSources = fresh.totalSources)
+                    failures = fresh.failures, totalSources = fresh.totalSources,
+                    corrections = fresh.corrections)
         }
     }
     val current = index
@@ -174,6 +183,13 @@ internal fun FeedContent(
                     }
                 }
                 else -> {
+                    if (current.corrections.isNotEmpty()) item(key = "feed_corrections") {
+                        Text(stringResource(R.string.feed_source_corrected,
+                            current.corrections.joinToString(", ") { it.second }),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(vertical = 4.dp))
+                    }
                     if (current.failures.isNotEmpty()) item(key = "feed_failures") {
                         Text(stringResource(R.string.feed_failures_title,
                             current.failures.size, current.totalSources),

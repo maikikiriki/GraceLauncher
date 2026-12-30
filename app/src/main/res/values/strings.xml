@@ -1158,8 +1158,11 @@
     <string name="feed_source_edit">Edit source</string>
     <string name="feed_source_name">Name (optional)</string>
     <string name="feed_source_url">Feed URL</string>
-    <string name="feed_source_url_hint">Paste the RSS or Atom address of a site, for example https://example.com/feed.xml</string>
-    <string name="feed_source_url_error">Enter a valid http or https address.</string>
+    <string name="feed_source_url_hint">Paste a feed address or just the website, for example example.com. Vista Launcher finds the feed for you.</string>
+    <string name="feed_source_url_error">Enter a valid web address.</string>
+    <string name="feed_resolving">Looking for the feed…</string>
+    <string name="feed_resolve_failed">No working feed was found at that address. Check it and try again; nothing was saved.</string>
+    <string name="feed_source_corrected">Feed address corrected to %1$s</string>
     <string name="feed_source_delete">Delete %1$s</string>
     <string name="feed_source_category">Category (optional)</string>
     <string name="feed_source_category_hint">Group this source, for example News, Games or Technology. Leave it empty for no category.</string>

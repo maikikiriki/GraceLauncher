@@ -47,6 +47,8 @@ internal data class FeedRefresh(
     val articles: List<FeedArticle>?,
     val failures: List<FeedSourceFailure> = emptyList(),
     val totalSources: Int = 0,
+    /** Saved sources whose address was repaired: old URL to working URL. */
+    val corrections: List<Pair<String, String>> = emptyList(),
 )
 
 /**
@@ -83,14 +85,32 @@ internal suspend fun Context.refreshBuiltInFeed(sources: List<FeedSource>): Feed
                 }
             }.awaitAll()
         }
+        // Repair saved sources that fail: find the feed they mean, use its
+        // articles now and report the corrected address so settings can
+        // store it. Working sources are never touched; at most five
+        // repairs per refresh keep it bounded.
+        val corrections = mutableListOf<Pair<String, String>>()
+        val repairedRows = mutableListOf<FeedRow>()
+        val repairedNames = mutableSetOf<String>()
+        val failedSources = clean.filter { source ->
+            results[clean.indexOf(source)].second != null }
+        for (source in failedSources.take(5)) {
+            val resolution = runCatching { resolveFeedUrl(source.url, source.name) }.getOrNull()
+            if (resolution is FeedResolution.Found) {
+                repairedRows += resolution.rows
+                repairedNames += source.name
+                if (resolution.url != source.url) corrections += source.url to resolution.url
+            }
+        }
         val failures = results.mapNotNull { it.second }
-        val rows = results.mapNotNull { it.first }.flatten()
+            .filterNot { it.source in repairedNames }
+        val rows = (results.mapNotNull { it.first }.flatten() + repairedRows)
             .distinctBy { it.article.id }
             .sortedWith(compareByDescending<FeedRow> { it.article.published }.thenByDescending { it.article.id })
             .take(100)
-        if (rows.isEmpty()) return@withContext FeedRefresh(null, failures, clean.size)
+        if (rows.isEmpty()) return@withContext FeedRefresh(null, failures, clean.size, corrections)
         runCatching { FeedCache(this@refreshBuiltInFeed).use { it.replace(rows) } }
-        FeedRefresh(rows.map { it.article }, failures, clean.size)
+        FeedRefresh(rows.map { it.article }, failures, clean.size, corrections)
     }
 
 internal data class ArticleLink(val start: Int, val end: Int, val url: String)

@@ -24,7 +24,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.galaxyrio.gracelauncher.R
 import com.galaxyrio.gracelauncher.data.FeedParser
+import com.galaxyrio.gracelauncher.data.FeedResolution
 import com.galaxyrio.gracelauncher.data.FeedSource
+import com.galaxyrio.gracelauncher.data.normalizeFeedInput
+import com.galaxyrio.gracelauncher.data.resolveFeedUrl
 import com.galaxyrio.gracelauncher.ui.LauncherActions
 import com.galaxyrio.gracelauncher.ui.LauncherUiState
 import kotlinx.coroutines.Dispatchers
@@ -121,7 +124,36 @@ internal fun FeedSourceDialog(initial: FeedSource?, categories: List<String> = e
     var name by rememberSaveable { mutableStateOf(initial?.name.orEmpty()) }
     var url by rememberSaveable { mutableStateOf(initial?.url.orEmpty()) }
     var category by rememberSaveable { mutableStateOf(initial?.category.orEmpty()) }
-    val candidate = remember(name, url, category) { FeedSource(name, url, category).normalized() }
+    var resolving by rememberSaveable { mutableStateOf(false) }
+    var resolveFailed by rememberSaveable { mutableStateOf(false) }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val correctedMessage = stringResource(R.string.feed_source_corrected)
+    // A website address, one without scheme, or an old http link is fine:
+    // on save we find and validate the real feed behind it.
+    val candidate = remember(name, url, category) {
+        normalizeFeedInput(url)?.let { FeedSource(name, it, category).normalized() }
+    }
+    fun saveResolved() {
+        val base = candidate ?: return
+        if (resolving) return
+        resolving = true
+        resolveFailed = false
+        scope.launch {
+            val resolution = withContext(Dispatchers.IO) { resolveFeedUrl(url, name) }
+            resolving = false
+            when (resolution) {
+                is FeedResolution.Found -> {
+                    if (resolution.corrected) Toast.makeText(context,
+                        correctedMessage.format(resolution.url), Toast.LENGTH_LONG).show()
+                    onSave(base.copy(
+                        name = name.trim().ifEmpty { resolution.title.ifEmpty { base.name } },
+                        url = resolution.url))
+                }
+                FeedResolution.NotFound -> resolveFailed = true
+            }
+        }
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(if (initial == null) R.string.feed_source_add else R.string.feed_source_edit)) },
@@ -132,22 +164,25 @@ internal fun FeedSourceDialog(initial: FeedSource?, categories: List<String> = e
                     label = { Text(stringResource(R.string.feed_source_name)) },
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                     modifier = Modifier.fillMaxWidth().testTag("feed_source_name"))
-                OutlinedTextField(url, onValueChange = { url = it.take(2048) }, singleLine = true,
+                OutlinedTextField(url, onValueChange = { url = it.take(2048); resolveFailed = false }, singleLine = true,
                     label = { Text(stringResource(R.string.feed_source_url)) },
                     placeholder = { Text("https://example.com/feed.xml") },
                     supportingText = {
-                        Text(stringResource(
-                            if (url.isNotBlank() && candidate == null) R.string.feed_source_url_error
-                            else R.string.feed_source_url_hint))
+                        Text(stringResource(when {
+                            resolving -> R.string.feed_resolving
+                            resolveFailed -> R.string.feed_resolve_failed
+                            url.isNotBlank() && candidate == null -> R.string.feed_source_url_error
+                            else -> R.string.feed_source_url_hint
+                        }))
                     },
-                    isError = url.isNotBlank() && candidate == null,
+                    isError = resolveFailed || (url.isNotBlank() && candidate == null),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next),
                     modifier = Modifier.fillMaxWidth().testTag("feed_source_url"))
                 OutlinedTextField(category, onValueChange = { category = it.take(60) }, singleLine = true,
                     label = { Text(stringResource(R.string.feed_source_category)) },
                     supportingText = { Text(stringResource(R.string.feed_source_category_hint)) },
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { candidate?.let(onSave) }),
+                    keyboardActions = KeyboardActions(onDone = { saveResolved() }),
                     modifier = Modifier.fillMaxWidth().testTag("feed_source_category"))
                 if (categories.isNotEmpty()) FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -161,9 +196,9 @@ internal fun FeedSourceDialog(initial: FeedSource?, categories: List<String> = e
             }
         },
         confirmButton = {
-            TextButton(onClick = { candidate?.let(onSave) }, enabled = candidate != null,
+            TextButton(onClick = { saveResolved() }, enabled = candidate != null && !resolving,
                 modifier = Modifier.testTag("feed_source_save")) {
-                Text(stringResource(R.string.save))
+                Text(stringResource(if (resolving) R.string.feed_resolving else R.string.save))
             }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.settings_cancel)) } },

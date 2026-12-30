@@ -1511,8 +1511,11 @@
     <string name="feed_source_edit">Editar fuente</string>
     <string name="feed_source_name">Nombre (opcional)</string>
     <string name="feed_source_url">URL del feed</string>
-    <string name="feed_source_url_hint">Pega la dirección RSS o Atom de un sitio, por ejemplo https://ejemplo.com/feed.xml</string>
-    <string name="feed_source_url_error">Escribe una dirección http o https válida.</string>
+    <string name="feed_source_url_hint">Pega la dirección del feed o solo la web, por ejemplo ejemplo.com. Vista Launcher busca el feed por ti.</string>
+    <string name="feed_source_url_error">Escribe una dirección web válida.</string>
+    <string name="feed_resolving">Buscando el feed…</string>
+    <string name="feed_resolve_failed">No se encontró ningún feed que funcione en esa dirección. Revísala e inténtalo otra vez; no se ha guardado nada.</string>
+    <string name="feed_source_corrected">Dirección del feed corregida a %1$s</string>
     <string name="feed_source_delete">Eliminar %1$s</string>
     <string name="feed_source_category">Categoría (opcional)</string>
     <string name="feed_source_category_hint">Agrupa esta fuente, por ejemplo Noticias, Juegos o Tecnología. Déjala vacía para no tener categoría.</string>

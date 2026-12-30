@@ -40,6 +40,20 @@ a todos los archivos).
 
 Acumulados en la rama sin compilar; se genera APK cuando Maik lo pida.
 
+- Resolvedor de URL del Feed: al añadir o editar una fuente se puede pegar
+  la web tal cual, sin esquema o con http antiguo; se normaliza, se prueba
+  la dirección, si es una página se busca el feed que declara
+  (RSS/Atom/JSON Feed, este último ahora también se lee) y las rutas
+  habituales (/feed, /rss.xml, /atom.xml, WordPress ?feed=rss2, Blogger…),
+  validando cada candidato parseándolo con entradas, no basta un 200. Si
+  hay uno claro se guarda la URL corregida y se avisa en español; si hay
+  varios se elige el que tiene título; si ninguno funciona, error claro
+  en español, se conserva lo escrito y no se guarda nada. Las fuentes
+  guardadas que fallen al actualizar se reparan igual (máx. cinco por
+  actualización, las que funcionan no se tocan) y la dirección corregida
+  queda guardada con aviso en el Feed. Límites: 16 candidatos, 45 s,
+  tamaños y redirecciones acotados, solo http/https.
+
 - Posición y separación de las pastillas: en el mismo ajuste, deslizador
   «Subir o bajar» (-96 a 96 dp, defecto 0 = sitio actual) y «Separación»
   (0-48 dp extra alrededor del bloque y entre filas al expandir, defecto

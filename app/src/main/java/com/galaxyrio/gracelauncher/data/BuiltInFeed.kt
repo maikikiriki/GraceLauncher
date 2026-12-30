@@ -62,7 +62,19 @@ internal object FeedParser {
         return ""
     }
 
+    fun feedTitle(bytes: ByteArray): String {
+        val text = String(bytes, Charsets.UTF_8).trimStart()
+        if (text.startsWith("{")) return runCatching {
+            org.json.JSONObject(text).optString("title").trim()
+        }.getOrDefault("")
+        val root = runCatching { document(bytes) }.getOrNull() ?: return ""
+        val channel = root.children("channel").firstOrNull()
+        return stripHtml(channel?.childText("title") ?: root.childText("title")).take(200)
+    }
+
     fun parseFeed(bytes: ByteArray, source: FeedSource): List<FeedRow> {
+        val text = String(bytes, Charsets.UTF_8).trimStart()
+        if (text.startsWith("{")) return parseJsonFeed(text, source)
         val root = document(bytes)
         val channel = root.children("channel").firstOrNull()
         val items = when (root.localName ?: root.nodeName) {
@@ -91,6 +103,35 @@ internal object FeedParser {
                 imageUrl = imageUrl, iconUrl = iconUrl,
             )
             FeedRow(article, body.ifEmpty { summary }.ifEmpty { null }, author, "")
+        }
+    }
+
+    /** JSON Feed 1.x: title, items with url, summary/content and date. */
+    private fun parseJsonFeed(text: String, source: FeedSource): List<FeedRow> {
+        val root = org.json.JSONObject(text)
+        if (!root.optString("version").contains("jsonfeed", ignoreCase = true) &&
+            !root.has("items")) return emptyList()
+        val items = root.optJSONArray("items") ?: return emptyList()
+        val iconUrl = webLink(root.optString("favicon").ifEmpty { root.optString("icon") }).orEmpty()
+        return (0 until minOf(items.length(), 50)).mapNotNull { index ->
+            val item = items.optJSONObject(index) ?: return@mapNotNull null
+            val title = stripHtml(item.optString("title")).take(1024)
+            val link = webLink(item.optString("url").ifEmpty { item.optString("external_url") }).orEmpty()
+            if (title.isEmpty() && link.isEmpty()) return@mapNotNull null
+            val body = stripHtml(item.optString("content_text")
+                .ifEmpty { item.optString("content_html") }).take(32_000)
+            val summary = stripHtml(item.optString("summary")).ifEmpty { body }.take(512)
+            val imageUrl = webLink(item.optString("image")).orEmpty()
+            val article = FeedArticle(
+                id = stableId(source.url, link.ifEmpty { title }),
+                source = source.name, title = title.ifEmpty { link }, summary = summary,
+                published = parseDate(item.optString("date_published")
+                    .ifEmpty { item.optString("date_modified") }),
+                link = link, icon = iconUrl.isNotEmpty(), image = imageUrl.isNotEmpty(),
+                imageUrl = imageUrl, iconUrl = iconUrl,
+            )
+            FeedRow(article, body.ifEmpty { summary }.ifEmpty { null },
+                stripHtml(item.optJSONObject("author")?.optString("name").orEmpty()).take(512), "")
         }
     }
 
@@ -256,11 +297,14 @@ internal object FeedParser {
 /** Why a source failed, so the UI can say the real cause instead of swallowing it. */
 internal enum class FeedFailureReason { Http, Timeout, Cleartext, TooLarge, Parse, Empty, Network }
 internal data class FeedSourceFailure(val source: String, val reason: FeedFailureReason, val httpCode: Int = 0)
-internal class DownloadResult(val bytes: ByteArray?, val reason: FeedFailureReason?, val httpCode: Int = 0)
+internal class DownloadResult(val bytes: ByteArray?, val reason: FeedFailureReason?, val httpCode: Int = 0,
+    val finalUrl: String = "")
 
 /** Bounded download: only http(s), 5 MB cap, short timeouts, no cookies. */
-internal fun downloadFeed(url: String): DownloadResult =
-    downloadBytesResult(url, "application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9, */*;q=0.5")
+internal fun downloadFeed(url: String, connectMs: Int = 10_000, readMs: Int = 20_000,
+    maxBytes: Int = 5 * 1024 * 1024): DownloadResult =
+    downloadBytesResult(url, "application/rss+xml, application/atom+xml, application/feed+json, " +
+        "application/json, application/xml, text/xml;q=0.9, */*;q=0.5", maxBytes, connectMs, readMs)
 
 internal fun downloadBytes(url: String, accept: String, maxBytes: Int = 5 * 1024 * 1024): ByteArray? =
     downloadBytesResult(url, accept, maxBytes).bytes
@@ -271,12 +315,13 @@ internal fun downloadBytes(url: String, accept: String, maxBytes: Int = 5 * 1024
  * used to fail silently twice over. Try the https upgrade first, follow
  * redirects by hand across protocols, and report the exact failure.
  */
-internal fun downloadBytesResult(url: String, accept: String, maxBytes: Int = 5 * 1024 * 1024): DownloadResult {
+internal fun downloadBytesResult(url: String, accept: String, maxBytes: Int = 5 * 1024 * 1024,
+    connectMs: Int = 10_000, readMs: Int = 20_000): DownloadResult {
     val target = webLink(url) ?: return DownloadResult(null, FeedFailureReason.Network)
     val candidates = feedCandidates(target)
     var last = DownloadResult(null, FeedFailureReason.Network)
     for (candidate in candidates) {
-        last = downloadOnce(candidate, accept, maxBytes)
+        last = downloadOnce(candidate, accept, maxBytes, connectMs, readMs)
         if (last.bytes != null) return last
     }
     return last
@@ -287,14 +332,15 @@ internal fun feedCandidates(url: String): List<String> =
     if (url.startsWith("http://", ignoreCase = true))
         listOf("https://" + url.substring(7), url) else listOf(url)
 
-private fun downloadOnce(start: String, accept: String, maxBytes: Int): DownloadResult {
+private fun downloadOnce(start: String, accept: String, maxBytes: Int,
+    connectMs: Int = 10_000, readMs: Int = 20_000): DownloadResult {
     var current = start
     repeat(6) {
         val connection = runCatching { URL(current).openConnection() as HttpURLConnection }.getOrNull()
             ?: return DownloadResult(null, FeedFailureReason.Network)
         try {
-            connection.connectTimeout = 10_000
-            connection.readTimeout = 20_000
+            connection.connectTimeout = connectMs
+            connection.readTimeout = readMs
             connection.instanceFollowRedirects = false
             // Some publishers reject unknown agents outright (403); identify as a
             // browser-compatible reader, still naming the app.
@@ -326,7 +372,7 @@ private fun downloadOnce(start: String, accept: String, maxBytes: Int): Download
                         return DownloadResult(null, FeedFailureReason.TooLarge)
                     output.write(buffer, 0, count)
                 }
-                return DownloadResult(output.toByteArray(), null)
+                return DownloadResult(output.toByteArray(), null, finalUrl = current)
             }
         } catch (e: java.net.SocketTimeoutException) {
             return DownloadResult(null, FeedFailureReason.Timeout)
