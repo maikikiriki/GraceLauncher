@@ -72,6 +72,10 @@ data class ListAppearance(
     /** Grace Maiki: null inherits the shared list value (migration-safe). */
     val homeFontSize: Int? = null,
     val homeSidePadding: Int? = null,
+    /** Grace Maiki: which home blocks follow homeSidePadding; the rest keep the list margin. */
+    val homeMarginMovesClock: Boolean = true,
+    val homeMarginMovesWidgets: Boolean = true,
+    val homeMarginMovesApps: Boolean = true,
     val names: AppNameVisibility = AppNameVisibility.Both,
     val leftAlphabet: Boolean = true,
     /** null keeps the automatic, contrast-aware primary tint. */
@@ -124,6 +128,9 @@ data class ListAppearance(
         put("fontId", safe.fontId ?: JSONObject.NULL); put("fontSize", safe.fontSize)
         put("fontColor", safe.fontColor?.json())
         put("homeFontSize", safe.homeFontSize ?: JSONObject.NULL); put("homeSidePadding", safe.homeSidePadding ?: JSONObject.NULL)
+        put("homeMarginMovesClock", safe.homeMarginMovesClock)
+        put("homeMarginMovesWidgets", safe.homeMarginMovesWidgets)
+        put("homeMarginMovesApps", safe.homeMarginMovesApps)
         put("wallpaperDimColor", safe.wallpaperDimColor?.json())
         put("wallpaperEffectsOnHome", safe.wallpaperEffectsOnHome)
         put("alphabet", safe.alphabet.json())
@@ -155,6 +162,9 @@ data class ListAppearance(
                 iconNameGap = value.optInt("iconNameGap", 20), fontSize = names.size, fontId = names.fontId, fontColor = names.color,
                 homeFontSize = if (value.isNull("homeFontSize")) null else value.optInt("homeFontSize"),
                 homeSidePadding = if (value.isNull("homeSidePadding")) null else value.optInt("homeSidePadding"),
+                homeMarginMovesClock = value.optBoolean("homeMarginMovesClock", true),
+                homeMarginMovesWidgets = value.optBoolean("homeMarginMovesWidgets", true),
+                homeMarginMovesApps = value.optBoolean("homeMarginMovesApps", true),
                 wallpaperDimColor = IconColor.decode(value.optJSONObject("wallpaperDimColor")),
                 wallpaperEffectsOnHome = value.optBoolean("wallpaperEffectsOnHome", false),
                 alphabet = AlphabetAppearance.decode(value.optJSONObject("alphabet")),

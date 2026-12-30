@@ -191,7 +191,17 @@ fun HomeScreen(
         homeRows(entries, dualColumn, favoriteFolders.values)
     }
     val rowKeys = rows.keys.toList()
-    val horizontalPadding = if (wideLayout) 0.dp else LocalListAppearance.current.horizontalPadding
+    val homeAppearance = LocalListAppearance.current
+    val horizontalPadding = if (wideLayout) 0.dp else homeAppearance.horizontalPadding
+    // Blocks that do not follow the home margin keep the shared list margin.
+    val listHorizontalPadding = uiState.settings.listAppearance.horizontalPadding
+    fun blockPadding(movesWithHomeMargin: Boolean): Dp = when {
+        wideLayout -> 0.dp
+        movesWithHomeMargin -> homeAppearance.horizontalPadding
+        else -> listHorizontalPadding
+    }
+    fun blockOffset(movesWithHomeMargin: Boolean): Dp =
+        if (wideLayout && !movesWithHomeMargin) (listHorizontalPadding - homeAppearance.horizontalPadding) * 2 else 0.dp
     val media = uiState.homeMedia ?: if (uiState.settings.mediaPlayer && uiState.settings.mediaAlwaysVisible &&
         !uiState.isLoadingSettings && !uiState.settingsLoadFailed) NowPlaying(
         sessionId = IdleMediaSessionId, playerName = stringResource(R.string.settings_media_player),
@@ -368,12 +378,22 @@ fun HomeScreen(
                 val grace = GraceWidget.fromKey(entry.key)
                 val widget = drafts[entry.key] ?: entry.widget
                 val app = uiState.findItem(entry.key)
+                val entryFolder = app?.folderId?.let(favoriteFolders::get)
+                val movesWithHomeMargin = when {
+                    grace == GraceWidget.ClockCalendar -> homeAppearance.homeMarginMovesClock
+                    grace == GraceWidget.Media || widget != null ||
+                        entryFolder?.isWidgetStack == true || entryFolder?.isAppStack == true ->
+                        homeAppearance.homeMarginMovesWidgets
+                    app != null -> homeAppearance.homeMarginMovesApps
+                    else -> true
+                }
                 var coordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
                 val currentStart by rememberUpdatedState(startDrag)
                 val currentDrag by rememberUpdatedState(drag)
                 Box(cell
                     // Keep the scroll viewport full-width; only ordinary rows reserve list gutters.
-                    .padding(horizontal = if (widget?.widgetFullWidth == true) 0.dp else horizontalPadding)
+                    .padding(horizontal = if (widget?.widgetFullWidth == true) 0.dp else blockPadding(movesWithHomeMargin))
+                    .offset(x = if (widget?.widgetFullWidth == true) 0.dp else blockOffset(movesWithHomeMargin))
                     .onGloballyPositioned { coordinates = it }
                     .testTag("home_item:${entry.key}")
                     .pointerInput(grace, inputEnabled, homeLayout.editingLocked) {

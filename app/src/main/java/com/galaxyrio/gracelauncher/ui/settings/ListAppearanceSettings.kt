@@ -125,7 +125,7 @@ internal fun ListAppearanceSettings(uiState: LauncherUiState, actions: LauncherA
             onSelect = { id -> change { list -> target.update(list) { it.copy(fontId = id) } }; fontTarget = null },
             onManage = { fontTarget = null; onManageFonts() }, onDismiss = { fontTarget = null }, tag = "${target.tag}_font_picker")
     }
-    ListPreviewScaffold(uiState, if (tab == ListAppearanceTab.Home) draft.forHome() else draft, iconSize, showNotifications = false, homePreview = tab == ListAppearanceTab.Home,
+    ListPreviewScaffold(uiState, draft, iconSize, showNotifications = false, homePreview = tab == ListAppearanceTab.Home,
         onBack = { if (colorTarget != null) closeColor() else onBack() }) {
         SharedTransitionLayout(Modifier.fillMaxSize()) {
             AnimatedContent(colorTarget, modifier = Modifier.fillMaxSize(),
@@ -163,26 +163,49 @@ internal fun ListAppearanceSettings(uiState: LauncherUiState, actions: LauncherA
                     }
                     item("layout_heading") { SettingsHeading(stringResource(R.string.list_layout_heading)) }
                     item("icon_size") {
-                        DesignerSegment(0, 4, "list_icon_size") {
+                        DesignerSegment(0, if (tab == ListAppearanceTab.Home) 7 else 4, "list_icon_size") {
                             Text(stringResource(R.string.icon_designer_icon_size_title))
                             DesignerSlider(stringResource(R.string.icon_designer_icon_size), iconSize.toFloat(), 100f, IconDesign.IconSizeRange.sliderRange,
                                 enabled, "list_icon_size_slider", onFinished = { saveSize(it.roundToInt()) }) { iconSize = it.roundToInt() }
                         }
                     }
                     item("app_spacing") {
-                        ListSpacingSlider(stringResource(R.string.list_app_spacing), draft.appSpacing, 16, 0..64, 1, 4, "list_app_spacing",
+                        ListSpacingSlider(stringResource(R.string.list_app_spacing), draft.appSpacing, 16, 0..64, 1,
+                            if (tab == ListAppearanceTab.Home) 7 else 4, "list_app_spacing",
                             { draft = draft.copy(appSpacing = it) }) { value -> change { it.copy(appSpacing = value) } }
                     }
                     item("side_padding_" + tab.name) {
                         if (tab == ListAppearanceTab.Home) ListSpacingSlider(stringResource(R.string.list_side_padding),
-                            draft.effectiveHomeSidePadding, 44, ListAppearance.SidePaddingRange, 2, 4, "list_home_side_padding",
+                            draft.effectiveHomeSidePadding, 44, ListAppearance.SidePaddingRange, 2, 7, "list_home_side_padding",
                             { draft = draft.copy(homeSidePadding = it) }) { value -> change { it.copy(homeSidePadding = value) } }
                         else ListSpacingSlider(stringResource(R.string.list_side_padding), draft.sidePadding, 44,
                             ListAppearance.SidePaddingRange, 2, 4, "list_side_padding",
                             { draft = draft.copy(sidePadding = it) }) { value -> change { it.copy(sidePadding = value) } }
                     }
+                    if (tab == ListAppearanceTab.Home) {
+                        item("home_margin_move_clock") {
+                            SettingsToggleItem(stringResource(R.string.list_home_margin_move_clock), null,
+                                draft.homeMarginMovesClock, 3, 7, "list_home_margin_move_clock", enabled = enabled) { value ->
+                                change { it.copy(homeMarginMovesClock = value) }
+                            }
+                        }
+                        item("home_margin_move_widgets") {
+                            SettingsToggleItem(stringResource(R.string.list_home_margin_move_widgets), null,
+                                draft.homeMarginMovesWidgets, 4, 7, "list_home_margin_move_widgets", enabled = enabled) { value ->
+                                change { it.copy(homeMarginMovesWidgets = value) }
+                            }
+                        }
+                        item("home_margin_move_apps") {
+                            SettingsToggleItem(stringResource(R.string.list_home_margin_move_apps), null,
+                                draft.homeMarginMovesApps, 5, 7, "list_home_margin_move_apps", enabled = enabled) { value ->
+                                change { it.copy(homeMarginMovesApps = value) }
+                            }
+                        }
+                    }
                     item("icon_gap") {
-                        ListSpacingSlider(stringResource(R.string.list_icon_name_gap), draft.iconNameGap, 20, 0..64, 3, 4, "list_icon_name_gap",
+                        ListSpacingSlider(stringResource(R.string.list_icon_name_gap), draft.iconNameGap, 20, 0..64,
+                            if (tab == ListAppearanceTab.Home) 6 else 3,
+                            if (tab == ListAppearanceTab.Home) 7 else 4, "list_icon_name_gap",
                             { draft = draft.copy(iconNameGap = it) }) { value -> change { it.copy(iconNameGap = value) } }
                     }
                     item("symbol_heading") { SettingsHeading(stringResource(R.string.list_symbol_heading)) }
@@ -248,7 +271,9 @@ private fun ListAppearance.fitWidePreview(width: Dp): ListAppearance {
     val minColumn = breakpoint / 2 - maxMargin
     val fraction = ((width / 2 - minColumn) / maxMargin).coerceIn(0f, 1f)
     val inset = LauncherLayout.ContentInset + horizontalPadding * fraction
-    return copy(sidePadding = inset.value.roundToInt())
+    val homeInset = LauncherLayout.ContentInset +
+        (effectiveHomeSidePadding.dp - LauncherLayout.ContentInset).coerceAtLeast(0.dp) * fraction
+    return copy(sidePadding = inset.value.roundToInt(), homeSidePadding = homeInset.value.roundToInt())
 }
 
 @Composable

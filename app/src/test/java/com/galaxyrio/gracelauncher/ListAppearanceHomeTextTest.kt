@@ -21,6 +21,17 @@ class ListAppearanceHomeTextTest {
         assertEquals(24, split.forHome().sidePadding)
     }
 
+    @Test fun homeMarginMovesEverythingByDefault() {
+        val legacy = ListAppearance()
+        assertEquals(true, legacy.homeMarginMovesClock)
+        assertEquals(true, legacy.homeMarginMovesWidgets)
+        assertEquals(true, legacy.homeMarginMovesApps)
+        val selective = legacy.copy(homeMarginMovesClock = false, homeMarginMovesApps = false)
+        assertEquals(false, selective.homeMarginMovesClock)
+        assertEquals(true, selective.homeMarginMovesWidgets)
+        assertEquals(false, selective.homeMarginMovesApps)
+    }
+
     @Test fun homeOverridesAreClamped() {
         val clamped = ListAppearance(homeFontSize = 99, homeSidePadding = 1).normalized()
         assertEquals(32, clamped.homeFontSize)
