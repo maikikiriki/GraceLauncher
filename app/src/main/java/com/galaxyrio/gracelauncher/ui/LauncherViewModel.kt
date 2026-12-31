@@ -466,6 +466,14 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     private var pendingScheduleRead: ScheduleReadRequest? = null
     private var schedulePollingJob: Job? = null
     private var calendarForeground = false
+    // Catalog work is foreground-only: package/profile/date signals that
+    // arrive with the screen off or another app in front only mark the
+    // catalog dirty. The rebuild (and its icon decoding) happens on the
+    // next resume, coalesced by a short debounce while already visible.
+    private var foreground = false
+    private var catalogDirty = false
+    private var catalogDebounceJob: Job? = null
+    private var lastCatalogSignal: Pair<CatalogInputs, String>? = null
     private var calendarHomeVisible = false
     private var calendarHomeRefreshPending = false
     private var weatherLoadJob: Job? = null
@@ -478,9 +486,30 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     private var retryIconPacksAfter = 0L
     private val dateReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
-            refreshApps()
+            // CONFIGURATION/WALLPAPER/TIME broadcasts whose catalog inputs
+            // (density, night mode, locale, day, theme seed) did not change
+            // must not rebuild the whole catalog. A real change marks it
+            // dirty; the rebuild waits for the foreground.
+            val signal = catalogInputs() to startupCacheKey()
+            if (signal != lastCatalogSignal) {
+                lastCatalogSignal = signal
+                styledShortcuts.evictAll()
+                catalogRefresh.invalidate()
+                markCatalogDirty()
+            }
             // Reapply system temperature preferences and date/time interpretation to cached pushes.
             if (_uiState.value.settings.weatherConnection.mode == WeatherConnectionMode.Gadgetbridge) refreshWeather()
+        }
+    }
+
+    /** Coalesce bursts of package/profile changes into one foreground rebuild. */
+    private fun markCatalogDirty() {
+        catalogDirty = true
+        if (!foreground) return
+        catalogDebounceJob?.cancel()
+        catalogDebounceJob = viewModelScope.launch {
+            delay(3_000)
+            if (foreground && catalogDirty) refreshOnResume()
         }
     }
 
@@ -495,7 +524,9 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             appRepository.revision.collect {
                 styledShortcuts.evictAll()
                 refreshWeather(force = false)
-                refreshOnResume()
+                // Never rebuild the catalog with the screen off: mark dirty
+                // and rebuild on resume (debounced while visible).
+                markCatalogDirty()
             }
         }
         viewModelScope.launch {
@@ -696,7 +727,8 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         styledShortcuts.evictAll()
         if (_uiState.value.appLoadFailed) appRepository.invalidateAll()
         catalogRefresh.invalidate()
-        refreshOnResume()
+        lastCatalogSignal = catalogInputs() to startupCacheKey()
+        if (foreground) refreshOnResume() else catalogDirty = true
     }
 
     fun refreshProfiles() {
@@ -705,6 +737,10 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun refreshOnResume() {
+        foreground = true
+        catalogDirty = false
+        catalogDebounceJob?.cancel()
+        lastCatalogSignal = catalogInputs() to startupCacheKey()
         refreshUsage()
         mediaRepository.refresh()
         refreshWeather(force = false)
@@ -854,11 +890,15 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     }
 
     private fun refreshCatalog() {
+        if (!foreground) { catalogDirty = true; return }
         if (!itemsReady || _uiState.value.isLoadingSettings || _uiState.value.settingsLoadFailed) return
         if (appLoadJob?.isActive == true || catalogRefresh.pending(catalogInputs()) == null) return
         appLoadJob = viewModelScope.launch {
             // Resumes share this job. A change during IO queues one pass for the latest inputs.
             while (true) {
+                // A pass already running finishes; no new pass starts in the
+                // background. The pending revision rebuilds on resume.
+                if (!foreground) { catalogDirty = true; break }
                 val request = catalogRefresh.start(catalogInputs()) ?: break
                 val iconSettings = _uiState.value.settings
                 val snapshot = itemsSnapshot
@@ -994,6 +1034,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     }
 
     private fun refreshPrivateApps() {
+        if (!foreground) { catalogDirty = true; return }
         privateAppLoadJob?.cancel()
         val state = _uiState.value
         val snapshot = itemsSnapshot
@@ -1138,6 +1179,8 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun setCalendarForeground(active: Boolean) {
+        foreground = active
+        if (active && catalogDirty) refreshOnResume()
         if (calendarForeground == active) return
         calendarForeground = active
         updateCalendarRefreshPolicy()
@@ -1446,6 +1489,14 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                     presentationOnly = true)
             }
             searchIndex.invalidate({ it.packageName == packageName && (it.user ?: personalUser) == user })
+            // Fine-grained invalidation above covers search/popups. Only a
+            // saved shortcut row of this package needs the catalog, and
+            // even then the rebuild is dirty-marked, not run in background.
+            if (itemsSnapshot.shortcuts.any { it.packageName == packageName }) {
+                styledShortcuts.evictAll()
+                catalogRefresh.invalidate()
+                markCatalogDirty()
+            }
         }
     }
 

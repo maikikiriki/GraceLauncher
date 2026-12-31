@@ -122,8 +122,15 @@ internal class LauncherAppCache(context: Context) {
         withContext(Dispatchers.IO) {
             bestEffort(Unit) {
                 val coroutine = currentCoroutineContext()
+                val cacheableApps = apps.filter(::cacheable).distinctBy(LauncherApp::key)
+                // Rebuilding the catalog with identical entries used to
+                // re-encode every icon as PNG/base64 and rewrite the file.
+                // The signature covers every encoded field plus the icon
+                // pixels, so an unchanged preview costs one hash pass.
+                val signature = signature(key, cacheableApps, entryKeys)
+                if (signature == lastSavedSignature && file.baseFile.exists()) return@bestEffort
                 val entries = JSONArray()
-                apps.filter(::cacheable).distinctBy(LauncherApp::key).forEach { app ->
+                cacheableApps.forEach { app ->
                     coroutine.ensureActive()
                     bestEffort<JSONObject?>(null) { encode(app).put("entryKey", entryKeys[app.key].orEmpty()) }
                         ?.let(entries::put)
@@ -140,6 +147,7 @@ internal class LauncherAppCache(context: Context) {
                         stream.write(bytes)
                         coroutine.ensureActive()
                         file.finishWrite(stream)
+                        lastSavedSignature = signature
                     } catch (error: Exception) {
                         file.failWrite(stream)
                         throw error
@@ -147,6 +155,50 @@ internal class LauncherAppCache(context: Context) {
                 }
             }
         }
+    }
+
+    /** FNV-1a over everything [encode] writes, including icon pixels. */
+    private fun signature(key: String, apps: List<LauncherApp>, entryKeys: Map<String, String>): Long {
+        var hash = -3750763034362895579L // FNV offset basis
+        fun mix(value: Long) { hash = (hash xor value) * 1099511628211L }
+        fun mixText(value: String?) { value?.forEach { mix(it.code.toLong()) }; mix(-1) }
+        fun mixBitmap(bitmap: ImageBitmap?) {
+            if (bitmap == null) { mix(-2); return }
+            mix(bitmap.width.toLong()); mix(bitmap.height.toLong())
+            val android = runCatching { bitmap.asAndroidBitmap() }.getOrNull()
+            val pixels = android?.let {
+                runCatching {
+                    val buffer = IntArray(it.width * it.height)
+                    it.getPixels(buffer, 0, it.width, 0, 0, it.width, it.height)
+                    buffer
+                }.getOrNull()
+            }
+            // Hardware bitmaps cannot be read back; identity still changes
+            // whenever the artwork object is replaced.
+            if (pixels == null) mix(System.identityHashCode(bitmap).toLong())
+            else pixels.forEach { mix(it.toLong()) }
+        }
+        mixText(key)
+        apps.forEach { app ->
+            mixText(app.key); mixText(app.label); mixText(app.originalLabel)
+            mixBitmap(app.icon); mixBitmap(app.monochromeIcon)
+            mix(app.monochromeScale.toBits().toLong())
+            mixText(app.iconPackPackage); mixText(app.themeIconPackPackage)
+            mix(if (app.isSystemApp) 1 else 0); mix(if (app.isAdaptiveIcon) 1 else 0)
+            mix(app.firstInstallTime); mix(if (app.isLauncherSettings) 1 else 0)
+            mix(app.originalIconColor?.toLong() ?: -3); mixText(app.englishLabel)
+            mixText(app.folderId); mix(if (app.isAppStack) 1 else 0)
+            mix(if (app.isWidgetStack) 1 else 0); mix(app.userSerial ?: -4)
+            mixText(profileType(app).name); mix(if (app.showWorkIndicator) 1 else 0)
+            mix(if (app.isArchived) 1 else 0)
+            mixText(app.iconDisplay?.json()?.toString()); mixText(app.trayShadowDesign?.json()?.toString())
+            app.shortcut?.let { shortcut ->
+                mixText(shortcut.id); mixText(shortcut.packageName); mixText(shortcut.label)
+                mixText(shortcut.activity?.flattenToString()); mixBitmap(shortcut.icon)
+            }
+            mixText(entryKeys[app.key])
+        }
+        return hash
     }
 
     private fun cacheable(app: LauncherApp): Boolean {
@@ -280,6 +332,7 @@ internal class LauncherAppCache(context: Context) {
         private const val INITIAL_BATCH_SIZE = 12
         private val mutex = Mutex()
         private val saveSequence = AtomicLong()
+        @Volatile private var lastSavedSignature: Long? = null
         fun key(inputs: String): String = MessageDigest.getInstance("SHA-256")
             .digest(inputs.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
     }

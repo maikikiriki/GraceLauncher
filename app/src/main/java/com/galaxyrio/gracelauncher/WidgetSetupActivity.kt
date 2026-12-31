@@ -185,6 +185,13 @@ class WidgetSetupActivity : ComponentActivity() {
         } catch (error: Exception) { fail(R.string.widget_configuration_launch_error, error) }
     }
 
+    override fun onResume() {
+        super.onResume()
+        // The picker names provider apps from the catalog; this activity is
+        // a visible surface, so it is a foreground signal like HOME.
+        viewModel.refreshOnResume()
+    }
+
     override fun onPostResume() {
         super.onPostResume()
         launchReconfigurationWhenReady()

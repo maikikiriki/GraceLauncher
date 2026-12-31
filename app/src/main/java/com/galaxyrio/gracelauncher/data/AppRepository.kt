@@ -115,8 +115,11 @@ class AppRepository(context: Context, private val iconPacks: IconPackRepository 
         override fun onPackagesUnsuspended(packageNames: Array<out String>, user: UserHandle) =
             invalidateApps(user, packageNames.toList())
         override fun onShortcutsChanged(packageName: String, shortcuts: MutableList<android.content.pm.ShortcutInfo>, user: UserHandle) {
-            // Shortcut changes require decoration again, but not another installed-app query.
-            synchronized(invalidations) { _revision.value++ }
+            // ShortcutRepository invalidates just this package/user and the
+            // view model dirty-marks the catalog only if a saved shortcut
+            // row is affected. Bumping the global revision here rebuilt
+            // the whole catalog (even with the screen off) for any app
+            // that touched its shortcuts.
         }
     }
     private val profileChanges = object : BroadcastReceiver() {
