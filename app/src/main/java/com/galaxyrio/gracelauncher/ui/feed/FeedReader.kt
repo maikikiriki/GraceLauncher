@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+
 package com.galaxyrio.gracelauncher.ui.feed
 
 import android.content.Context
@@ -46,10 +48,12 @@ import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
@@ -66,6 +70,9 @@ import com.galaxyrio.gracelauncher.data.FeedScreenSettings
 import com.galaxyrio.gracelauncher.data.FeedText
 import com.galaxyrio.gracelauncher.data.inlineImages
 import com.galaxyrio.gracelauncher.data.openOriginal
+import com.galaxyrio.gracelauncher.data.FeedArticleState
+import com.galaxyrio.gracelauncher.data.focusRanges
+import com.galaxyrio.gracelauncher.data.fullArticleText
 import com.galaxyrio.gracelauncher.data.readArticle
 import com.galaxyrio.gracelauncher.platform.SearchLauncher
 
@@ -90,13 +97,33 @@ internal fun emphasizeWords(text: String, count: Int): AnnotatedString = buildAn
 
 @Composable
 private fun BodyParagraph(text: String, settings: FeedScreenSettings, offset: Int = 0,
-    links: List<ArticleLink> = emptyList(), article: FeedArticle? = null) {
+    links: List<ArticleLink> = emptyList(), article: FeedArticle? = null,
+    state: FeedArticleState = FeedArticleState()) {
     val colors = MaterialTheme.colorScheme
     val context = LocalContext.current
-    val styled = remember(text, settings.emphasizeWords, settings.prefixLength, offset, links, article, colors.primary, context) {
+    val styled = remember(text, settings.emphasizeWords, settings.prefixLength, offset, links,
+        article, state, settings.library.focuses, colors.primary, context) {
         val base = if (settings.emphasizeWords) emphasizeWords(text, settings.prefixLength) else AnnotatedString(text)
-        if (links.isEmpty()) base else buildAnnotatedString {
+        val highlighted = buildAnnotatedString {
             append(base)
+            focusRanges(text, settings.library.focuses).forEach { range ->
+                addStyle(SpanStyle(background = colors.tertiaryContainer,
+                    color = colors.onTertiaryContainer, fontWeight = FontWeight.Bold),
+                    range.first, range.last + 1)
+            }
+            state.highlights.forEach { quote ->
+                var from = 0
+                while (quote.isNotBlank()) {
+                    val index = text.indexOf(quote, from)
+                    if (index < 0) break
+                    addStyle(SpanStyle(background = colors.secondaryContainer,
+                        color = colors.onSecondaryContainer), index, index + quote.length)
+                    from = index + quote.length
+                }
+            }
+        }
+        if (links.isEmpty()) highlighted else buildAnnotatedString {
+            append(highlighted)
             val style = TextLinkStyles(SpanStyle(color = colors.primary, textDecoration = TextDecoration.Underline,
                 fontWeight = FontWeight.SemiBold))
             for (link in links) {
@@ -109,7 +136,12 @@ private fun BodyParagraph(text: String, settings: FeedScreenSettings, offset: In
             }
         }
     }
-    Text(styled, color = colors.onSurface, style = settings.style(FeedText.Body, spacing = settings.lineHeight / 100f))
+    val baseStyle = settings.style(FeedText.Body, spacing = settings.lineHeight / 100f)
+    Text(styled, color = colors.onSurface, style = baseStyle.copy(
+        fontFamily = if (settings.readerSerif) FontFamily.Serif else baseStyle.fontFamily,
+        fontSize = (settings.text(FeedText.Body).size * settings.readerFontPercent / 100f).sp,
+        lineHeight = (settings.text(FeedText.Body).size * settings.readerFontPercent / 100f *
+            settings.lineHeight / 100f).sp))
 }
 
 @Composable
@@ -175,8 +207,23 @@ internal fun ArticleDialog(article: FeedArticle, settings: FeedScreenSettings, o
                     translationY = origin.top * (1f - progress.value)
                 }.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
                     contentAlignment = Alignment.TopCenter) {
-                    ArticleBody(article, settings, scroll, top + 80.dp)
-                    ReaderControls(visible, top, article) { closing = true }
+                    var readerBody by remember(article.id) { mutableStateOf("") }
+                    var showTags by remember(article.id) { mutableStateOf(false) }
+                    var showAnnotate by remember(article.id) { mutableStateOf(false) }
+                    Column(Modifier.fillMaxSize()) {
+                        Box(Modifier.weight(1f)) {
+                            ArticleBody(article, settings, scroll, top + 80.dp, onUpdateFeed) {
+                                readerBody = it
+                            }
+                            ReaderControls(visible, top, article) { closing = true }
+                        }
+                        ReaderBottomBar(article, settings.library.stateOf(article), readerBody,
+                            onUpdateFeed, onTag = { showTags = true },
+                            onAnnotate = { showAnnotate = true })
+                    }
+                    if (showTags) TagDialog(article, settings, onUpdateFeed) { showTags = false }
+                    if (showAnnotate) AnnotateDialog(article, settings, onUpdateFeed) {
+                        showAnnotate = false }
                 }
             }
         }
@@ -257,14 +304,31 @@ private fun Context.shareArticle(article: FeedArticle) {
 }
 
 @Composable
-private fun ArticleBody(article: FeedArticle, settings: FeedScreenSettings, scroll: LazyListState, top: Dp) {
+private fun ArticleBody(article: FeedArticle, settings: FeedScreenSettings, scroll: LazyListState,
+    top: Dp, onUpdateFeed: FeedUpdate = {}, onBodyReady: (String) -> Unit = {}) {
     val context = LocalContext.current
     val failed = stringResource(R.string.feed_body_error)
     val empty = stringResource(R.string.feed_no_body)
     val content by produceState(article.sampleBody?.let { ArticleContent(it) }, article.id) {
         if (article.sampleBody == null) value = context.readArticle(article) ?: ArticleContent(failed)
     }
-    val body = content?.body?.ifBlank { empty }
+    // Full text extracted locally from the article page; feed text shows
+    // until it arrives, and stays if extraction fails.
+    var fullText by remember(article.id) { mutableStateOf<String?>(null) }
+    var fullFailed by remember(article.id) { mutableStateOf(false) }
+    var fullLoading by remember(article.id) { mutableStateOf(false) }
+    LaunchedEffect(article.id, article.link) {
+        if (article.sampleBody == null && article.link.isNotBlank()) {
+            fullLoading = true
+            fullText = context.fullArticleText(article)
+            fullFailed = fullText == null
+            fullLoading = false
+        }
+    }
+    val feedBody = content?.body?.ifBlank { empty }
+    val body = fullText ?: feedBody
+    LaunchedEffect(body) { body?.let(onBodyReady) }
+    val state = settings.library.stateOf(article)
     val paragraphs = remember(body) {
         // Keep offsets across blank lines and CRLFs so links in later paragraphs still align.
         Regex("[^\r\n]+").findAll(body.orEmpty()).filter { it.value.isNotBlank() }.map { it.range }.toList()
@@ -287,8 +351,41 @@ private fun ArticleBody(article: FeedArticle, settings: FeedScreenSettings, scro
                     Text(article.title, color = MaterialTheme.colorScheme.onSurface,
                         style = settings.style(FeedText.ReaderTitle, FontWeight.Bold, 1.25f))
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    content?.author?.takeIf { it.isNotBlank() }?.let { Text(it, color = metadata, style = caption) }
+                    content?.author?.takeIf { it.isNotBlank() }?.let {
+                        Text(stringResource(R.string.feed_by, it), color = metadata, style = caption) }
                     Text(article.source, color = metadata, style = caption)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    when {
+                        fullLoading -> {
+                            CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                            Text(stringResource(R.string.feed_full_text_loading),
+                                style = caption, color = metadata)
+                        }
+                        fullText != null -> Text(stringResource(R.string.feed_full_text),
+                            style = caption, color = MaterialTheme.colorScheme.primary)
+                        fullFailed -> Text(stringResource(R.string.feed_full_text_failed),
+                            style = caption, color = metadata)
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    FilterChip(selected = settings.readerSerif, onClick = {
+                        onUpdateFeed { copy(readerSerif = !readerSerif) } },
+                        label = { Text(stringResource(R.string.feed_reader_serif)) })
+                    TextButton(onClick = { onUpdateFeed {
+                        copy(readerFontPercent = (readerFontPercent - 10).coerceIn(70, 160)) } }) {
+                        Text("A\u2212") }
+                    Text("${settings.readerFontPercent}%", style = caption, color = metadata)
+                    TextButton(onClick = { onUpdateFeed {
+                        copy(readerFontPercent = (readerFontPercent + 10).coerceIn(70, 160)) } }) {
+                        Text("A+") }
+                }
+                if (state.tags.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    state.tags.forEach { tag ->
+                        Text("#$tag", style = caption, color = MaterialTheme.colorScheme.primary)
+                    }
                 }
             }
         }
@@ -299,7 +396,7 @@ private fun ArticleBody(article: FeedArticle, settings: FeedScreenSettings, scro
                     .clip(RoundedCornerShape(20.dp)).testTag("feed_picture:$id"), active = true, full = true, inlineId = id)
             }
         }
-        if (settings.readerImages && article.image) picture(null)
+        if (settings.readerImages && !settings.noImages && article.image) picture(null)
         if (body == null) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
         var next = 0
         fun textUntil(end: Int) {
@@ -308,7 +405,8 @@ private fun ArticleBody(article: FeedArticle, settings: FeedScreenSettings, scro
             items(next - start, key = { start + it }) { i ->
                 val range = paragraphs[start + i]
                 SelectionContainer {
-                    BodyParagraph(body.orEmpty().substring(range), settings, range.first, content?.links.orEmpty(), article)
+                    BodyParagraph(body.orEmpty().substring(range), settings, range.first,
+                        if (fullText == null) content?.links.orEmpty() else emptyList(), article, state)
                 }
             }
         }
@@ -317,5 +415,24 @@ private fun ArticleBody(article: FeedArticle, settings: FeedScreenSettings, scro
             picture(image.id)
         }
         textUntil(paragraphs.size)
+        if (state.annotations.isNotEmpty() || state.highlights.isNotEmpty()) {
+            item(key = "annotations") {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.padding(top = 12.dp)) {
+                    Text(stringResource(R.string.feed_annotations),
+                        style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    state.annotations.forEach { annotation ->
+                        if (annotation.quote.isNotBlank()) Text("«${annotation.quote}»",
+                            style = MaterialTheme.typography.bodyMedium)
+                        if (annotation.note.isNotBlank()) Text(annotation.note,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    state.highlights.forEach { highlight ->
+                        Text("🖍 $highlight", style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
+        }
     }
 }
