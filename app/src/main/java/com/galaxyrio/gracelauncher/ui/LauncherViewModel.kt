@@ -471,6 +471,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     private var weatherLoadJob: Job? = null
     private val usageRepository = com.galaxyrio.gracelauncher.data.UsageRepository.get(application)
     private var usageLoadJob: Job? = null
+    private var lastUsageRefresh = 0L
     private var lastWeatherRefresh = 0L
     private var lastWeatherRequest: Triple<WeatherConnectionMode, String?, String?>? = null
     private var iconPackDiscoveryJob: Job? = null
@@ -1733,6 +1734,10 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             usageLoadJob?.cancel()
             _uiState.update { it.copy(usage = com.galaxyrio.gracelauncher.data.UsageSnapshot(hasAccess = access)) }
         } else if (usageLoadJob?.isActive == true && !forceRanking) return
+        // Resume happens constantly; usage stats only need a 5-minute cadence.
+        if (!forceRanking && lastUsageRefresh > 0L &&
+            SystemClock.elapsedRealtime() - lastUsageRefresh < 300_000L) return
+        lastUsageRefresh = SystemClock.elapsedRealtime()
         if (forceRanking) usageLoadJob?.cancel()
         if (settings.enabled && access) _uiState.update { it.copy(usage = it.usage.copy(hasAccess = true, loading = true)) }
         usageLoadJob = viewModelScope.launch {

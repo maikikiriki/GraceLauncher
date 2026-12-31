@@ -4,6 +4,7 @@ import com.galaxyrio.gracelauncher.data.WidgetScreenSettings
 import com.galaxyrio.gracelauncher.data.WidgetUpdatePolicy
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -31,5 +32,14 @@ class WidgetUpdatePolicyTest {
         assertFalse(WidgetUpdatePolicy.isDue("15", now - 14 * 60_000L, now))
         assertTrue(WidgetUpdatePolicy.isDue("15", now - 15 * 60_000L, now))
         assertFalse(WidgetUpdatePolicy.isDue("1440", now - 60 * 60_000L, now))
+    }
+
+    @Test fun dueInMillisSleepsUntilNextWidget() {
+        val now = 10_000_000_000L
+        assertNull(WidgetUpdatePolicy.dueInMillis(WidgetUpdatePolicy.Auto, 0L, now))
+        assertNull(WidgetUpdatePolicy.dueInMillis(WidgetUpdatePolicy.Manual, 0L, now))
+        assertEquals(0L, WidgetUpdatePolicy.dueInMillis("15", 0L, now))
+        assertEquals(60_000L, WidgetUpdatePolicy.dueInMillis("15", now - 14 * 60_000L, now))
+        assertEquals(0L, WidgetUpdatePolicy.dueInMillis("15", now - 20 * 60_000L, now))
     }
 }

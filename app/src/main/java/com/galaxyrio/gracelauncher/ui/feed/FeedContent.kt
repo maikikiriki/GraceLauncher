@@ -55,7 +55,6 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.galaxyrio.gracelauncher.R
 import com.galaxyrio.gracelauncher.data.*
-import com.galaxyrio.gracelauncher.ui.home.rememberHomeTime
 import com.galaxyrio.gracelauncher.ui.settings.FeedSourceDialog
 import com.galaxyrio.gracelauncher.ui.theme.rememberAppFontFamily
 import kotlinx.coroutines.launch
@@ -161,9 +160,9 @@ private fun FeedContentInner(
     }
     val current = index
     val library = settings.library
-    val now by rememberHomeTime()
     val zone = ZoneId.systemDefault()
-    val today = now.atZone(zone).toLocalDate()
+    // No minute tick in the feed: the date is read when the page composes.
+    val today = remember { LocalDate.now(zone) }
     val allArticles = current?.articles.orEmpty()
     // Library sections also see snapshots, so they survive cache rotation.
     val libraryArticles = remember(allArticles, library.saved) {

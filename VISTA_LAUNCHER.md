@@ -352,3 +352,28 @@ Acumulados en la rama sin compilar; se genera APK cuando Maik lo pida.
   propia); si la instancia cae o X la bloquea, error claro en español y no
   se guarda nada. Compatibilidad de X NO garantizada: depende de terceros
   y puede dejar de funcionar en cualquier momento.
+- Optimización de batería (principio de Maik: las funcionalidades están,
+  pero actualizar depende de él; cero actividad continua por defecto y
+  trabajo solo bajo demanda o al abrir si él lo configuró). Auditoría y
+  cambios: clima sin bucle de cada minuto (antes un temporizador mientras
+  el launcher estaba abierto llamaba a refrescar; ahora solo al reanudar,
+  abrir agenda o manual, con la política de 15 min y lectura local sin
+  red); agenda con refresco por defecto al entrar en inicio en vez de
+  sondeo cada hora en instalaciones nuevas (quien ya eligió un intervalo
+  lo conserva); widgets con intervalo solo en primer plano y durmiendo
+  hasta el próximo vencimiento en vez de despertar cada minuto (manual y
+  automático siguen sin coste de Vista); Feed manual de verdad (sin
+  sondeo en segundo plano, primera carga o intervalo elegido solo con la
+  página visible), sin tic de reloj por minuto en la página, traducción
+  ML Kit de una en una con caché en memoria y disco, imágenes cacheadas y
+  decodificadas al tamaño mostrado, y texto completo del lector solo
+  automático si el cuerpo del feed es un extracto corto (si ya hay texto,
+  se pide con un toque, sin ráfaga de red por artículo abierto);
+  estadísticas de uso con freno de 5 minutos al reanudar en vez de leer
+  en cada vuelta a inicio. Ya era así y se conserva: desenfoque apagado
+  por defecto, Shizuku y voz apagados sin coste, listener de
+  notificaciones/media solo con acceso concedido y sesiones activas,
+  observadores de paquetes/perfiles por eventos (sin sondeo), Search sin
+  trabajo hasta buscar, reloj alineado al minuto solo en primer plano
+  (segundos solo si se muestran). Sin cifras inventadas: la medición real
+  es BetterBatteryStats en el Fold de Maik, antes/después de esta APK.

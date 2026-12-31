@@ -49,7 +49,7 @@ private suspend fun <T> Task<T>.awaitTask(): T = suspendCancellableCoroutine { c
  * (about 30 MB each) is downloaded, once, and only over Wi-Fi; after that
  * translation works offline. Results are cached per article on disk (no
  * backup) so scrolling or reopening never retranslates, and at most two
- * translations run at once to stay light on battery.
+ * translation runs at a time to stay light on battery.
  */
 internal object FeedTranslator {
     private const val MaxMemoryEntries = 200
@@ -57,7 +57,7 @@ internal object FeedTranslator {
     private const val MaxTranslators = 4
     private const val FailureRetryMs = 10 * 60_000L
 
-    private val gate = Semaphore(2)
+    private val gate = Semaphore(1)
     private val memory = LinkedHashMap<String, TranslatedFeedText>()
     private val translators = LinkedHashMap<String, Translator>()
     private val failedUntil = mutableMapOf<String, Long>()

@@ -318,8 +318,14 @@ private fun ArticleBody(article: FeedArticle, settings: FeedScreenSettings, scro
     var fullText by remember(article.id) { mutableStateOf<String?>(null) }
     var fullFailed by remember(article.id) { mutableStateOf(false) }
     var fullLoading by remember(article.id) { mutableStateOf(false) }
-    LaunchedEffect(article.id, article.link) {
-        if (article.sampleBody == null && article.link.isNotBlank()) {
+    var fullRequested by remember(article.id) { mutableStateOf(false) }
+    LaunchedEffect(article.id, article.link, fullRequested, content?.body) {
+        // On demand: auto-extract only when the feed body is a stub; with a
+        // substantial body the reader waits for the user's tap (no network
+        // burst for every article opened).
+        val stub = (content?.body?.length ?: 0) < 600
+        if (article.sampleBody == null && article.link.isNotBlank() &&
+            (fullRequested || stub) && fullText == null && !fullLoading) {
             fullLoading = true
             fullText = context.fullArticleText(article)
             fullFailed = fullText == null

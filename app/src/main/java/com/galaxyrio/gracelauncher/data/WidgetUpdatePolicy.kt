@@ -22,6 +22,13 @@ internal object WidgetUpdatePolicy {
     fun effective(perWidget: String?, general: String): String =
         perWidget?.takeIf { it.isNotBlank() }?.let { normalized(it) } ?: normalized(general)
 
+    /** Milliseconds until this widget is next due; null = never on a timer. */
+    fun dueInMillis(policy: String, lastUpdated: Long, now: Long): Long? {
+        val minutes = intervalMinutes(policy) ?: return null
+        if (lastUpdated <= 0L) return 0L
+        return (lastUpdated + minutes * 60_000L - now).coerceAtLeast(0L)
+    }
+
     fun isDue(policy: String, lastUpdated: Long, now: Long): Boolean {
         val minutes = intervalMinutes(policy) ?: return false
         return lastUpdated <= 0L || now - lastUpdated >= minutes * 60_000L

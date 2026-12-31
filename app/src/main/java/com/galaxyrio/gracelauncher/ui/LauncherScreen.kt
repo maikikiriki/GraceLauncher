@@ -301,14 +301,8 @@ fun LauncherRoute(
         if (error != null) Toast.makeText(context, error, Toast.LENGTH_LONG).show()
     }
 
-    LaunchedEffect(viewModel, lifecycle) {
-        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            while (true) {
-                delay(60_000)
-                viewModel.refreshWeather(force = false)
-            }
-        }
-    }
+    // No weather timer: it refreshes on resume/agenda/manual when stale
+    // (15-minute policy), never on a minute loop while the launcher sits open.
 
     val openSystemApp: (Intent) -> Unit = { intent ->
         runCatching {
