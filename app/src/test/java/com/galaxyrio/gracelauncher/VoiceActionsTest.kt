@@ -5,6 +5,8 @@ import com.galaxyrio.gracelauncher.platform.shizuku.ShizukuAppAction
 import com.galaxyrio.gracelauncher.platform.voice.VoiceAction
 import com.galaxyrio.gracelauncher.platform.voice.parseLocalVoiceCommand
 import com.galaxyrio.gracelauncher.platform.voice.parseVoiceActionJson
+import com.galaxyrio.gracelauncher.platform.voice.VoiceProviders
+import com.galaxyrio.gracelauncher.platform.voice.voiceProviderForBaseUrl
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -69,6 +71,16 @@ class VoiceActionsTest {
             parseLocalVoiceCommand("búscame fotos del cumpleaños"))
         assertEquals(VoiceAction.Shizuku(ShizukuAppAction.ForceStop, "tiktok"),
             parseLocalVoiceCommand("cierra TikTok"))
+    }
+
+    @Test fun providersHaveModelsAndMatchBaseUrl() {
+        assertEquals(listOf("openai", "gemini", "claude"), VoiceProviders.map { it.id })
+        VoiceProviders.forEach { provider ->
+            assertTrue(provider.baseUrl.startsWith("https://"))
+            assertTrue(provider.models.isNotEmpty())
+            assertEquals(provider, voiceProviderForBaseUrl(provider.baseUrl + "/"))
+        }
+        assertEquals(null, voiceProviderForBaseUrl("https://example.com/v1"))
     }
 
     @Test fun destructiveActionsNeedConfirmation() {

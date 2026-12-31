@@ -1657,6 +1657,8 @@
     <string name="voice_title">Comandos de voz</string>
     <string name="voice_summary">Botón opcional en inicio. Solo escucha cuando lo tocas; nada en segundo plano. Sin clave de IA se usan reglas locales básicas.</string>
     <string name="voice_ai_summary">Con tu propia clave (API compatible con OpenAI), la frase transcrita y los nombres de tus apps se envían al proveedor que elijas, solo cuando usas la voz. La clave se guarda cifrada en este dispositivo y nunca en copias de seguridad.</string>
+    <string name="voice_provider">Proveedor de IA</string>
+    <string name="voice_provider_custom">Personalizada…</string>
     <string name="voice_base_url">URL base de la API</string>
     <string name="voice_model">Modelo</string>
     <string name="voice_api_key">Clave API</string>

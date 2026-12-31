@@ -1691,6 +1691,8 @@
     <string name="voice_title">Voice commands</string>
     <string name="voice_summary">Optional button on the home screen. Listens only when you tap it; nothing runs in the background. Without an AI key, basic local rules are used.</string>
     <string name="voice_ai_summary">With your own key (OpenAI-compatible API), the transcribed phrase and your app names are sent to the provider you choose, only when you use voice. The key is stored encrypted on this device and never in backups.</string>
+    <string name="voice_provider">AI provider</string>
+    <string name="voice_provider_custom">Custom…</string>
     <string name="voice_base_url">API base URL</string>
     <string name="voice_model">Model</string>
     <string name="voice_api_key">API key</string>

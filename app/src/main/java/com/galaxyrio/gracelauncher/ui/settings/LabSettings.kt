@@ -24,6 +24,8 @@ import com.galaxyrio.gracelauncher.platform.restartAfterRestore
 import com.galaxyrio.gracelauncher.platform.shizuku.ShizukuStatus
 import com.galaxyrio.gracelauncher.platform.shizuku.VistaShizuku
 import com.galaxyrio.gracelauncher.platform.voice.VoicePrefs
+import com.galaxyrio.gracelauncher.platform.voice.VoiceProviders
+import com.galaxyrio.gracelauncher.platform.voice.voiceProviderForBaseUrl
 import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -150,13 +152,60 @@ internal fun AdvancedSettings(onBack: () -> Unit,
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Spacer(Modifier.height(8.dp))
+                        var providerMenu by remember { mutableStateOf(false) }
+                        val provider = voiceProviderForBaseUrl(baseUrl)
+                        ExposedDropdownMenuBox(providerMenu, { providerMenu = it }) {
+                            OutlinedTextField(
+                                provider?.label ?: stringResource(R.string.voice_provider_custom),
+                                {}, readOnly = true,
+                                label = { Text(stringResource(R.string.voice_provider)) },
+                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(providerMenu) },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                                    .testTag("voice_provider"))
+                            ExposedDropdownMenu(providerMenu, { providerMenu = false }) {
+                                VoiceProviders.forEach { option ->
+                                    DropdownMenuItem(
+                                        text = { Text(option.label) },
+                                        onClick = {
+                                            baseUrl = option.baseUrl
+                                            if (model !in option.models) {
+                                                model = option.models.first()
+                                            }
+                                            providerMenu = false
+                                        },
+                                        modifier = Modifier.testTag("voice_provider_" + option.id))
+                                }
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.voice_provider_custom)) },
+                                    onClick = { providerMenu = false },
+                                    modifier = Modifier.testTag("voice_provider_custom"))
+                            }
+                        }
+                        Spacer(Modifier.height(8.dp))
                         OutlinedTextField(baseUrl, { baseUrl = it },
                             label = { Text(stringResource(R.string.voice_base_url)) },
                             singleLine = true, modifier = Modifier.fillMaxWidth().testTag("voice_base_url"))
                         Spacer(Modifier.height(8.dp))
-                        OutlinedTextField(model, { model = it },
-                            label = { Text(stringResource(R.string.voice_model)) },
-                            singleLine = true, modifier = Modifier.fillMaxWidth().testTag("voice_model"))
+                        var modelMenu by remember { mutableStateOf(false) }
+                        ExposedDropdownMenuBox(modelMenu, { modelMenu = it }) {
+                            OutlinedTextField(model, { model = it },
+                                label = { Text(stringResource(R.string.voice_model)) },
+                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(modelMenu) },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryEditable)
+                                    .testTag("voice_model"))
+                            if (provider != null) {
+                                ExposedDropdownMenu(modelMenu, { modelMenu = false }) {
+                                    provider.models.forEach { option ->
+                                        DropdownMenuItem(
+                                            text = { Text(option) },
+                                            onClick = { model = option; modelMenu = false },
+                                            modifier = Modifier.testTag("voice_model_" + option))
+                                    }
+                                }
+                            }
+                        }
                         Spacer(Modifier.height(8.dp))
                         OutlinedTextField(apiKey, { apiKey = it },
                             label = {

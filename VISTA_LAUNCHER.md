@@ -391,3 +391,11 @@ Acumulados en la rama sin compilar; se genera APK cuando Maik lo pida.
   para interpretar frases libres y dictado deformado. Tests con variantes.
 - Ayuda de voz: icono pequeño junto al título «Comandos de voz» en ajustes;
   al tocarlo explica en sencillo qué hace y ejemplos de qué decir.
+- Proveedores de IA en comandos de voz: desplegable OpenAI, Google Gemini,
+  Claude (Anthropic) o personalizada; al elegir, la URL base se rellena y
+  en Modelo salen los modelos más usados de ese proveedor (editable para
+  modelos nuevos). Los tres usan el formato compatible con OpenAI que ya
+  usa el cliente: Gemini por su endpoint de compatibilidad
+  (generativelanguage.googleapis.com/v1beta/openai) y Claude por la capa
+  de compatibilidad de Anthropic (api.anthropic.com/v1), que Anthropic
+  orienta a probar/comparar; la clave sigue cifrada como hasta ahora.
