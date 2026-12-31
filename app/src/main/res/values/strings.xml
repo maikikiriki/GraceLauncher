@@ -1673,9 +1673,9 @@
     <string name="shizuku_title">Shizuku</string>
     <string name="shizuku_summary">Optional: force stop, clear cache and freeze apps from their menu. Needs the Shizuku app running; off by default and nothing runs in the background.</string>
     <string name="shizuku_status_not_installed">Shizuku is not installed</string>
-    <string name="shizuku_status_not_running">Shizuku is installed but not running. Start it in the Shizuku app.</string>
-    <string name="shizuku_status_no_permission">Shizuku is running but has not granted permission yet</string>
-    <string name="shizuku_status_active">Shizuku is active</string>
+    <string name="shizuku_status_not_running">%1$s is installed but its service is not answering yet. Open %1$s, check it is running and that Vista Launcher is authorised there, then come back.</string>
+    <string name="shizuku_status_no_permission">%1$s is running but has not granted permission yet</string>
+    <string name="shizuku_status_active">%1$s is active</string>
     <string name="shizuku_request_permission">Request permission</string>
     <string name="shizuku_force_stop">Force stop</string>
     <string name="shizuku_clear_cache">Clear cache</string>

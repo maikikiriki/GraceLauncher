@@ -57,8 +57,22 @@ internal fun AdvancedSettings(onBack: () -> Unit,
                     val listener = Shizuku.OnRequestPermissionResultListener { _, _ ->
                         status = VistaShizuku.status(context)
                     }
+                    // The binder arrives asynchronously through ShizukuProvider;
+                    // refresh instead of staying on a stale "not running".
+                    val binderListener = Shizuku.OnBinderReceivedListener {
+                        status = VistaShizuku.status(context)
+                    }
+                    val binderDeadListener = Shizuku.OnBinderDeadListener {
+                        status = VistaShizuku.status(context)
+                    }
                     runCatching { Shizuku.addRequestPermissionResultListener(listener) }
-                    onDispose { runCatching { Shizuku.removeRequestPermissionResultListener(listener) } }
+                    runCatching { Shizuku.addBinderReceivedListener(binderListener) }
+                    runCatching { Shizuku.addBinderDeadListener(binderDeadListener) }
+                    onDispose {
+                        runCatching { Shizuku.removeRequestPermissionResultListener(listener) }
+                        runCatching { Shizuku.removeBinderReceivedListener(binderListener) }
+                        runCatching { Shizuku.removeBinderDeadListener(binderDeadListener) }
+                    }
                 }
                 Column {
                     SettingsToggleItem(stringResource(R.string.shizuku_title),
@@ -68,13 +82,14 @@ internal fun AdvancedSettings(onBack: () -> Unit,
                         status = VistaShizuku.status(context)
                     }
                     if (enabled) {
+                        val manager = VistaShizuku.managerLabel(context) ?: "Shizuku"
                         val statusText = stringResource(when (status) {
                             ShizukuStatus.NotInstalled -> R.string.shizuku_status_not_installed
                             ShizukuStatus.NotRunning -> R.string.shizuku_status_not_running
                             ShizukuStatus.NoPermission -> R.string.shizuku_status_no_permission
                             ShizukuStatus.Active -> R.string.shizuku_status_active
                             ShizukuStatus.Disabled -> R.string.shizuku_summary
-                        })
+                        }, manager)
                         Text(statusText, Modifier.padding(start = 4.dp, top = 8.dp),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)

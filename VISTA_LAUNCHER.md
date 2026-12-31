@@ -377,3 +377,11 @@ Acumulados en la rama sin compilar; se genera APK cuando Maik lo pida.
   trabajo hasta buscar, reloj alineado al minuto solo en primer plano
   (segundos solo si se muestran). Sin cifras inventadas: la medición real
   es BetterBatteryStats en el Fold de Maik, antes/después de esta APK.
+- Shizuku Next y variantes: el oficial, Shizuku Next y el fork de thedjchi
+  comparten paquete (moe.shizuku.privileged.api) y API, así que se usan
+  igual; OmniShizuku en su build por defecto va con paquete propio
+  (com.krishna.omnishizuku) y también se detecta. El estado muestra el
+  nombre real de la app instalada. Corregido el falso «instalado pero no
+  en marcha»: faltaba declarar ShizukuProvider en el manifiesto, sin el
+  cual el binder nunca llegaba; además el estado se refresca cuando el
+  binder llega o muere, sin sondeo.

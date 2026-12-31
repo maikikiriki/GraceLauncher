@@ -1639,9 +1639,9 @@
     <string name="shizuku_title">Shizuku</string>
     <string name="shizuku_summary">Opcional: forzar detención, borrar caché y congelar apps desde su menú. Necesita la app Shizuku en marcha; apagado por defecto y sin nada en segundo plano.</string>
     <string name="shizuku_status_not_installed">Shizuku no está instalado</string>
-    <string name="shizuku_status_not_running">Shizuku está instalado pero no en marcha. Arráncalo en la app Shizuku.</string>
-    <string name="shizuku_status_no_permission">Shizuku está en marcha pero aún no ha dado permiso</string>
-    <string name="shizuku_status_active">Shizuku está activo</string>
+    <string name="shizuku_status_not_running">%1$s está instalado pero su servicio aún no responde. Abre %1$s, comprueba que está en marcha y que Vista Launcher está autorizado ahí, y vuelve.</string>
+    <string name="shizuku_status_no_permission">%1$s está en marcha pero aún no ha dado permiso</string>
+    <string name="shizuku_status_active">%1$s está activo</string>
     <string name="shizuku_request_permission">Pedir permiso</string>
     <string name="shizuku_force_stop">Forzar detención</string>
     <string name="shizuku_clear_cache">Borrar caché</string>

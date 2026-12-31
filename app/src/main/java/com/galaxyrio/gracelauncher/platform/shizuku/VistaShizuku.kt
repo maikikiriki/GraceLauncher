@@ -21,6 +21,17 @@ enum class ShizukuStatus { Disabled, NotInstalled, NotRunning, NoPermission, Act
  * user service is bound only for the duration of one action (daemon off).
  */
 object VistaShizuku {
+    /**
+     * Known Shizuku managers. The official app, Shizuku Next and thedjchi's
+     * fork all keep the original package and API, so they are detected and
+     * used exactly the same way; OmniShizuku's default build ships under its
+     * own package but speaks the same API. The label shown in settings comes
+     * from the installed app itself, so "Shizuku Next" reads as itself.
+     */
+    val ManagerPackages = listOf(
+        "moe.shizuku.privileged.api",
+        "com.krishna.omnishizuku",
+    )
     const val ManagerPackage = "moe.shizuku.privileged.api"
     const val PermissionRequestCode = 0x5649
     private const val Prefs = "vista_shizuku"
@@ -34,12 +45,17 @@ object VistaShizuku {
             .putBoolean(KeyEnabled, enabled).apply()
     }
 
+    /** Label of the installed manager ("Shizuku", "Shizuku Next"…), if any. */
+    fun managerLabel(context: Context): String? = ManagerPackages.firstNotNullOfOrNull { pkg ->
+        runCatching {
+            val info = context.packageManager.getApplicationInfo(pkg, 0)
+            context.packageManager.getApplicationLabel(info).toString()
+        }.getOrNull()
+    }
+
     fun status(context: Context): ShizukuStatus {
         if (!isEnabled(context)) return ShizukuStatus.Disabled
-        val installed = runCatching {
-            context.packageManager.getPackageInfo(ManagerPackage, 0)
-        }.isSuccess
-        if (!installed) return ShizukuStatus.NotInstalled
+        if (managerLabel(context) == null) return ShizukuStatus.NotInstalled
         if (!runCatching { Shizuku.pingBinder() }.getOrDefault(false)) return ShizukuStatus.NotRunning
         if (runCatching { Shizuku.isPreV11() }.getOrDefault(true)) return ShizukuStatus.NotRunning
         return if (runCatching { Shizuku.checkSelfPermission() }.getOrDefault(PackageManager.PERMISSION_DENIED)

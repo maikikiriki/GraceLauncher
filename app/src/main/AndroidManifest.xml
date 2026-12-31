@@ -46,6 +46,10 @@
         <provider android:authorities="org.tasks.api" />
         <package android:name="org.tasks" />
         <package android:name="org.breezyweather" />
+        <!-- Shizuku managers: official, Shizuku Next and thedjchi share the
+             first package; OmniShizuku's default build uses its own. -->
+        <package android:name="moe.shizuku.privileged.api" />
+        <package android:name="com.krishna.omnishizuku" />
         <intent>
             <action android:name="android.speech.RecognitionService" />
         </intent>
@@ -67,6 +71,17 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.GraceLauncher"
         tools:targetApi="33">
+        <!-- Required by the Shizuku API: the manager (official, Next or a
+             compatible fork) delivers its binder through this provider.
+             Without it pingBinder() is always false and the app wrongly
+             reports "installed but not running". -->
+        <provider
+            android:name="rikka.shizuku.ShizukuProvider"
+            android:authorities="${applicationId}.shizuku"
+            android:enabled="true"
+            android:exported="true"
+            android:multiprocess="false"
+            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
         <!-- The official Breezy notifier requires an exported receiver and defines no
              sender permission. Payloads are ignored; signals only coalesce a read of
              the permission-protected, package-verified provider while enabled. -->
