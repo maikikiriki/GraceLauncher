@@ -394,6 +394,7 @@ data class LauncherUiState(
         }
 }
 
+@OptIn(kotlinx.coroutines.FlowPreview::class)
 class LauncherViewModel(application: Application) : AndroidViewModel(application) {
     private val iconPacks = IconPackRepository.get(application)
     private val appRepository = AppRepository.get(application, iconPacks)
@@ -582,13 +583,15 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             }
         }
         viewModelScope.launch {
-            appNotifications.state.collect { notifications -> _uiState.update { it.copy(notifications = notifications) } }
+            // Coalesce notification bursts (group posts, progress ticks)
+            // into one UI update; the final state is always delivered.
+            appNotifications.state.debounce(300).collect { notifications -> _uiState.update { it.copy(notifications = notifications) } }
         }
         viewModelScope.launch {
             mediaRepository.state.collect { media -> _uiState.update { it.copy(media = media) } }
         }
         viewModelScope.launch {
-            appNotifications.categoryState.collect { memberships -> _uiState.update { it.copy(categoryNotifications = memberships) } }
+            appNotifications.categoryState.debounce(300).collect { memberships -> _uiState.update { it.copy(categoryNotifications = memberships) } }
         }
         ContextCompat.registerReceiver(application, dateReceiver, IntentFilter().apply {
             addAction(Intent.ACTION_DATE_CHANGED)

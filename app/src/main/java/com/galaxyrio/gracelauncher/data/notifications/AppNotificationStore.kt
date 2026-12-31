@@ -75,6 +75,24 @@ internal fun stripSenderFromTitle(title: String, text: String): String {
     return if (sender.isNotBlank() && text.startsWith("$sender: ")) title.removeSuffix(": $sender") else title
 }
 
+/**
+ * Same visible projection, ignoring the revision counter and icon objects
+ * (re-parcelled on every repost). Heartbeat reposts of an unchanged
+ * notification must not recompose the launcher or invalidate the revision
+ * the UI would dismiss/open with.
+ */
+internal fun sameNotificationProjection(
+    a: Map<String, List<AppNotification>>, b: Map<String, List<AppNotification>>,
+): Boolean {
+    if (a.keys != b.keys) return false
+    fun AppNotification.projection() = copy(revision = 0, icon = null,
+        progress = progress?.copy(startIcon = null, endIcon = null, trackerIcon = null))
+    return a.all { (pkg, list) ->
+        val other = b.getValue(pkg)
+        list.size == other.size && list.zip(other).all { (x, y) -> x.projection() == y.projection() }
+    }
+}
+
 /** Notification presence is profile-specific and does not retain any notification content. */
 data class NotificationAppId(val packageName: String, val user: UserHandle)
 
@@ -231,9 +249,21 @@ internal class AppNotificationStore {
             }
         }
         val groupsWithChildren = eligible.filterNot { it.summary }.map { it.display.packageName to it.groupKey }.toSet()
-        _state.value = eligible.filterNot { it.summary && (it.display.packageName to it.groupKey) in groupsWithChildren }
+        val next = eligible.filterNot { it.summary && (it.display.packageName to it.groupKey) in groupsWithChildren }
             .map { it.display }.sortedByDescending { it.postedAt }.groupBy { it.packageName }
-        _categoryState.value = categories.mapValues { (_, levels) -> levels.toSet() }
+        if (sameNotificationProjection(_state.value, next)) {
+            // Keep the published revisions valid for dismiss/open: the
+            // repost only refreshed the stored intents/actions.
+            val published = _state.value.values.flatten().associate { it.key to it.revision }
+            entries.values.toList().forEach { entry ->
+                published[entry.display.key]?.let { revision ->
+                    if (entry.display.revision != revision)
+                        entries[entry.display.key] = entry.copy(display = entry.display.copy(revision = revision))
+                }
+            }
+        } else _state.value = next
+        val nextCategories = categories.mapValues { (_, levels) -> levels.toSet() }
+        if (_categoryState.value != nextCategories) _categoryState.value = nextCategories
     }
 
     private fun parse(sbn: StatusBarNotification): Entry? = runCatching {

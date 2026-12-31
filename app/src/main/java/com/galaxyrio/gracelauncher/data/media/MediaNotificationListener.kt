@@ -55,7 +55,8 @@ internal class MediaNotificationStore {
     }
 
     private fun publish() {
-        _state.value = MediaNotificationSnapshot(connected = true, notifications = references.values.toList())
+        val next = MediaNotificationSnapshot(connected = true, notifications = references.values.toList())
+        if (_state.value != next) _state.value = next
     }
 }
 
