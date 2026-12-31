@@ -419,3 +419,71 @@ Acumulados en la rama sin compilar; se genera APK cuando Maik lo pida.
   personalizable color, esquina, ajuste fino horizontal/vertical y tamaño,
   con vista previa y restablecer. Defecto: abajo a la derecha como hasta
   ahora.
+
+## Auditoría de batería/calor (2026-12-31, pendiente de APK)
+
+Modelo de Maik aplicado en toda la pasada: todo bajo demanda, nada
+continuo, sin quitar funciones. Sin cifras inventadas: lo de abajo es
+qué trabajo desaparece o se difiere; la medición real es
+BetterBatteryStats en el Fold, antes/después de esta APK.
+
+### Hallazgos y antes/después
+
+| Bloque | Antes | Después |
+|---|---|---|
+| Voz | Cada lectura creaba `MasterKey` + `EncryptedSharedPreferences` (Keystore + descifrado); `buttonStyle` se leía en cada recomposición de inicio, también con la voz apagada. | Instancia cifrada creada una vez por proceso (lazy sincronizado, fallo no cacheado); el estilo se lee una vez al entrar en la rama visible y solo si la voz está activada. Al volver de ajustes se relee. |
+| Catálogo en reposo | El colector de revisión y el receptor de fecha/configuración/fondo reconstruían el catálogo completo aunque la pantalla estuviera apagada o Vista en segundo plano; cualquier app que tocaba sus accesos directos incrementaba la revisión global; la caché de arranque se reescribía (PNG+base64+disco) aunque las entradas fueran idénticas. | Señales en segundo plano solo marcan sucio; reconstrucción al volver a primer plano, con debounce de 3 s si ya está visible. `CONFIGURATION`/`WALLPAPER`/`TIME` sin cambio de entradas (densidad, noche, idioma, día, semilla de tema) no invalidan. Accesos directos: invalidación fina por paquete; catálogo solo si hay un acceso guardado de ese paquete. Caché de arranque solo se guarda si cambia la firma de entradas (metadatos + píxeles de iconos). Una pasada ya en curso termina; no empiezan pasadas nuevas en segundo plano. |
+| Notificaciones/media | Cada reposteo (heartbeats, progreso) publicaba estado y recomponía; la posición media publicaba en cada callback. | Dedupe por proyección visible ignorando revisión/iconos (las revisiones publicadas siguen válidas para descartar/abrir); ráfagas de notificaciones coalescidas 300 ms sin perder el estado final; heartbeats de posición en reproducción no publican (la UI extrapola; un seek en pausa sí publica). |
+| Feed | Traducción ML Kit arrancaba en páginas retenidas fuera de pantalla y durante el scroll; reparar una fuente caída se intentaba en cada refresco automático; un fallo automático se reintentaba al revisitar la página; cada refresco descargaba el feed entero; la misma imagen/icono se leía y decodificaba por tarjeta y en paralelo. | Traducción solo con página Feed asentada/visible y `RESUMED`, con 350 ms de asentamiento cancelable. Reparación automática máximo 1 vez/24 h por fuente (persistido; manual/alta siempre puede), cancelación entre candidatos. Fallo automático: backoff mínimo 30 min (persistido; manual siempre puede). Peticiones condicionales `ETag`/`Last-Modified`: un 304 reutiliza las filas cacheadas de esa fuente; si no hay filas, se repide sin validadores. Imágenes: dedupe en vuelo por URL/tamaño + `LruCache` de bitmaps (32 MB) + muestreo por dimensión mayor; carga solo `RESUMED`. |
+| Widgets | El host escuchaba desde `STARTED` (también tapado); el motor enumeraba todos los proveedores instalados para encontrar los widgets propios; `notifyViewDataChanged` se llamaba siempre con `android.R.id.list`; si todos los widgets vencían a la vez, el motor dormía 1 h en vez de un intervalo. | Escucha solo en `RESUMED` (multiventana visible sigue escuchando hasta `STOPPED`). IDs propios desde el almacenamiento de Vista, sin enumerar proveedores. `notifyViewDataChanged` solo a vistas de colección reales detectadas en el widget alojado, con sus IDs. Delay calculado tras pedir: lo recién pedido cuenta desde ahora. |
+| UI/uso | El fundido de la barra de estado componía la pantalla entera en una capa offscreen; el radio de desenfoque cambiaba en cada frame de la transición; el progreso media ticaba cada 250 ms; `refreshUsage` lanzaba trabajo en cada resume aunque estuviera desactivado/sin acceso; el clima sin snapshot reintentaba en cada resume/push y los pushes forzaban lectura. | Capa offscreen solo de la franja del fundido (contenido inferior directo con clip). Radio de blur cuantizado en pasos de 12 px animando el scrim; la ventana solo se toca si el radio cuantizado cambia. Progreso media cada 1 s. Uso desactivado/sin acceso: limpieza una vez y retorno temprano. Clima: throttle de 15 min también sin snapshot y pushes sin forzar (manual y cambio de petición siguen saltándolo). |
+| Búsqueda/red | Sugerencias y divisas descargaban con topes de 5 MB y timeouts de 10/20 s; divisas reintentaban en cada tecla tras un fallo; MediaStore escaneaba sin `LIMIT` en el proveedor; una descarga de feed podía encadenar upgrade https + fallback http + redirecciones sin deadline total. | Sugerencias 64 KB, 3/4 s, deadline 6 s, consulta ≤128; divisas 64 KB, deadline 10 s, una descarga cada vez, éxito 6 h y fallo con backoff 30 min. MediaStore con `LIMIT` en el proveedor (Bundle en API 30+, `LIMIT` en sortOrder antes) y cancelación entre colecciones. Deadline total de descarga: feed 45 s, resto 60 s por defecto, repartido entre candidatos y redirecciones; el resolvedor reparte su deadline de 45 s entre candidatos. |
+
+### Qué medir en BetterBatteryStats (antes/después, misma rutina)
+
+- Reposo (pantalla apagada, varias horas, sin tocar): %/h, wakelocks
+  parciales de Vista Launcher, tiempo de CPU en segundo plano y
+  despertares. Esperado: sin reconstrucciones de catálogo ni trabajo de
+  Feed/widgets/clima en reposo; solo callbacks del sistema.
+- Uso en inicio (pantalla encendida en HOME, 15-30 min): %/h, CPU de
+  Vista, temperatura al inicio/fin y si el Fold se calienta en reposo
+  visual (sin scroll). Esperado: sin lecturas cifradas por
+  recomposición, sin offscreen de pantalla completa y progreso media a
+  1 s si hay música.
+- Transiciones repetidas (abrir/cerrar lista y búsqueda con blur
+  activado): temperatura y fluidez; el blur ya no cambia de radio en
+  cada frame.
+- Feed: entrar, salir y volver a la página varias veces; con una fuente
+  caída, comprobar que no se repara ni se reintenta en bucle; segunda
+  visita con fuentes sin cambios debería costar solo cabeceras (304)
+  donde el servidor lo soporte.
+- Widgets: dejar Vista tapada por otra app y comprobar que no llegan
+  actualizaciones hasta volver; widgets con intervalo vencidos se piden
+  al volver, una vez.
+- Notificaciones/media: música en reproducción con Vista visible;
+  CPU/temperatura sin picos por heartbeats de posición.
+
+### Limitaciones y riesgos de esta pasada
+
+- No se ha compilado ni generado APK en esta pasada (por instrucción);
+  la primera compilación Kotlin real es la CI cuando Maik pida la APK.
+  Revisión estática de imports/símbolos hecha; tests unitarios añadidos
+  donde encajaba (backoffs del Feed, proyección de notificaciones,
+  IDs propios de widgets, radio de blur, política de clima).
+- Catálogo: en multiventana sin foco, los cambios de paquetes esperan a
+  recuperar el foco. Una reconstrucción ya en curso al apagar la
+  pantalla termina esa pasada.
+- Notificaciones: la coalescencia retrasa el badge/lista hasta 300 ms.
+- Feed: el 304 depende de que el servidor envíe `ETag`/`Last-Modified`
+  y lo respete; sin validadores se descarga como antes. La traducción
+  se compuerta por página asentada, no por tarjeta individual: las
+  tarjetas precargadas por la lista perezosa junto a las visibles
+  pueden traducirse tras el asentamiento.
+- Widgets: una colección nunca alojada en esta sesión no recibe
+  `notifyViewDataChanged` (sí recibe la petición de actualización al
+  proveedor). En multiventana sin foco se sigue escuchando a propósito.
+- MediaStore en API 28-29 usa `LIMIT` en el sortOrder; si un proveedor
+  OEM lo rechazara, la búsqueda de archivos devolvería vacío en vez de
+  resultados (en API 30+ va por Bundle, la vía oficial).
+- El fundido de barra de estado dibuja el contenido dos veces (franja y
+  resto con clip) a cambio de no componer la pantalla entera offscreen.
