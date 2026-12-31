@@ -389,3 +389,5 @@ Acumulados en la rama sin compilar; se genera APK cuando Maik lo pida.
   español («ir a ajustes», «llévame a…», «quiero abrir…», «ponme…»,
   «quita…») y relleno cortés ignorado; la IA recibe ejemplos de intención
   para interpretar frases libres y dictado deformado. Tests con variantes.
+- Ayuda de voz: icono pequeño junto al título «Comandos de voz» en ajustes;
+  al tocarlo explica en sencillo qué hace y ejemplos de qué decir.

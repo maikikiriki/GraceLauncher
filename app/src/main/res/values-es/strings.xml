@@ -1651,6 +1651,9 @@
     <string name="shizuku_action_done">Hecho: %1$s</string>
     <string name="shizuku_action_failed">No se ha podido. Comprueba que Shizuku está en marcha y con permiso en Ajustes › Avanzado › Shizuku.</string>
     <string name="shizuku_not_active">Las acciones de Shizuku necesitan Shizuku en marcha y con permiso. Configúralo en Ajustes › Avanzado › Shizuku.</string>
+    <string name="voice_help_title">¿Qué puedo decir?</string>
+    <string name="voice_help_close">Entendido</string>
+    <string name="voice_help_body">Toca el botón de micrófono en la pantalla de inicio y di lo que quieres, con tus palabras. Ejemplos:\n\n• «Abre WhatsApp» o «llévame a WhatsApp»\n• «Abre WhatsApp en ventana emergente»\n• «Ir a ajustes»\n• «Cámbiame el fondo a un color más azul» / «fondo más oscuro»\n• «Pon el tema oscuro» / «tema claro»\n• «Busca fotos del cumpleaños»\n• «Quita el feed» / «el feed cada 30 minutos»\n• «Congela TikTok» / «quita TikTok» (antes te pregunta)\n\nSin clave de IA entiende lo básico en el propio móvil. Con tu clave de IA, aquí abajo, entiende frases más libres. Solo escucha cuando tocas el botón.</string>
     <string name="voice_title">Comandos de voz</string>
     <string name="voice_summary">Botón opcional en inicio. Solo escucha cuando lo tocas; nada en segundo plano. Sin clave de IA se usan reglas locales básicas.</string>
     <string name="voice_ai_summary">Con tu propia clave (API compatible con OpenAI), la frase transcrita y los nombres de tus apps se envían al proveedor que elijas, solo cuando usas la voz. La clave se guarda cifrada en este dispositivo y nunca en copias de seguridad.</string>

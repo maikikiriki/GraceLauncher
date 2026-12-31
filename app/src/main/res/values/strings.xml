@@ -1685,6 +1685,9 @@
     <string name="shizuku_action_done">Done: %1$s</string>
     <string name="shizuku_action_failed">Could not do it. Check that Shizuku is running and permission is granted in Settings › Advanced › Shizuku.</string>
     <string name="shizuku_not_active">Shizuku actions need Shizuku running with permission granted. Set it up in Settings › Advanced › Shizuku.</string>
+    <string name="voice_help_title">What can I say?</string>
+    <string name="voice_help_close">Got it</string>
+    <string name="voice_help_body">Tap the microphone button on the home screen and say what you want, in your own words. Examples:\n\n• “Open WhatsApp” or “take me to WhatsApp”\n• “Open WhatsApp in a floating window”\n• “Go to settings”\n• “Make the wallpaper bluer” / “darker wallpaper”\n• “Dark theme” / “light theme”\n• “Search for birthday photos”\n• “Turn the feed off” / “feed every 30 minutes”\n• “Freeze TikTok” / “uninstall TikTok” (it asks first)\n\nWithout an AI key it understands the basics on the device. With your own AI key below it understands freer phrasing. It only listens when you tap the button.</string>
     <string name="voice_title">Voice commands</string>
     <string name="voice_summary">Optional button on the home screen. Listens only when you tap it; nothing runs in the background. Without an AI key, basic local rules are used.</string>
     <string name="voice_ai_summary">With your own key (OpenAI-compatible API), the transcribed phrase and your app names are sent to the provider you choose, only when you use voice. The key is stored encrypted on this device and never in backups.</string>

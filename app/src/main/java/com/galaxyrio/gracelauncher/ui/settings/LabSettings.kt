@@ -101,7 +101,30 @@ internal fun AdvancedSettings(onBack: () -> Unit,
                     }
                 }
             }
-            item { SettingsHeading(stringResource(R.string.voice_title)) }
+            item {
+                var showVoiceHelp by remember { mutableStateOf(false) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    SettingsHeading(stringResource(R.string.voice_title))
+                    IconButton(onClick = { showVoiceHelp = true },
+                        modifier = Modifier.size(32.dp).testTag("voice_help")
+                            .semantics { contentDescription = "voice_help" }) {
+                        Icon(painterResource(R.drawable.ms_info),
+                            stringResource(R.string.voice_help_title), Modifier.size(18.dp))
+                    }
+                }
+                if (showVoiceHelp) {
+                    AlertDialog(
+                        onDismissRequest = { showVoiceHelp = false },
+                        title = { Text(stringResource(R.string.voice_help_title)) },
+                        text = { Text(stringResource(R.string.voice_help_body)) },
+                        confirmButton = {
+                            TextButton(onClick = { showVoiceHelp = false }) {
+                                Text(stringResource(R.string.voice_help_close))
+                            }
+                        },
+                    )
+                }
+            }
             item {
                 val context = LocalContext.current
                 var voiceEnabled by remember { mutableStateOf(VoicePrefs.isEnabled(context)) }
