@@ -76,4 +76,45 @@ If nothing matches, reply {"action":"unknown"}."""
         }.getOrNull() ?: return VoiceAction.Unknown
         return parseVoiceActionJson(content)
     }
+
+    /**
+     * BYOK summary for the feed reader, reusing the voice provider/key.
+     * Only called on the user's explicit Summarize tap; returns null on any
+     * failure so the reader can fall back to its local extractive summary.
+     */
+    suspend fun summarize(config: VoicePrefs.AiConfig, title: String, body: String): String? {
+        if (!config.isUsable || !isAllowedBaseUrl(config.baseUrl) || body.isBlank()) return null
+        val payload = JSONObject().apply {
+            put("model", config.model)
+            put("temperature", 0.2)
+            put("messages", JSONArray().apply {
+                put(JSONObject().put("role", "system").put("content",
+                    "Resume el artículo en español en 4-6 frases claras, sin inventar datos."))
+                put(JSONObject().put("role", "user").put("content", "$title\n\n$body"))
+            })
+        }.toString()
+        val response = withContext(Dispatchers.IO) {
+            val connection = (URL(config.baseUrl.trimEnd('/') + "/chat/completions")
+                .openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                connectTimeout = 10_000
+                readTimeout = 30_000
+                doOutput = true
+                setRequestProperty("Content-Type", "application/json")
+                setRequestProperty("Authorization", "Bearer ${config.apiKey}")
+            }
+            try {
+                connection.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
+                val stream = if (connection.responseCode in 200..299) connection.inputStream
+                    else connection.errorStream
+                stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+            } finally {
+                connection.disconnect()
+            }
+        }
+        return runCatching {
+            JSONObject(response).getJSONArray("choices").getJSONObject(0)
+                .getJSONObject("message").getString("content")
+        }.getOrNull()?.trim()?.takeIf { it.isNotEmpty() }?.take(4000)
+    }
 }

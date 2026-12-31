@@ -1,0 +1,694 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+
+package com.galaxyrio.gracelauncher.ui.feed
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.galaxyrio.gracelauncher.R
+import com.galaxyrio.gracelauncher.data.*
+
+/** Local sections of the Inoreader-style feed; no account sections exist. */
+internal enum class FeedSection {
+    News, Discover, Later, Annotations, History, Saved, Tags,
+    Rules, Focuses, Config, EditFeeds, Properties,
+}
+
+internal typealias FeedUpdate = (FeedScreenSettings.() -> FeedScreenSettings) -> Unit
+
+@Composable
+internal fun FeedDrawer(
+    settings: FeedScreenSettings,
+    articles: List<FeedArticle>,
+    failures: List<FeedSourceFailure>,
+    section: FeedSection,
+    onSection: (FeedSection) -> Unit,
+    onSelectCategory: (String?) -> Unit,
+    onSelectSource: (FeedSource) -> Unit,
+    onUpdateFeed: FeedUpdate,
+    onClose: () -> Unit,
+) {
+    val library = settings.library
+    fun unreadOf(sourceNames: Set<String>): Int = articles.count {
+        it.source in sourceNames && !library.stateOf(it).read && library.passesFilters(it)
+    }
+    var libraryOpen by remember { mutableStateOf(true) }
+    var feedsOpen by remember { mutableStateOf(true) }
+    val expanded = remember { mutableStateMapOf<String, Boolean>() }
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        modifier = Modifier.fillMaxHeight().widthIn(max = 340.dp).fillMaxWidth(0.86f)
+            .testTag("feed_drawer"),
+    ) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+            .padding(horizontal = 12.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.feed_tab),
+                    style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f).padding(start = 8.dp))
+                IconButton(onClick = onClose) {
+                    Icon(painterResource(R.drawable.ms_close), stringResource(R.string.settings_cancel))
+                }
+            }
+            DrawerRow(R.drawable.ms_search, stringResource(R.string.feed_discover),
+                section == FeedSection.Discover) { onSection(FeedSection.Discover) }
+            DrawerRow(R.drawable.ms_format_list_bulleted, stringResource(R.string.feed_news),
+                section == FeedSection.News && settings.selectedCategory == null,
+                counter = if (settings.showCounters)
+                    unreadOf(settings.sources.map { it.name }.toSet()) else null) {
+                onSelectCategory(null); onSection(FeedSection.News)
+            }
+            DrawerRow(R.drawable.ms_schedule, stringResource(R.string.feed_read_later),
+                section == FeedSection.Later,
+                counter = if (settings.showCounters)
+                    library.states.values.count { it.readLater } else null) {
+                onSection(FeedSection.Later)
+            }
+            DrawerHeader(stringResource(R.string.feed_library), libraryOpen) { libraryOpen = !libraryOpen }
+            if (libraryOpen) {
+                DrawerRow(R.drawable.ms_format_quote, stringResource(R.string.feed_annotations),
+                    section == FeedSection.Annotations, indent = true,
+                    counter = library.states.values.sumOf { it.annotations.size + it.highlights.size }
+                        .takeIf { settings.showCounters && it > 0 }) { onSection(FeedSection.Annotations) }
+                DrawerRow(R.drawable.ms_history_2, stringResource(R.string.feed_recently_read),
+                    section == FeedSection.History, indent = true) { onSection(FeedSection.History) }
+                DrawerRow(R.drawable.ms_star, stringResource(R.string.feed_saved_pages),
+                    section == FeedSection.Saved, indent = true,
+                    counter = library.states.values.count { it.savedPage }
+                        .takeIf { settings.showCounters && it > 0 }) { onSection(FeedSection.Saved) }
+                DrawerRow(R.drawable.ms_label, stringResource(R.string.feed_tags),
+                    section == FeedSection.Tags, indent = true,
+                    counter = library.allTags.size.takeIf { settings.showCounters && it > 0 }) {
+                    onSection(FeedSection.Tags)
+                }
+            }
+            if (failures.isNotEmpty()) {
+                DrawerHeader(stringResource(R.string.feed_error_feeds), true) {}
+                failures.forEach { failure ->
+                    Text("⚠ ${failure.source}", color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.padding(start = 24.dp, top = 2.dp, bottom = 2.dp))
+                }
+            }
+            DrawerHeader(stringResource(R.string.feed_sources), feedsOpen) { feedsOpen = !feedsOpen }
+            if (feedsOpen) {
+                val categories = settings.allCategories
+                val uncategorized = settings.sources.filter { it.category.isBlank() }
+                categories.forEach { category ->
+                    val open = expanded[category] ?: true
+                    DrawerRow(R.drawable.ms_category, category,
+                        section == FeedSection.News && settings.selectedCategory == category,
+                        counter = if (settings.showCounters)
+                            unreadOf(settings.sourcesIn(category).map { it.name }.toSet()) else null,
+                        trailing = {
+                            IconButton(onClick = { expanded[category] = !open },
+                                modifier = Modifier.size(36.dp)) {
+                                Icon(painterResource(
+                                    if (open) R.drawable.ms_expand_more else R.drawable.ms_chevron_forward),
+                                    contentDescription = category)
+                            }
+                        }) {
+                        onSelectCategory(category); onSection(FeedSection.News)
+                    }
+                    if (open) settings.sourcesIn(category).forEach { source ->
+                        DrawerSourceRow(source, settings, unreadOf(setOf(source.name))) {
+                            onSelectSource(source)
+                        }
+                    }
+                }
+                if (uncategorized.isNotEmpty()) {
+                    if (categories.isNotEmpty()) DrawerRow(R.drawable.ms_category,
+                        stringResource(R.string.feed_category_none),
+                        section == FeedSection.News && settings.selectedCategory == "",
+                        counter = if (settings.showCounters)
+                            unreadOf(uncategorized.map { it.name }.toSet()) else null) {
+                        onSelectCategory(""); onSection(FeedSection.News)
+                    }
+                    uncategorized.forEach { source ->
+                        DrawerSourceRow(source, settings, unreadOf(setOf(source.name))) {
+                            onSelectSource(source)
+                        }
+                    }
+                }
+                DrawerRow(R.drawable.ms_edit, stringResource(R.string.feed_edit_feeds),
+                    section == FeedSection.EditFeeds, indent = true) { onSection(FeedSection.EditFeeds) }
+                DrawerRow(R.drawable.ms_info, stringResource(R.string.feed_feed_properties),
+                    section == FeedSection.Properties, indent = true) { onSection(FeedSection.Properties) }
+            }
+            HorizontalDivider(Modifier.padding(vertical = 8.dp))
+            DrawerRow(R.drawable.ms_edit, stringResource(R.string.feed_rules),
+                section == FeedSection.Rules,
+                counter = library.rules.size.takeIf { settings.showCounters && it > 0 }) {
+                onSection(FeedSection.Rules)
+            }
+            DrawerRow(R.drawable.ms_visibility, stringResource(R.string.feed_focuses),
+                section == FeedSection.Focuses,
+                counter = library.focuses.size.takeIf { settings.showCounters && it > 0 }) {
+                onSection(FeedSection.Focuses)
+            }
+            Text(stringResource(R.string.feed_theme), style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier.padding(start = 12.dp, top = 10.dp, bottom = 4.dp))
+            Row(Modifier.padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("day" to R.string.feed_theme_day, "night" to R.string.feed_theme_night,
+                    "auto" to R.string.feed_theme_auto).forEach { (value, label) ->
+                    FilterChip(selected = settings.feedTheme == value,
+                        onClick = { onUpdateFeed { copy(feedTheme = value) } },
+                        label = { Text(stringResource(label)) },
+                        modifier = Modifier.testTag("feed_theme_$value"))
+                }
+            }
+            DrawerRow(R.drawable.ms_settings, stringResource(R.string.feed_interface),
+                section == FeedSection.Config) { onSection(FeedSection.Config) }
+            if (library.notices.isNotEmpty()) {
+                HorizontalDivider(Modifier.padding(vertical = 8.dp))
+                Text(stringResource(R.string.feed_notices), style = MaterialTheme.typography.labelLarge,
+                    modifier = Modifier.padding(start = 12.dp, bottom = 4.dp))
+                library.notices.forEach { notice ->
+                    Text("🔔 $notice", style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(start = 12.dp, top = 2.dp, bottom = 2.dp))
+                }
+                TextButton(onClick = { onUpdateFeed { copy(library = library.copy(notices = emptyList())) } }) {
+                    Text(stringResource(R.string.feed_clear_notices))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DrawerHeader(label: String, open: Boolean, onToggle: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable(onClick = onToggle)
+        .padding(start = 12.dp, top = 12.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Text(label.uppercase(), style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+        Icon(painterResource(if (open) R.drawable.ms_expand_more else R.drawable.ms_chevron_forward),
+            contentDescription = label, modifier = Modifier.size(20.dp))
+    }
+}
+
+@Composable
+private fun DrawerRow(icon: Int, label: String, selected: Boolean, indent: Boolean = false,
+    counter: Int? = null, trailing: @Composable (() -> Unit)? = null, onClick: () -> Unit) {
+    Surface(onClick = onClick, shape = RoundedCornerShape(14.dp),
+        color = if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
+        modifier = Modifier.fillMaxWidth().padding(start = if (indent) 16.dp else 0.dp)) {
+        Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(22.dp))
+            Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (counter != null && counter > 0) Text(counter.toString(),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary)
+            trailing?.invoke()
+        }
+    }
+}
+
+@Composable
+private fun DrawerSourceRow(source: FeedSource, settings: FeedScreenSettings,
+    unread: Int, onClick: () -> Unit) {
+    Surface(onClick = onClick, shape = RoundedCornerShape(14.dp), color = Color.Transparent,
+        modifier = Modifier.fillMaxWidth().padding(start = 32.dp)) {
+        Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (settings.sourceIcon) Box(
+                Modifier.size(24.dp).clip(RoundedCornerShape(8.dp))
+                    .background(MaterialTheme.colorScheme.tertiaryContainer),
+                contentAlignment = Alignment.Center) {
+                Text(source.name.trim().take(1).uppercase(),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onTertiaryContainer)
+            }
+            Text(source.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (settings.showCounters && unread > 0) Text(unread.toString(),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary)
+        }
+    }
+}
+
+/** Full-screen local panel (Discover/Rules/Focuses/Config/Edit/Properties). */
+@Composable
+internal fun FeedPanel(title: String, onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxSize()
+        .testTag("feed_panel")) {
+        Column(Modifier.fillMaxSize()) {
+            Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onClose) {
+                    Icon(painterResource(R.drawable.ms_arrow_back), stringResource(R.string.settings_back))
+                }
+                Text(title, style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            }
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp), content = content)
+        }
+    }
+}
+
+@Composable
+internal fun DiscoverPanel(settings: FeedScreenSettings, onUpdateFeed: FeedUpdate,
+    onAdded: () -> Unit, onClose: () -> Unit) {
+    FeedPanel(stringResource(R.string.feed_discover), onClose) {
+        Text(stringResource(R.string.feed_discover_hint),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+        CuratedFeeds.groupBy { it.category }.forEach { (category, feeds) ->
+            Text(category, style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
+            feeds.forEach { curated ->
+                val added = settings.sources.any { it.url == curated.url }
+                Surface(shape = RoundedCornerShape(18.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    modifier = Modifier.fillMaxWidth()) {
+                    Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Column(Modifier.weight(1f)) {
+                            Text(curated.name, style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.SemiBold)
+                            Text(curated.url, style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        if (added) Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(painterResource(R.drawable.ms_check),
+                                stringResource(R.string.feed_already_added))
+                            Text(stringResource(R.string.feed_already_added),
+                                style = MaterialTheme.typography.bodySmall)
+                        } else FilledTonalButton(onClick = {
+                            onUpdateFeed {
+                                copy(sources = (sources + FeedSource(curated.name, curated.url,
+                                    curated.category)).distinctBy { it.url }.take(200),
+                                    categories = (categories + curated.category).distinct())
+                            }
+                            onAdded()
+                        }, modifier = Modifier.testTag("feed_discover_add:${curated.name}")) {
+                            Icon(painterResource(R.drawable.ms_add), contentDescription = null)
+                            Text(stringResource(R.string.feed_source_add))
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun RulesPanel(settings: FeedScreenSettings, initialSource: String,
+    onUpdateFeed: FeedUpdate, onClose: () -> Unit) {
+    val library = settings.library
+    var word by remember(initialSource) { mutableStateOf("") }
+    var source by remember(initialSource) { mutableStateOf(initialSource) }
+    var tag by remember { mutableStateOf("") }
+    var action by remember { mutableStateOf(FeedRuleAction.Tag) }
+    FeedPanel(stringResource(R.string.feed_rules), onClose) {
+        Text(stringResource(R.string.feed_create_rule), style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold)
+        OutlinedTextField(word, { word = it.take(120) }, singleLine = true,
+            label = { Text(stringResource(R.string.feed_rule_word)) },
+            modifier = Modifier.fillMaxWidth().testTag("feed_rule_word"))
+        OutlinedTextField(source, { source = it.take(120) }, singleLine = true,
+            label = { Text(stringResource(R.string.feed_rule_source)) },
+            modifier = Modifier.fillMaxWidth().testTag("feed_rule_source"))
+        Text(stringResource(R.string.feed_rule_action), style = MaterialTheme.typography.labelLarge)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth().horizontalScrollIfNeeded()) {
+            FeedRuleAction.entries.forEach { value ->
+                FilterChip(selected = action == value, onClick = { action = value },
+                    label = { Text(stringResource(ruleActionLabel(value))) })
+            }
+        }
+        if (action == FeedRuleAction.Tag) OutlinedTextField(tag, { tag = it.take(40) },
+            singleLine = true, label = { Text(stringResource(R.string.feed_rule_tag)) },
+            modifier = Modifier.fillMaxWidth().testTag("feed_rule_tag"))
+        Button(onClick = {
+            val rule = FeedRule(id = "rule-${System.currentTimeMillis()}",
+                pattern = word.trim(), sourcePattern = source.trim(),
+                action = action, tag = tag.trim())
+            onUpdateFeed { copy(library = library.copy(rules = (library.rules + rule).take(100))) }
+            word = ""; tag = ""
+        }, enabled = word.isNotBlank() || source.isNotBlank(),
+            modifier = Modifier.testTag("feed_rule_save")) {
+            Text(stringResource(R.string.feed_rule_save))
+        }
+        HorizontalDivider()
+        if (library.rules.isEmpty()) Text(stringResource(R.string.feed_rules_empty))
+        library.rules.forEach { rule ->
+            Surface(shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                modifier = Modifier.fillMaxWidth()) {
+                Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier.weight(1f)) {
+                        Text(listOf(rule.pattern, rule.sourcePattern).filter { it.isNotBlank() }
+                            .joinToString(" · ").ifEmpty { "*" },
+                            style = MaterialTheme.typography.bodyLarge)
+                        Text(stringResource(ruleActionLabel(rule.action)) +
+                            if (rule.tag.isNotBlank()) ": ${rule.tag}" else "",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Switch(checked = rule.enabled, onCheckedChange = { enabled ->
+                        onUpdateFeed { copy(library = library.copy(rules = library.rules.map {
+                            if (it.id == rule.id) it.copy(enabled = enabled) else it })) }
+                    })
+                    IconButton(onClick = {
+                        onUpdateFeed { copy(library = library.copy(
+                            rules = library.rules.filterNot { it.id == rule.id })) }
+                    }) {
+                        Icon(painterResource(R.drawable.ms_delete), stringResource(R.string.feed_delete))
+                    }
+                }
+            }
+        }
+    }
+}
+
+internal fun ruleActionLabel(action: FeedRuleAction): Int = when (action) {
+    FeedRuleAction.Tag -> R.string.feed_tag_action
+    FeedRuleAction.MarkRead -> R.string.feed_mark_read
+    FeedRuleAction.Star -> R.string.feed_star
+    FeedRuleAction.Hide -> R.string.feed_rule_hide
+    FeedRuleAction.Notify -> R.string.feed_rule_notify
+}
+
+@Composable
+private fun Modifier.horizontalScrollIfNeeded(): Modifier =
+    this.then(Modifier) // chips wrap by shrinking; kept simple and stable
+
+@Composable
+internal fun WordEditor(title: String, hint: String, words: List<String>,
+    onChange: (List<String>) -> Unit) {
+    var draft by remember { mutableStateOf("") }
+    Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
+        modifier = Modifier.padding(top = 8.dp))
+    if (hint.isNotBlank()) Text(hint, style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant)
+    if (words.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.fillMaxWidth()) {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            words.chunked(3).forEach { chunk ->
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    chunk.forEach { word ->
+                        InputChip(selected = false, onClick = { onChange(words - word) },
+                            label = { Text(word) },
+                            trailingIcon = {
+                                Icon(painterResource(R.drawable.ms_close),
+                                    stringResource(R.string.feed_delete), Modifier.size(16.dp))
+                            })
+                    }
+                }
+            }
+        }
+    }
+    Row(verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedTextField(draft, { draft = it.take(60) }, singleLine = true,
+            label = { Text(stringResource(R.string.feed_add_word)) },
+            modifier = Modifier.weight(1f))
+        FilledTonalButton(onClick = {
+            draft.trim().takeIf { it.isNotEmpty() }?.let { onChange((words + it).distinct()) }
+            draft = ""
+        }, enabled = draft.isNotBlank()) { Text(stringResource(R.string.feed_add_word)) }
+    }
+}
+
+@Composable
+internal fun FocusesPanel(settings: FeedScreenSettings, onUpdateFeed: FeedUpdate, onClose: () -> Unit) {
+    val library = settings.library
+    FeedPanel(stringResource(R.string.feed_focuses), onClose) {
+        WordEditor(stringResource(R.string.feed_focuses), stringResource(R.string.feed_focus_hint),
+            library.focuses) { words ->
+            onUpdateFeed { copy(library = library.copy(focuses = words)) }
+        }
+        WordEditor(stringResource(R.string.feed_allow_filter), "", library.allowWords) { words ->
+            onUpdateFeed { copy(library = library.copy(allowWords = words)) }
+        }
+        WordEditor(stringResource(R.string.feed_block_filter), "", library.blockWords) { words ->
+            onUpdateFeed { copy(library = library.copy(blockWords = words)) }
+        }
+    }
+}
+
+@Composable
+internal fun ChoiceRow(title: String, options: List<Pair<String, Int>>, selected: String,
+    onSelect: (String) -> Unit) {
+    Text(title, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 6.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        options.forEach { (value, label) ->
+            FilterChip(selected = selected == value, onClick = { onSelect(value) },
+                label = { Text(stringResource(label)) })
+        }
+    }
+}
+
+@Composable
+internal fun ToggleRow(label: String, checked: Boolean, tag: String, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable { onChange(!checked) }.padding(vertical = 6.dp)
+        .testTag(tag), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+        Switch(checked = checked, onCheckedChange = onChange)
+    }
+}
+
+@Composable
+internal fun ConfigPanel(settings: FeedScreenSettings, onUpdateFeed: FeedUpdate, onClose: () -> Unit) {
+    FeedPanel(stringResource(R.string.feed_interface), onClose) {
+        ChoiceRow(stringResource(R.string.feed_view), listOf(
+            "list" to R.string.feed_view_list, "magazine" to R.string.feed_view_magazine,
+            "card" to R.string.feed_view_card), settings.viewMode) { value ->
+            onUpdateFeed { copy(viewMode = value) } }
+        ChoiceRow(stringResource(R.string.feed_order), listOf(
+            "newest" to R.string.feed_sort_newest, "oldest" to R.string.feed_sort_oldest),
+            settings.sortOrder) { value -> onUpdateFeed { copy(sortOrder = value) } }
+        ChoiceRow(stringResource(R.string.feed_grouping), listOf(
+            "none" to R.string.feed_group_none, "feed" to R.string.feed_group_feed,
+            "date" to R.string.feed_group_date), settings.groupBy) { value ->
+            onUpdateFeed { copy(groupBy = value) } }
+        ChoiceRow(stringResource(R.string.feed_filter), listOf(
+            "all" to R.string.feed_filter_all, "unread" to R.string.feed_filter_unread,
+            "starred" to R.string.feed_filter_starred), settings.listFilter) { value ->
+            onUpdateFeed { copy(listFilter = value) } }
+        ChoiceRow(stringResource(R.string.feed_theme), listOf(
+            "day" to R.string.feed_theme_day, "night" to R.string.feed_theme_night,
+            "auto" to R.string.feed_theme_auto), settings.feedTheme) { value ->
+            onUpdateFeed { copy(feedTheme = value) } }
+        Text(stringResource(R.string.feed_initial_category),
+            style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 6.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(selected = !settings.hasInitialCategory, onClick = {
+                onUpdateFeed { copy(hasInitialCategory = false, initialCategory = null) }
+            }, label = { Text(stringResource(R.string.feed_initial_keep)) })
+            FilterChip(selected = settings.hasInitialCategory && settings.initialCategory == null,
+                onClick = { onUpdateFeed { copy(hasInitialCategory = true, initialCategory = null) } },
+                label = { Text(stringResource(R.string.feed_category_all)) })
+        }
+        settings.allCategories.chunked(3).forEach { chunk ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                chunk.forEach { category ->
+                    FilterChip(selected = settings.hasInitialCategory &&
+                        settings.initialCategory == category, onClick = {
+                        onUpdateFeed { copy(hasInitialCategory = true, initialCategory = category) }
+                    }, label = { Text(category) })
+                }
+            }
+        }
+        HorizontalDivider()
+        ToggleRow(stringResource(R.string.feed_only_unread), settings.onlyUnread, "feed_cfg_only_unread") {
+            onUpdateFeed { copy(onlyUnread = it) } }
+        ToggleRow(stringResource(R.string.feed_mark_read_scroll), settings.markReadOnScroll,
+            "feed_cfg_mark_scroll") { onUpdateFeed { copy(markReadOnScroll = it) } }
+        ToggleRow(stringResource(R.string.feed_open_web_direct), settings.directOpenOriginal,
+            "feed_cfg_direct") { onUpdateFeed { copy(directOpenOriginal = it) } }
+        ToggleRow(stringResource(R.string.feed_no_images), settings.noImages, "feed_cfg_no_images") {
+            onUpdateFeed { copy(noImages = it) } }
+        ToggleRow(stringResource(R.string.feed_preload), settings.preloadFullText, "feed_cfg_preload") {
+            onUpdateFeed { copy(preloadFullText = it) } }
+        ToggleRow(stringResource(R.string.feed_show_counters), settings.showCounters, "feed_cfg_counters") {
+            onUpdateFeed { copy(showCounters = it) } }
+        ToggleRow(stringResource(R.string.feed_icon), settings.sourceIcon, "feed_cfg_icons") {
+            onUpdateFeed { copy(sourceIcon = it) } }
+        ToggleRow(stringResource(R.string.feed_dedupe), settings.library.dedupe, "feed_cfg_dedupe") {
+            onUpdateFeed { copy(library = library.copy(dedupe = it)) } }
+        ToggleRow(stringResource(R.string.feed_reader_serif), settings.readerSerif, "feed_cfg_serif") {
+            onUpdateFeed { copy(readerSerif = it) } }
+        Text("${stringResource(R.string.feed_reader_size)}: ${settings.readerFontPercent}%",
+            style = MaterialTheme.typography.labelLarge)
+        Slider(value = settings.readerFontPercent.toFloat(),
+            onValueChange = { value -> onUpdateFeed { copy(readerFontPercent = value.toInt()) } },
+            valueRange = 70f..160f, steps = 17, modifier = Modifier.testTag("feed_cfg_reader_size"))
+        val titleSize = settings.text(FeedText.Title).size
+        Text("${stringResource(R.string.feed_font_size)}: $titleSize",
+            style = MaterialTheme.typography.labelLarge)
+        Slider(value = titleSize.toFloat(), onValueChange = { value ->
+            onUpdateFeed {
+                val current = text(FeedText.Title)
+                copy(typography = typography + (FeedText.Title to
+                    current.copy(size = value.toInt().coerceIn(12, 28))))
+            }
+        }, valueRange = 12f..28f, steps = 15, modifier = Modifier.testTag("feed_cfg_font_size"))
+    }
+}
+
+@Composable
+internal fun EditFeedsPanel(settings: FeedScreenSettings, onUpdateFeed: FeedUpdate,
+    onAdd: () -> Unit, onClose: () -> Unit) {
+    FeedPanel(stringResource(R.string.feed_edit_feeds), onClose) {
+        Text(stringResource(R.string.feed_drag_hint), style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+        settings.sources.forEachIndexed { index, source ->
+            var dragOffset by remember(source.url) { mutableFloatStateOf(0f) }
+            Surface(shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                modifier = Modifier.fillMaxWidth().height(64.dp)
+                    .offset(y = dragOffset.dp)
+                    .draggable(orientation = Orientation.Vertical,
+                        state = rememberDraggableState { delta -> dragOffset += delta / 2.5f },
+                        onDragStopped = {
+                            val steps = (dragOffset / 64f).toInt()
+                            dragOffset = 0f
+                            if (steps != 0) onUpdateFeed {
+                                val moved = sources.toMutableList()
+                                val item = moved.removeAt(index)
+                                moved.add((index + steps).coerceIn(0, moved.size), item)
+                                copy(sources = moved)
+                            }
+                        })) {
+                Row(Modifier.padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Icon(painterResource(R.drawable.ms_drag_indicator), contentDescription = null)
+                    Column(Modifier.weight(1f)) {
+                        Text(source.name, style = MaterialTheme.typography.bodyLarge,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(source.category.ifBlank { source.url },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    IconButton(onClick = {
+                        if (index > 0) onUpdateFeed {
+                            val moved = sources.toMutableList()
+                            val item = moved.removeAt(index); moved.add(index - 1, item)
+                            copy(sources = moved)
+                        }
+                    }, enabled = index > 0) {
+                        Text("↑", style = MaterialTheme.typography.titleMedium)
+                    }
+                    IconButton(onClick = {
+                        if (index < settings.sources.lastIndex) onUpdateFeed {
+                            val moved = sources.toMutableList()
+                            val item = moved.removeAt(index); moved.add(index + 1, item)
+                            copy(sources = moved)
+                        }
+                    }, enabled = index < settings.sources.lastIndex) {
+                        Text("↓", style = MaterialTheme.typography.titleMedium)
+                    }
+                    IconButton(onClick = {
+                        onUpdateFeed { copy(sources = sources.filterNot { it.url == source.url }) }
+                    }) {
+                        Icon(painterResource(R.drawable.ms_delete),
+                            stringResource(R.string.feed_source_delete, source.name))
+                    }
+                }
+            }
+        }
+        Button(onClick = onAdd, modifier = Modifier.testTag("feed_edit_add")) {
+            Icon(painterResource(R.drawable.ms_add), contentDescription = null)
+            Text(stringResource(R.string.feed_source_add))
+        }
+    }
+}
+
+@Composable
+internal fun PropertiesPanel(settings: FeedScreenSettings, onUpdateFeed: FeedUpdate,
+    onCreateRule: (String) -> Unit, onClose: () -> Unit) {
+    var expandedUrl by remember { mutableStateOf<String?>(null) }
+    FeedPanel(stringResource(R.string.feed_feed_properties), onClose) {
+        if (settings.sources.isEmpty()) Text(stringResource(R.string.feed_sources_empty))
+        settings.sources.forEach { source ->
+            Surface(shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(Modifier.fillMaxWidth().clickable {
+                        expandedUrl = if (expandedUrl == source.url) null else source.url
+                    }, verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(source.name, style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.SemiBold)
+                            Text(source.url, style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        Icon(painterResource(if (expandedUrl == source.url)
+                            R.drawable.ms_expand_more else R.drawable.ms_chevron_forward),
+                            contentDescription = source.name)
+                    }
+                    if (expandedUrl == source.url) {
+                        Text(stringResource(R.string.feed_categories),
+                            style = MaterialTheme.typography.labelLarge)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilterChip(selected = source.category.isBlank(), onClick = {
+                                onUpdateFeed { copy(sources = sources.map {
+                                    if (it.url == source.url) it.copy(category = "") else it }) }
+                            }, label = { Text(stringResource(R.string.feed_category_none)) })
+                            settings.allCategories.take(2).forEach { category ->
+                                FilterChip(selected = source.category == category, onClick = {
+                                    onUpdateFeed { copy(sources = sources.map {
+                                        if (it.url == source.url) it.copy(category = category) else it }) }
+                                }, label = { Text(category) })
+                            }
+                        }
+                        settings.allCategories.drop(2).chunked(3).forEach { chunk ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                chunk.forEach { category ->
+                                    FilterChip(selected = source.category == category, onClick = {
+                                        onUpdateFeed { copy(sources = sources.map {
+                                            if (it.url == source.url) it.copy(category = category) else it }) }
+                                    }, label = { Text(category) })
+                                }
+                            }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            TextButton(onClick = { onCreateRule(source.name) }) {
+                                Text(stringResource(R.string.feed_create_rule))
+                            }
+                            if (source.category.isNotBlank()) TextButton(onClick = {
+                                onUpdateFeed { copy(hasInitialCategory = true,
+                                    initialCategory = source.category) }
+                            }) { Text(stringResource(R.string.feed_category_start_set)) }
+                            TextButton(onClick = {
+                                onUpdateFeed { copy(sources = sources.filterNot { it.url == source.url }) }
+                            }) { Text(stringResource(R.string.feed_delete)) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

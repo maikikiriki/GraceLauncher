@@ -128,7 +128,8 @@ internal fun ReaderPreview(article: FeedArticle, settings: FeedScreenSettings) {
 }
 
 @Composable
-internal fun ArticleDialog(article: FeedArticle, settings: FeedScreenSettings, origin: Rect, onClosed: () -> Unit) {
+internal fun ArticleDialog(article: FeedArticle, settings: FeedScreenSettings, origin: Rect,
+    onUpdateFeed: FeedUpdate = {}, onClosed: () -> Unit) {
     var closing by remember { mutableStateOf(false) }
     val progress = remember { Animatable(0f) }
     val colors = MaterialTheme.colorScheme
