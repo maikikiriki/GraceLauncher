@@ -78,8 +78,9 @@ internal data class FeedCandidate(val url: String, val title: String, val rows: 
 internal fun chooseFeedCandidate(candidates: List<FeedCandidate>): FeedCandidate? =
     candidates.firstOrNull { it.title.isNotBlank() } ?: candidates.firstOrNull()
 
-private fun tryCandidate(url: String, sourceName: String): FeedCandidate? {
-    val download = downloadFeed(url, connectMs = 5_000, readMs = 8_000, maxBytes = 2 * 1024 * 1024)
+private fun tryCandidate(url: String, sourceName: String, deadlineMs: Long = 45_000): FeedCandidate? {
+    val download = downloadFeed(url, connectMs = 5_000, readMs = 8_000, maxBytes = 2 * 1024 * 1024,
+        deadlineMs = deadlineMs)
     val bytes = download.bytes ?: return null
     val probe = FeedSource(sourceName.ifBlank { FeedSource.hostOf(url) }, download.finalUrl.ifBlank { url })
     val rows = runCatching { FeedParser.parseFeed(bytes, probe) }.getOrNull()
@@ -102,32 +103,34 @@ internal fun resolveFeedUrl(raw: String, sourceName: String = "",
     // Bluesky, GitHub, and X through the configured public instances.
     for (candidate in socialFeedCandidates(normalized, xInstances)) {
         if (!shouldContinue() || System.currentTimeMillis() > deadline) break
-        tryCandidate(candidate, sourceName)?.let { found ->
+        tryCandidate(candidate, sourceName, deadline - System.currentTimeMillis())?.let { found ->
             return FeedResolution.Found(found.url, found.title, found.rows, corrected = true)
         }
     }
     // YouTube @handle/user/custom addresses need the channel id from the page.
     if (isYouTubeHandleUrl(normalized) && shouldContinue()) {
         val page = downloadBytesResult(normalized, "text/html,application/xhtml+xml",
-            maxBytes = 1536 * 1024, connectMs = 5_000, readMs = 8_000)
+            maxBytes = 1536 * 1024, connectMs = 5_000, readMs = 8_000,
+            deadlineMs = deadline - System.currentTimeMillis())
         val channelId = page.bytes?.let {
             youtubeChannelIdFromHtml(String(it, Charsets.UTF_8)) }
         if (channelId != null) {
             tryCandidate("https://www.youtube.com/feeds/videos.xml?channel_id=$channelId",
-                sourceName)?.let { found ->
+                sourceName, deadline - System.currentTimeMillis())?.let { found ->
                 return FeedResolution.Found(found.url, found.title, found.rows, corrected = true)
             }
         }
     }
     if (!shouldContinue()) return FeedResolution.NotFound
-    tryCandidate(normalized, sourceName)?.let { candidate ->
+    tryCandidate(normalized, sourceName, deadline - System.currentTimeMillis())?.let { candidate ->
         return FeedResolution.Found(candidate.url, candidate.title, candidate.rows,
             corrected = candidate.url != normalized)
     }
     if (!shouldContinue() || System.currentTimeMillis() > deadline) return FeedResolution.NotFound
     // Not a feed itself: read the page (bounded) for declared feeds.
     val page = downloadBytesResult(normalized, "text/html,application/xhtml+xml",
-        maxBytes = 1024 * 1024, connectMs = 5_000, readMs = 8_000)
+        maxBytes = 1024 * 1024, connectMs = 5_000, readMs = 8_000,
+        deadlineMs = deadline - System.currentTimeMillis())
     val pageUrl = page.finalUrl.ifBlank { normalized }
     val declared = page.bytes?.let {
         declaredFeedLinks(String(it, Charsets.UTF_8), pageUrl)
@@ -137,7 +140,7 @@ internal fun resolveFeedUrl(raw: String, sourceName: String = "",
         // Cancellation is honoured between candidates; one in-flight
         // download is bounded by its own timeouts/deadline.
         if (!shouldContinue() || System.currentTimeMillis() > deadline) break
-        tryCandidate(url, sourceName)?.let { valid.add(it) }
+        tryCandidate(url, sourceName, deadline - System.currentTimeMillis())?.let { valid.add(it) }
         // A declared feed that validates is the site's own answer; stop there.
         if (valid.isNotEmpty() && url in declared) break
         if (valid.size >= 3) break

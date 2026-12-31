@@ -303,13 +303,15 @@ internal class DownloadResult(val bytes: ByteArray?, val reason: FeedFailureReas
 
 /** Bounded download: only http(s), 5 MB cap, short timeouts, no cookies. */
 internal fun downloadFeed(url: String, connectMs: Int = 10_000, readMs: Int = 20_000,
-    maxBytes: Int = 5 * 1024 * 1024, etag: String = "", lastModified: String = ""): DownloadResult =
+    maxBytes: Int = 5 * 1024 * 1024, etag: String = "", lastModified: String = "",
+    deadlineMs: Long = 45_000): DownloadResult =
     downloadBytesResult(url, "application/rss+xml, application/atom+xml, application/feed+json, " +
         "application/json, application/xml, text/xml;q=0.9, */*;q=0.5", maxBytes, connectMs, readMs,
-        etag = etag, lastModified = lastModified)
+        etag = etag, lastModified = lastModified, deadlineMs = deadlineMs)
 
-internal fun downloadBytes(url: String, accept: String, maxBytes: Int = 5 * 1024 * 1024): ByteArray? =
-    downloadBytesResult(url, accept, maxBytes).bytes
+internal fun downloadBytes(url: String, accept: String, maxBytes: Int = 5 * 1024 * 1024,
+    connectMs: Int = 10_000, readMs: Int = 20_000, deadlineMs: Long = 60_000): ByteArray? =
+    downloadBytesResult(url, accept, maxBytes, connectMs, readMs, deadlineMs = deadlineMs).bytes
 
 /**
  * Old OPML lists are full of http:// URLs. Android blocks cleartext and
@@ -319,12 +321,18 @@ internal fun downloadBytes(url: String, accept: String, maxBytes: Int = 5 * 1024
  */
 internal fun downloadBytesResult(url: String, accept: String, maxBytes: Int = 5 * 1024 * 1024,
     connectMs: Int = 10_000, readMs: Int = 20_000,
-    etag: String = "", lastModified: String = ""): DownloadResult {
+    etag: String = "", lastModified: String = "", deadlineMs: Long = 60_000): DownloadResult {
     val target = webLink(url) ?: return DownloadResult(null, FeedFailureReason.Network)
+    // One total deadline across the https upgrade, the http fallback and
+    // every redirect: per-hop timeouts alone could keep a dead source
+    // (and the radio) busy for minutes.
+    val deadlineAt = System.currentTimeMillis() + deadlineMs.coerceAtLeast(1_000)
     val candidates = feedCandidates(target)
     var last = DownloadResult(null, FeedFailureReason.Network)
     for (candidate in candidates) {
-        last = downloadOnce(candidate, accept, maxBytes, connectMs, readMs, etag, lastModified)
+        if (System.currentTimeMillis() >= deadlineAt)
+            return DownloadResult(null, FeedFailureReason.Timeout)
+        last = downloadOnce(candidate, accept, maxBytes, connectMs, readMs, etag, lastModified, deadlineAt)
         if (last.bytes != null || last.notModified) return last
     }
     return last
@@ -337,14 +345,16 @@ internal fun feedCandidates(url: String): List<String> =
 
 private fun downloadOnce(start: String, accept: String, maxBytes: Int,
     connectMs: Int = 10_000, readMs: Int = 20_000,
-    etag: String = "", lastModified: String = ""): DownloadResult {
+    etag: String = "", lastModified: String = "", deadlineAt: Long = Long.MAX_VALUE): DownloadResult {
     var current = start
     repeat(6) {
+        val remaining = deadlineAt - System.currentTimeMillis()
+        if (remaining <= 0) return DownloadResult(null, FeedFailureReason.Timeout)
         val connection = runCatching { URL(current).openConnection() as HttpURLConnection }.getOrNull()
             ?: return DownloadResult(null, FeedFailureReason.Network)
         try {
-            connection.connectTimeout = connectMs
-            connection.readTimeout = readMs
+            connection.connectTimeout = minOf(connectMs.toLong(), remaining).toInt().coerceAtLeast(1)
+            connection.readTimeout = minOf(readMs.toLong(), remaining).toInt().coerceAtLeast(1)
             connection.instanceFollowRedirects = false
             // Some publishers reject unknown agents outright (403); identify as a
             // browser-compatible reader, still naming the app.
@@ -379,6 +389,8 @@ private fun downloadOnce(start: String, accept: String, maxBytes: Int,
                 val output = java.io.ByteArrayOutputStream()
                 val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
                 while (true) {
+                    if (System.currentTimeMillis() >= deadlineAt)
+                        return DownloadResult(null, FeedFailureReason.Timeout)
                     val count = it.read(buffer)
                     if (count < 0) break
                     if (output.size() + count > maxBytes)

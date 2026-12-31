@@ -8,8 +8,13 @@ import android.net.Uri
 import android.os.Build
 import android.provider.MediaStore
 import androidx.core.content.ContextCompat
+import android.os.Bundle
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -54,7 +59,7 @@ internal class BuiltInSearch(context: Context) {
     suspend fun files(query: String): List<SearchFile>? = withContext(Dispatchers.IO) {
         if (!hasFileAccess()) return@withContext null
         val term = query.trim()
-        if (term.isEmpty()) return@withContext emptyList()
+        if (term.isEmpty() || term.length > 256) return@withContext emptyList()
         val collections = buildList {
             add(MediaStore.Images.Media.EXTERNAL_CONTENT_URI)
             add(MediaStore.Video.Media.EXTERNAL_CONTENT_URI)
@@ -65,6 +70,7 @@ internal class BuiltInSearch(context: Context) {
         val results = mutableListOf<SearchFile>()
         for (collection in collections) {
             if (results.size >= 10) break
+            currentCoroutineContext().ensureActive()
             runCatching {
                 val projection = arrayOf(
                     MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME,
@@ -72,12 +78,30 @@ internal class BuiltInSearch(context: Context) {
                     MediaStore.MediaColumns.DATE_MODIFIED,
                 ) + if (Build.VERSION.SDK_INT >= 29) arrayOf(MediaStore.MediaColumns.RELATIVE_PATH)
                     else arrayOf(MediaStore.MediaColumns.DATA)
-                app.contentResolver.query(
-                    collection, projection,
-                    "${MediaStore.MediaColumns.DISPLAY_NAME} LIKE ? ESCAPE '\\'",
-                    arrayOf("%$escaped%"),
-                    "${MediaStore.MediaColumns.DATE_MODIFIED} DESC",
-                )?.use { cursor ->
+                // LIMIT in the provider, not just in the cursor loop: a
+                // common term must not scan/sort the whole media library.
+                val limit = 10 - results.size
+                val cursor = if (Build.VERSION.SDK_INT >= 30) {
+                    app.contentResolver.query(collection, projection, Bundle().apply {
+                        putString(android.content.ContentResolver.QUERY_ARG_SQL_SELECTION,
+                            "${MediaStore.MediaColumns.DISPLAY_NAME} LIKE ? ESCAPE '\\'")
+                        putStringArray(android.content.ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS,
+                            arrayOf("%$escaped%"))
+                        putStringArray(android.content.ContentResolver.QUERY_ARG_SORT_COLUMNS,
+                            arrayOf(MediaStore.MediaColumns.DATE_MODIFIED))
+                        putInt(android.content.ContentResolver.QUERY_ARG_SORT_DIRECTION,
+                            android.content.ContentResolver.QUERY_SORT_DIRECTION_DESCENDING)
+                        putInt(android.content.ContentResolver.QUERY_ARG_LIMIT, limit)
+                    }, null)
+                } else {
+                    app.contentResolver.query(
+                        collection, projection,
+                        "${MediaStore.MediaColumns.DISPLAY_NAME} LIKE ? ESCAPE '\\'",
+                        arrayOf("%$escaped%"),
+                        "${MediaStore.MediaColumns.DATE_MODIFIED} DESC LIMIT $limit",
+                    )
+                }
+                cursor?.use { cursor ->
                     val id = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns._ID)
                     val name = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.DISPLAY_NAME)
                     val mime = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.MIME_TYPE)
@@ -107,6 +131,7 @@ internal class BuiltInSearch(context: Context) {
     }
 
     suspend fun suggestions(query: String, engine: SearchEngine): List<String>? = withContext(Dispatchers.IO) {
+        if (query.isBlank() || query.length > 128) return@withContext null
         val encoded = URLEncoder.encode(query, "UTF-8")
         val url = when (engine) {
             SearchEngine.Google -> "https://suggestqueries.google.com/complete/search?client=firefox&q=$encoded"
@@ -114,20 +139,31 @@ internal class BuiltInSearch(context: Context) {
             SearchEngine.DuckDuckGo -> "https://duckduckgo.com/ac/?q=$encoded&type=list"
             else -> return@withContext null
         }
-        val bytes = downloadBytes(url, "application/json") ?: return@withContext null
+        // Suggestions are a few hundred bytes: cap size and time hard so a
+        // slow endpoint cannot hold the radio (or the search) hostage.
+        val bytes = downloadBytes(url, "application/json", maxBytes = 64 * 1024,
+            connectMs = 3_000, readMs = 4_000, deadlineMs = 6_000) ?: return@withContext null
         runCatching {
             val array = JSONArray(String(bytes, Charsets.UTF_8)).optJSONArray(1) ?: JSONArray()
-            (0 until array.length()).map { array.optString(it).trim() }
+            (0 until minOf(array.length(), 20)).map { array.optString(it).trim().take(256) }
                 .filter { it.isNotEmpty() && !it.equals(query, true) && it.none(Char::isISOControl) }
                 .distinctBy { it.lowercase() }.take(5)
         }.getOrNull()
     }
 
     suspend fun rates(): List<CurrencyRate>? = withContext(Dispatchers.IO) {
+        // One download at a time, success cached 6 h, failure backed off
+        // 30 min instead of retrying on every currency keystroke.
+        ratesMutex.withLock {
         val now = System.currentTimeMillis()
-        cachedRates?.takeIf { now - it.first < 6 * 60 * 60_000L }?.let { return@withContext it.second }
-        val bytes = downloadBytes("https://api.frankfurter.dev/v1/latest?base=EUR", "application/json")
-            ?: return@withContext null
+        cachedRates?.takeIf { now - it.first < 6 * 60 * 60_000L }?.let { return@withLock it.second }
+        if (now - lastRatesFailure < 30 * 60_000L) return@withLock null
+        val bytes = downloadBytes("https://api.frankfurter.dev/v1/latest?base=EUR", "application/json",
+            maxBytes = 64 * 1024, connectMs = 4_000, readMs = 6_000, deadlineMs = 10_000)
+        if (bytes == null) {
+            lastRatesFailure = System.currentTimeMillis()
+            return@withLock null
+        }
         val parsed = runCatching {
             val json = JSONObject(String(bytes, Charsets.UTF_8))
             val date = json.optString("date").take(10)
@@ -141,7 +177,9 @@ internal class BuiltInSearch(context: Context) {
             }.takeIf { it.size > 1 }
         }.getOrNull()
         if (parsed != null) cachedRates = now to parsed
+        else lastRatesFailure = System.currentTimeMillis()
         parsed
+        }
     }
 
     fun open(context: Context, file: SearchFile): Boolean = runCatching {
@@ -156,5 +194,7 @@ internal class BuiltInSearch(context: Context) {
 
     private companion object {
         @Volatile var cachedRates: Pair<Long, List<CurrencyRate>>? = null
+        @Volatile var lastRatesFailure: Long = 0L
+        val ratesMutex = Mutex()
     }
 }
