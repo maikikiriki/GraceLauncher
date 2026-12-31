@@ -10,10 +10,13 @@ internal object WeatherRefreshPolicy {
         weather: WeatherState,
         elapsedSinceLastRead: Long,
     ): Boolean {
+        if (readInProgress && sameRequest) return false
         if (force || !sameRequest) return true
-        if (readInProgress) return false
-        // A failed background read with usable cached data must also respect the interval.
-        return weather.snapshot == null || elapsedSinceLastRead >= REFRESH_INTERVAL_MILLIS
+        // The interval applies with or without a cached snapshot: a failed
+        // first read must not retry on every resume/push. Manual refresh
+        // (force) and a changed request still bypass it. Before the first
+        // read the elapsed time is huge, so the first read is allowed.
+        return elapsedSinceLastRead >= REFRESH_INTERVAL_MILLIS
     }
 
     /** The caller supplies a cache only when the source, requested location and units match. */

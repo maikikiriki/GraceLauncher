@@ -481,6 +481,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     private val usageRepository = com.galaxyrio.gracelauncher.data.UsageRepository.get(application)
     private var usageLoadJob: Job? = null
     private var lastUsageRefresh = 0L
+    private var usageDisabledCleanup: Pair<Boolean, Boolean>? = null
     private var lastWeatherRefresh = 0L
     private var lastWeatherRequest: Triple<WeatherConnectionMode, String?, String?>? = null
     private var iconPackDiscoveryJob: Job? = null
@@ -499,7 +500,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                 markCatalogDirty()
             }
             // Reapply system temperature preferences and date/time interpretation to cached pushes.
-            if (_uiState.value.settings.weatherConnection.mode == WeatherConnectionMode.Gadgetbridge) refreshWeather()
+            if (_uiState.value.settings.weatherConnection.mode == WeatherConnectionMode.Gadgetbridge) refreshWeather(force = false)
         }
     }
 
@@ -574,12 +575,12 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                 // Refresh after the final signal, so a forecast update following
                 // a current-conditions update is never lost to a leading-edge throttle.
                 delay(500)
-                if (_uiState.value.settings.weatherConnection.mode == WeatherConnectionMode.LocationUpdateNotifier) refreshWeather()
+                if (_uiState.value.settings.weatherConnection.mode == WeatherConnectionMode.LocationUpdateNotifier) refreshWeather(force = false)
             }
         }
         viewModelScope.launch {
             gadgetbridgeWeatherRepository.events.collect {
-                if (_uiState.value.settings.weatherConnection.mode == WeatherConnectionMode.Gadgetbridge) refreshWeather()
+                if (_uiState.value.settings.weatherConnection.mode == WeatherConnectionMode.Gadgetbridge) refreshWeather(force = false)
             }
         }
         viewModelScope.launch {
@@ -1120,10 +1121,13 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     fun refreshWeather(force: Boolean = true) {
         val state = _uiState.value
         if (state.isLoadingSettings || state.settingsLoadFailed || !state.settings.weatherEnabled) {
-            weatherLoadJob?.cancel()
+            // Disabled: cancel and clear once, then return without
+            // touching state on every resume/push.
+            if (weatherLoadJob?.isActive == true) weatherLoadJob?.cancel()
             lastWeatherRefresh = 0L
             lastWeatherRequest = null
-            _uiState.update { it.copy(weather = WeatherState()) }
+            if (state.weather != WeatherState())
+                _uiState.update { it.copy(weather = WeatherState()) }
             return
         }
         val connection = state.settings.weatherConnection
@@ -1785,9 +1789,23 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         val needOpenCounts = state.needsCategoryOpenCounts
         val access = usageRepository.hasAccess()
         if (!settings.enabled || !access) {
+            // Disabled/no access: clear once (the repository drops its
+            // cached ranking/opens), then return early on every resume
+            // instead of launching a refresh job that does nothing.
+            val cleared = com.galaxyrio.gracelauncher.data.UsageSnapshot(hasAccess = access)
+            if (_uiState.value.usage != cleared)
+                _uiState.update { it.copy(usage = cleared) }
+            val key = settings.enabled to access
+            if (usageDisabledCleanup == key) return
+            usageDisabledCleanup = key
             usageLoadJob?.cancel()
-            _uiState.update { it.copy(usage = com.galaxyrio.gracelauncher.data.UsageSnapshot(hasAccess = access)) }
-        } else if (usageLoadJob?.isActive == true && !forceRanking) return
+            usageLoadJob = viewModelScope.launch {
+                usageRepository.refresh(settings, forceRanking = false, needOpenCounts = false)
+            }
+            return
+        }
+        usageDisabledCleanup = null
+        if (usageLoadJob?.isActive == true && !forceRanking) return
         // Resume happens constantly; usage stats only need a 5-minute cadence.
         if (!forceRanking && lastUsageRefresh > 0L &&
             SystemClock.elapsedRealtime() - lastUsageRefresh < 300_000L) return
