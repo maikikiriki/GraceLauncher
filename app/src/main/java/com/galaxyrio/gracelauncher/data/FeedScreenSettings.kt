@@ -37,6 +37,25 @@ data class FeedScreenSettings(
     val iconsHorizontal: String = "end", // start | center | end
     val iconsOffsetXDp: Int = 0,
     val iconsOffsetYDp: Int = 0,
+    // Inoreader-style local interface preferences. String values with safe
+    // defaults so old backups decode unchanged and unknown values fall back.
+    val viewMode: String = "list", // list | magazine | card
+    val sortOrder: String = "newest", // newest | oldest
+    val groupBy: String = "none", // none | feed | date
+    val listFilter: String = "all", // all | unread | starred
+    val onlyUnread: Boolean = false,
+    val markReadOnScroll: Boolean = false,
+    val noImages: Boolean = false,
+    val preloadFullText: Boolean = false,
+    val showCounters: Boolean = true,
+    val feedTheme: String = "auto", // auto | day | night (feed surface only)
+    val readerSerif: Boolean = true,
+    val readerFontPercent: Int = 100,
+    // Category opened first when the feed page is created; null = keep last.
+    val initialCategory: String? = null,
+    val hasInitialCategory: Boolean = false,
+    /** Read/later/starred/tags/rules/focuses: local only, rides the backup. */
+    val library: FeedLibraryState = FeedLibraryState(),
 ) {
     /** Declared categories plus any a source already carries, sorted. */
     val allCategories: List<String>
@@ -81,9 +100,34 @@ data class FeedScreenSettings(
         put("iconsHorizontal", normalizedIconsHorizontal(iconsHorizontal))
         put("iconsOffsetXDp", iconsOffsetXDp.coerceIn(-160, 160))
         put("iconsOffsetYDp", iconsOffsetYDp.coerceIn(-240, 240))
+        put("viewMode", normalizedChoice(viewMode, ViewModes, "list"))
+        put("sortOrder", normalizedChoice(sortOrder, SortOrders, "newest"))
+        put("groupBy", normalizedChoice(groupBy, GroupModes, "none"))
+        put("listFilter", normalizedChoice(listFilter, ListFilters, "all"))
+        put("onlyUnread", onlyUnread)
+        put("markReadOnScroll", markReadOnScroll)
+        put("noImages", noImages)
+        put("preloadFullText", preloadFullText)
+        put("showCounters", showCounters)
+        put("feedTheme", normalizedChoice(feedTheme, FeedThemes, "auto"))
+        put("readerSerif", readerSerif)
+        put("readerFontPercent", readerFontPercent.coerceIn(70, 160))
+        if (hasInitialCategory) initialCategory?.let { put("initialCategory", it) }
+            ?: put("initialCategory", JSONObject.NULL)
+        put("hasInitialCategory", hasInitialCategory)
+        put("library", library.normalized().encode())
     }.toString()
 
     companion object {
+        internal val ViewModes = listOf("list", "magazine", "card")
+        internal val SortOrders = listOf("newest", "oldest")
+        internal val GroupModes = listOf("none", "feed", "date")
+        internal val ListFilters = listOf("all", "unread", "starred")
+        internal val FeedThemes = listOf("auto", "day", "night")
+
+        internal fun normalizedChoice(value: String, options: List<String>, fallback: String): String =
+            value.lowercase().takeIf { it in options } ?: fallback
+
         internal fun normalizedIconsHorizontal(value: String): String =
             value.lowercase().takeIf { it in listOf("start", "center", "end") } ?: "end"
 
@@ -146,6 +190,23 @@ data class FeedScreenSettings(
                 iconsHorizontal = normalizedIconsHorizontal(data.optString("iconsHorizontal", "end")),
                 iconsOffsetXDp = data.optInt("iconsOffsetXDp", 0).coerceIn(-160, 160),
                 iconsOffsetYDp = data.optInt("iconsOffsetYDp", 0).coerceIn(-240, 240),
+                viewMode = normalizedChoice(data.optString("viewMode"), ViewModes, "list"),
+                sortOrder = normalizedChoice(data.optString("sortOrder"), SortOrders, "newest"),
+                groupBy = normalizedChoice(data.optString("groupBy"), GroupModes, "none"),
+                listFilter = normalizedChoice(data.optString("listFilter"), ListFilters, "all"),
+                onlyUnread = data.optBoolean("onlyUnread", false),
+                markReadOnScroll = data.optBoolean("markReadOnScroll", false),
+                noImages = data.optBoolean("noImages", false),
+                preloadFullText = data.optBoolean("preloadFullText", false),
+                showCounters = data.optBoolean("showCounters", true),
+                feedTheme = normalizedChoice(data.optString("feedTheme"), FeedThemes, "auto"),
+                readerSerif = data.optBoolean("readerSerif", true),
+                readerFontPercent = data.optInt("readerFontPercent", 100).coerceIn(70, 160),
+                initialCategory = if (data.has("initialCategory") &&
+                    !data.isNull("initialCategory"))
+                    data.optString("initialCategory").trim().take(60) else null,
+                hasInitialCategory = data.optBoolean("hasInitialCategory", false),
+                library = FeedLibraryState.decode(data.optJSONObject("library")),
             )
         }.getOrDefault(FeedScreenSettings())
     }
