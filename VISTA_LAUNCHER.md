@@ -285,3 +285,39 @@ Acumulados en la rama sin compilar; se genera APK cuando Maik lo pida.
   activo, se intenta «am start --windowingMode 5» vía Shizuku; si tampoco,
   se abre normal avisando en pantalla, nunca en silencio. A verificar en
   el Fold plegado y desplegado.
+- Rediseño Feed estilo Inoreader (local, sin cuenta ni pago): menú lateral
+  (Descubrir con colecciones locales, Fuente de noticias, Leer más tarde,
+  Biblioteca con Anotaciones/Leído recientemente/Páginas guardadas/Etiquetas,
+  feeds por categorías expandibles con iconos y contadores, editor de feeds
+  reordenable, aviso de feeds con error, Reglas, Focos, tema Día/Noche/Auto
+  del feed, configuración de interfaz y propiedades del feed con crear regla
+  y categoría inicial), cabecera con categoría y «N no leídos», pastilla de
+  acciones (solo no leídos, buscar, marcar todo leído), vistas
+  Lista/Revista/Tarjeta, orden recientes/antiguos, filtro
+  todos/no leídos/destacados, agrupación ninguna/feed/fecha, búsqueda local,
+  deslizar para leído/no leído y leer más tarde, compartir, menú marcar
+  superiores/inferiores leídos y deshacer con snackbar. Estado por artículo
+  (leído, leer más tarde, destacado, etiquetas, anotaciones, resaltados,
+  historial, páginas guardadas), reglas locales por palabra/fuente
+  (etiquetar/leído/destacar/ocultar/avisar en la app), focos que resaltan
+  palabras, filtros permitir/eliminar, deduplicación de la misma noticia y
+  preferencias de interfaz completas; todo persiste en los ajustes del feed
+  y viaja en la copia de seguridad con valores por defecto seguros para
+  copias antiguas. Lector con título/autor/fuente/fecha/imagen, serif y
+  tamaño configurables, texto completo extraído en local de la web del
+  artículo (heurístico, con aviso y abrir original siempre disponible),
+  barra inferior Compartir/No leído/Resumir/Leer más tarde/Etiqueta/Anotar/
+  Escuchar, anotaciones y resaltados locales, resumen con la IA BYOK ya
+  configurada para la voz si existe y si no resumen extractivo local
+  diciéndolo claro, y lectura TTS de Android frase a frase con la frase
+  actual resaltada y avance automático. Se conservan categorías, traducción
+  automática ML Kit, iconos movibles, resolvedor de URL, +/−, engranaje,
+  tirar para recargar y botón Vista por página. Avisos de reglas: solo
+  dentro de la app (sin permiso de notificaciones nuevo); no hay push.
+  NO incorporado (sin fingir): sincronización con cuenta Inoreader,
+  Descubrir con catálogo/tendencias/popularidad global, búsqueda global,
+  feeds sociales/boletines, push de servidor, proxy de imágenes, «Ordenar
+  Mágicamente» en la nube e iconos premium. Siguiente fase si Maik la pide:
+  importar/exportar OPML desde Descubrir, notificaciones Android reales de
+  reglas con su permiso, y extracción de texto completo con reglas por
+  medio. Sin compilar: pendiente la APK que pida Maik y su prueba en el Fold.
