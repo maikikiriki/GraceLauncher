@@ -460,21 +460,3 @@ internal fun decodeHtmlText(html: String): String {
     }
     return text.replace(Regex("[ \\t]+"), " ").replace(Regex(" *\n *"), "\n").trim()
 }
-
-/** Curated local Discover collections: public feeds, added with one tap. */
-internal data class CuratedFeed(val name: String, val url: String, val category: String)
-
-internal val CuratedFeeds: List<CuratedFeed> = listOf(
-    CuratedFeed("El País", "https://feeds.elpais.com/mrss-s/pages/ep/site/elpais.com/portada", "Noticias"),
-    CuratedFeed("El Mundo", "https://e00-elmundo.uecdn.es/elmundo/rss/portada.xml", "Noticias"),
-    CuratedFeed("BBC Mundo", "https://feeds.bbci.co.uk/mundo/rss.xml", "Noticias"),
-    CuratedFeed("RTVE Noticias", "https://api2.rtve.es/rss/temas_noticias.xml", "Noticias"),
-    CuratedFeed("Xataka", "https://feeds.weblogssl.com/xataka2", "Tecnología"),
-    CuratedFeed("Genbeta", "https://feeds.weblogssl.com/genbeta", "Tecnología"),
-    CuratedFeed("Hipertextual", "https://hipertextual.com/feed", "Tecnología"),
-    CuratedFeed("Ars Technica", "https://feeds.arstechnica.com/arstechnica/index", "Tecnología"),
-    CuratedFeed("The Verge", "https://www.theverge.com/rss/index.xml", "Tecnología"),
-    CuratedFeed("Marca", "https://e00-marca.uecdn.es/rss/portada.xml", "Deportes"),
-    CuratedFeed("Muy Interesante", "https://www.muyinteresante.es/rss", "Ciencia"),
-    CuratedFeed("National Geographic España", "https://www.nationalgeographic.es/rss", "Ciencia"),
-)

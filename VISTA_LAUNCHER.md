@@ -321,3 +321,18 @@ Acumulados en la rama sin compilar; se genera APK cuando Maik lo pida.
   importar/exportar OPML desde Descubrir, notificaciones Android reales de
   reglas con su permiso, y extracción de texto completo con reglas por
   medio. Sin compilar: pendiente la APK que pida Maik y su prueba en el Fold.
+- Descubrir por país: catálogo local empaquetado por país y categoría
+  (España primero; también México, Argentina, Francia, Alemania, Italia,
+  Reino Unido, Estados Unidos, Canadá, Brasil, Australia, India y Japón),
+  con selector de país, buscador dentro del catálogo, añadir con un toque a
+  la categoría elegida (o a la suya), marca de ya añadidos y validación con
+  el resolvedor al añadir. Fuentes consultadas el 2026-12-31: directorio
+  FeedShow (feeds españoles comprobados en noviembre de 2026), checkrss.com
+  (comprobaciones del 28-12-2026), la lista pública feeds.json de
+  waltz4replica/periodico-de-ayer (en uso diario) y los OPML públicos por
+  país de plenaryapp/awesome-rss-feeds. Límite honesto: 100 feeds
+  verificados por país no es viable hoy desde directorios públicos sin
+  inventar direcciones; España queda con los feeds documentados de esas
+  fuentes y el resto de países con los de sus OPML. No se rellena con URL
+  inventadas; si una dirección deja de funcionar, el resolvedor la repara
+  al actualizar como con cualquier fuente.

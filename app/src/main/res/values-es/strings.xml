@@ -1787,4 +1787,11 @@
     <string name="feed_read_later_added">Guardado en Leer más tarde</string>
     <string name="feed_read_later_removed">Quitado de Leer más tarde</string>
     <string name="feed_category_start_set">Esta categoría se abrirá primero</string>
+    <string name="feed_country">País</string>
+    <string name="feed_discover_search">Buscar en el catálogo local</string>
+    <string name="feed_catalog_count">%1$d feeds recomendados · %2$s</string>
+    <string name="feed_add_category_default">Su categoría</string>
+    <string name="feed_add_to_category">Añadir a la categoría</string>
+    <string name="feed_catalog_note">Catálogo local empaquetado desde directorios públicos; al añadir se valida el feed con el resolvedor. Sin catálogo remoto ni cuenta.</string>
+    <string name="feed_adding">Comprobando…</string>
 </resources>

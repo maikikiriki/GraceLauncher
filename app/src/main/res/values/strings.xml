@@ -1821,4 +1821,11 @@
     <string name="feed_read_later_added">Saved to Read later</string>
     <string name="feed_read_later_removed">Removed from Read later</string>
     <string name="feed_category_start_set">This category will open first</string>
+    <string name="feed_country">Country</string>
+    <string name="feed_discover_search">Search the local catalogue</string>
+    <string name="feed_catalog_count">%1$d recommended feeds · %2$s</string>
+    <string name="feed_add_category_default">Its category</string>
+    <string name="feed_add_to_category">Add to category</string>
+    <string name="feed_catalog_note">Packaged local catalogue from public directories; adding validates the feed with the resolver. No remote catalogue, no account.</string>
+    <string name="feed_adding">Checking…</string>
 </resources>

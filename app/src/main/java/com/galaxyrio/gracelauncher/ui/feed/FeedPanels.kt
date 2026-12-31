@@ -4,6 +4,7 @@ package com.galaxyrio.gracelauncher.ui.feed
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
@@ -13,6 +14,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -25,6 +27,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.galaxyrio.gracelauncher.R
 import com.galaxyrio.gracelauncher.data.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** Local sections of the Inoreader-style feed; no account sections exist. */
 internal enum class FeedSection {
@@ -274,11 +279,51 @@ internal fun FeedPanel(title: String, onClose: () -> Unit, content: @Composable 
 @Composable
 internal fun DiscoverPanel(settings: FeedScreenSettings, onUpdateFeed: FeedUpdate,
     onAdded: () -> Unit, onClose: () -> Unit) {
+    var country by rememberSaveable { mutableStateOf("España") }
+    var query by rememberSaveable { mutableStateOf("") }
+    // null = each feed's own category; otherwise the chosen target category.
+    var targetCategory by rememberSaveable { mutableStateOf<String?>(null) }
+    var checking by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    val inCountry = CuratedFeeds.filter { it.country == country }
+    val shown = inCountry.filter { feed ->
+        query.isBlank() || feed.name.contains(query, ignoreCase = true) ||
+            feed.category.contains(query, ignoreCase = true) ||
+            feed.url.contains(query, ignoreCase = true)
+    }
     FeedPanel(stringResource(R.string.feed_discover), onClose) {
-        Text(stringResource(R.string.feed_discover_hint),
+        Text(stringResource(R.string.feed_catalog_note),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
-        CuratedFeeds.groupBy { it.category }.forEach { (category, feeds) ->
+        Text(stringResource(R.string.feed_country), style = MaterialTheme.typography.labelLarge)
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            CatalogCountries.forEach { name ->
+                FilterChip(selected = country == name, onClick = { country = name },
+                    label = { Text(name) }, modifier = Modifier.testTag("feed_country:$name"))
+            }
+        }
+        OutlinedTextField(query, { query = it.take(80) }, singleLine = true,
+            placeholder = { Text(stringResource(R.string.feed_discover_search)) },
+            leadingIcon = { Icon(painterResource(R.drawable.ms_search), null) },
+            modifier = Modifier.fillMaxWidth().testTag("feed_discover_search"))
+        Text(stringResource(R.string.feed_add_to_category),
+            style = MaterialTheme.typography.labelLarge)
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(selected = targetCategory == null,
+                onClick = { targetCategory = null },
+                label = { Text(stringResource(R.string.feed_add_category_default)) })
+            settings.allCategories.forEach { category ->
+                FilterChip(selected = targetCategory == category,
+                    onClick = { targetCategory = category }, label = { Text(category) })
+            }
+        }
+        Text(stringResource(R.string.feed_catalog_count, shown.size, country),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (shown.isEmpty()) Text(stringResource(R.string.feed_no_results))
+        shown.groupBy { it.category }.forEach { (category, feeds) ->
             Text(category, style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
             feeds.forEach { curated ->
@@ -301,15 +346,35 @@ internal fun DiscoverPanel(settings: FeedScreenSettings, onUpdateFeed: FeedUpdat
                             Text(stringResource(R.string.feed_already_added),
                                 style = MaterialTheme.typography.bodySmall)
                         } else FilledTonalButton(onClick = {
-                            onUpdateFeed {
-                                copy(sources = (sources + FeedSource(curated.name, curated.url,
-                                    curated.category)).distinctBy { it.url }.take(200),
-                                    categories = (categories + curated.category).distinct())
+                            if (checking != null) return@FilledTonalButton
+                            checking = curated.url
+                            scope.launch {
+                                // Validate with the resolver; save the corrected
+                                // address when it finds one, else the catalogue URL.
+                                val resolution = withContext(Dispatchers.IO) {
+                                    runCatching { resolveFeedUrl(curated.url, curated.name) }
+                                        .getOrNull()
+                                }
+                                val url = (resolution as? FeedResolution.Found)?.url
+                                    ?: curated.url
+                                val destination = targetCategory ?: curated.category
+                                onUpdateFeed {
+                                    copy(sources = (sources + FeedSource(curated.name, url,
+                                        destination)).distinctBy { it.url }.take(200),
+                                        categories = (categories + destination).distinct())
+                                }
+                                checking = null
+                                onAdded()
                             }
-                            onAdded()
-                        }, modifier = Modifier.testTag("feed_discover_add:${curated.name}")) {
-                            Icon(painterResource(R.drawable.ms_add), contentDescription = null)
-                            Text(stringResource(R.string.feed_source_add))
+                        }, enabled = checking == null,
+                            modifier = Modifier.testTag("feed_discover_add:${curated.name}")) {
+                            if (checking == curated.url) {
+                                CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                                Text(stringResource(R.string.feed_adding))
+                            } else {
+                                Icon(painterResource(R.drawable.ms_add), contentDescription = null)
+                                Text(stringResource(R.string.feed_source_add))
+                            }
                         }
                     }
                 }
