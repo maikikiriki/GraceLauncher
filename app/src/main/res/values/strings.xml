@@ -1828,4 +1828,13 @@
     <string name="feed_add_to_category">Add to category</string>
     <string name="feed_catalog_note">Packaged local catalogue from public directories; adding validates the feed with the resolver. No remote catalogue, no account.</string>
     <string name="feed_adding">Checking…</string>
+    <string name="feed_watch_video">Watch video</string>
+    <string name="feed_expand_video">Expand</string>
+    <string name="feed_shrink_video">Shrink</string>
+    <string name="feed_open_youtube">Open in YouTube</string>
+    <string name="feed_x_instances">X/Twitter instances</string>
+    <string name="feed_x_instances_hint">X has no official feed. Profiles resolve through these public Nitter/RSSHub instances ({user} placeholder allowed); if they are down or X blocks them, adding fails. Add your own instance here.</string>
+    <string name="feed_x_failed">Could not follow this X profile: the configured instances did not answer or X blocked them. Try again later or add your own instance in Feed settings.</string>
+    <string name="feed_source_social_hint">A feed, a website, a YouTube channel/playlist, an X, Reddit, Mastodon, Bluesky or GitHub profile, a podcast or a blog address all work.</string>
+    <string name="feed_video">Video</string>
 </resources>

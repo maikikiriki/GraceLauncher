@@ -608,7 +608,7 @@ private fun FeedContentInner(
             onUpdateFeed { copy(sources = sources.filterNot { it.url == source.url }) }
         })
     if (addingSource) FeedSourceDialog(
-        initial = null, categories = settings.allCategories,
+        initial = null, categories = settings.allCategories, xInstances = settings.xInstances,
         onDismiss = { addingSource = false },
         onSave = { source ->
             onUpdateFeed { copy(sources = (sources + source).distinctBy { it.url }.take(200),
@@ -797,7 +797,17 @@ private fun FeedListRow(article: FeedArticle, settings: FeedScreenSettings,
             .onGloballyPositioned { bounds = it.boundsInWindow(clipBounds = false) }) {
         Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             if (!settings.noImages && settings.showCover && article.image) {
-                FeedImage(article, Modifier.size(84.dp).clip(RoundedCornerShape(14.dp)), interactive)
+                Box {
+                    FeedImage(article, Modifier.size(84.dp).clip(RoundedCornerShape(14.dp)), interactive)
+                    if (youtubeVideoId(article.link) != null) Box(
+                        Modifier.align(Alignment.Center).size(36.dp).clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.primaryContainer),
+                        contentAlignment = Alignment.Center) {
+                        Icon(painterResource(R.drawable.ms_play_arrow),
+                            stringResource(R.string.feed_video), Modifier.size(22.dp),
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer)
+                    }
+                }
             } else if (settings.sourceIcon) {
                 FeedImage(article, Modifier.size(44.dp).clip(CircleShape), interactive, icon = true)
             }
@@ -884,7 +894,7 @@ private fun FeedMagazineCard(article: FeedArticle, settings: FeedScreenSettings,
             onUpdateFeed { copy(sources = sources.filterNot { it.url == source.url }) }
         })
     if (addingSource) FeedSourceDialog(
-        initial = null, categories = settings.allCategories,
+        initial = null, categories = settings.allCategories, xInstances = settings.xInstances,
         onDismiss = { addingSource = false },
         onSave = { source ->
             onUpdateFeed { copy(sources = (sources + source).distinctBy { it.url }.take(200),

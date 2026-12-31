@@ -610,6 +610,10 @@ internal fun ConfigPanel(settings: FeedScreenSettings, onUpdateFeed: FeedUpdate,
         val titleSize = settings.text(FeedText.Title).size
         Text("${stringResource(R.string.feed_font_size)}: $titleSize",
             style = MaterialTheme.typography.labelLarge)
+        WordEditor(stringResource(R.string.feed_x_instances),
+            stringResource(R.string.feed_x_instances_hint), settings.xInstances) { instances ->
+            onUpdateFeed { copy(xInstances = instances) }
+        }
         Slider(value = titleSize.toFloat(), onValueChange = { value ->
             onUpdateFeed {
                 val current = text(FeedText.Title)

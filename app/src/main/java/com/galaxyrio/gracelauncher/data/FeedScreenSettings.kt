@@ -56,6 +56,8 @@ data class FeedScreenSettings(
     val hasInitialCategory: Boolean = false,
     /** Read/later/starred/tags/rules/focuses: local only, rides the backup. */
     val library: FeedLibraryState = FeedLibraryState(),
+    /** Public Nitter/RSSHub-style instances for X profiles; {user} allowed. */
+    val xInstances: List<String> = DefaultXInstances,
 ) {
     /** Declared categories plus any a source already carries, sorted. */
     val allCategories: List<String>
@@ -116,6 +118,8 @@ data class FeedScreenSettings(
             ?: put("initialCategory", JSONObject.NULL)
         put("hasInitialCategory", hasInitialCategory)
         put("library", library.normalized().encode())
+        put("xInstances", JSONArray(xInstances.map { it.trim().take(300) }
+            .filter { it.isNotEmpty() }.distinct().take(10)))
     }.toString()
 
     companion object {
@@ -207,6 +211,10 @@ data class FeedScreenSettings(
                     data.optString("initialCategory").trim().take(60) else null,
                 hasInitialCategory = data.optBoolean("hasInitialCategory", false),
                 library = FeedLibraryState.decode(data.optJSONObject("library")),
+                xInstances = data.optJSONArray("xInstances")?.let { array ->
+                    (0 until minOf(array.length(), 10)).map { array.optString(it).trim().take(300) }
+                        .filter { it.isNotEmpty() }.distinct()
+                } ?: DefaultXInstances,
             )
         }.getOrDefault(FeedScreenSettings())
     }

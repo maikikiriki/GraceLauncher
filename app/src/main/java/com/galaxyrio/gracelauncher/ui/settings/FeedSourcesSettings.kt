@@ -104,6 +104,7 @@ internal fun FeedSourcesSection(uiState: LauncherUiState, actions: LauncherActio
         FeedSourceDialog(
             initial = sources.getOrNull(index),
             categories = uiState.settings.feedScreen.allCategories,
+            xInstances = uiState.settings.feedScreen.xInstances,
             onDismiss = { editing = null },
             onSave = { source ->
                 actions.updateFeed {
@@ -120,6 +121,7 @@ internal fun FeedSourcesSection(uiState: LauncherUiState, actions: LauncherActio
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 internal fun FeedSourceDialog(initial: FeedSource?, categories: List<String> = emptyList(),
+    xInstances: List<String> = com.galaxyrio.gracelauncher.data.DefaultXInstances,
     onDismiss: () -> Unit, onSave: (FeedSource) -> Unit) {
     var name by rememberSaveable { mutableStateOf(initial?.name.orEmpty()) }
     var url by rememberSaveable { mutableStateOf(initial?.url.orEmpty()) }
@@ -140,7 +142,7 @@ internal fun FeedSourceDialog(initial: FeedSource?, categories: List<String> = e
         resolving = true
         resolveFailed = false
         scope.launch {
-            val resolution = withContext(Dispatchers.IO) { resolveFeedUrl(url, name) }
+            val resolution = withContext(Dispatchers.IO) { resolveFeedUrl(url, name, xInstances) }
             resolving = false
             when (resolution) {
                 is FeedResolution.Found -> {
@@ -170,9 +172,12 @@ internal fun FeedSourceDialog(initial: FeedSource?, categories: List<String> = e
                     supportingText = {
                         Text(stringResource(when {
                             resolving -> R.string.feed_resolving
+                            resolveFailed && com.galaxyrio.gracelauncher.data.isXProfileUrl(
+                                com.galaxyrio.gracelauncher.data.normalizeFeedInput(url).orEmpty()) ->
+                                R.string.feed_x_failed
                             resolveFailed -> R.string.feed_resolve_failed
                             url.isNotBlank() && candidate == null -> R.string.feed_source_url_error
-                            else -> R.string.feed_source_url_hint
+                            else -> R.string.feed_source_social_hint
                         }))
                     },
                     isError = resolveFailed || (url.isNotBlank() && candidate == null),

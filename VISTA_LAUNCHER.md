@@ -336,3 +336,19 @@ Acumulados en la rama sin compilar; se genera APK cuando Maik lo pida.
   fuentes y el resto de países con los de sus OPML. No se rellena con URL
   inventadas; si una dirección deja de funcionar, el resolvedor la repara
   al actualizar como con cualquier fuente.
+- Compatibilidad máxima de fuentes: al añadir se acepta pegar canal, lista,
+  @usuario o dirección clásica de YouTube (se resuelve a su RSS oficial
+  feeds/videos.xml; el @usuario busca el id de canal en la página), perfil
+  de Reddit (subreddit o usuario), Mastodon (@usuario.rss de su instancia),
+  Bluesky (RSS del perfil), GitHub (usuario o releases/commits de un repo),
+  podcasts y blogs (resolvedor genérico: feed declarado y rutas habituales).
+  Los vídeos de YouTube se ven con miniatura e icono de play en la lista y
+  en el lector se reproducen dentro del feed en ventana emergente con el
+  reproductor embebido oficial (youtube-nocookie), con agrandar a pantalla
+  completa, reducir, cerrar y abrir en YouTube; sin descargar vídeos ni
+  saltar anuncios. Twitter/X: no tiene feed oficial, así que un perfil se
+  resuelve solo vía instancias públicas tipo Nitter/RSSHub configurables en
+  la configuración del feed (con marcador {user} y opción de instancia
+  propia); si la instancia cae o X la bloquea, error claro en español y no
+  se guarda nada. Compatibilidad de X NO garantizada: depende de terceros
+  y puede dejar de funcionar en cualquier momento.

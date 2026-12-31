@@ -1794,4 +1794,13 @@
     <string name="feed_add_to_category">Añadir a la categoría</string>
     <string name="feed_catalog_note">Catálogo local empaquetado desde directorios públicos; al añadir se valida el feed con el resolvedor. Sin catálogo remoto ni cuenta.</string>
     <string name="feed_adding">Comprobando…</string>
+    <string name="feed_watch_video">Ver vídeo</string>
+    <string name="feed_expand_video">Agrandar</string>
+    <string name="feed_shrink_video">Reducir</string>
+    <string name="feed_open_youtube">Abrir en YouTube</string>
+    <string name="feed_x_instances">Instancias de X/Twitter</string>
+    <string name="feed_x_instances_hint">X no tiene feed oficial. Los perfiles se resuelven vía estas instancias públicas tipo Nitter/RSSHub (vale el marcador {user}); si caen o X las bloquea, no se podrá añadir. Añade aquí tu propia instancia.</string>
+    <string name="feed_x_failed">No se pudo seguir este perfil de X: las instancias configuradas no respondieron o X las bloqueó. Prueba más tarde o añade tu propia instancia en los ajustes del feed.</string>
+    <string name="feed_source_social_hint">Vale un feed, una web, un canal o lista de YouTube, un perfil de X, Reddit, Mastodon, Bluesky o GitHub, un podcast o un blog.</string>
+    <string name="feed_video">Vídeo</string>
 </resources>
