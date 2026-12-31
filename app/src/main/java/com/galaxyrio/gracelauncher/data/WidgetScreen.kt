@@ -14,6 +14,15 @@ const val WidgetScreenKey = "com.galaxyrio.gracelauncher/widget-screen"
  */
 const val MaxWidgetRows = 200
 
+/**
+ * Widget IDs Vista itself placed (home, widget screen, popups, stacks),
+ * from its own storage. Enumerating every installed provider to find them
+ * woke the package manager for hundreds of apps Vista does not host.
+ */
+internal fun ownWidgetIds(popups: Map<String, List<PopupItem>>, homeWidgetId: Int): List<Int> =
+    (popups.values.flatten().mapNotNull { it.widget?.widgetId } + homeWidgetId)
+        .filter { it > 0 }.distinct()
+
 fun widgetScreenOwner(label: String) = LauncherApp(
     requireNotNull(ComponentName.unflattenFromString(WidgetScreenKey)), label, null,
 )

@@ -140,6 +140,7 @@ import com.galaxyrio.gracelauncher.data.media.MediaAccess
 import com.galaxyrio.gracelauncher.data.media.IdleMediaSessionId
 import com.galaxyrio.gracelauncher.data.GraceButtonAction
 import com.galaxyrio.gracelauncher.data.GraceButtonPage
+import com.galaxyrio.gracelauncher.data.ownWidgetIds
 import com.galaxyrio.gracelauncher.data.GraceButtonTarget
 import com.galaxyrio.gracelauncher.ui.components.GraceButton
 import com.galaxyrio.gracelauncher.ui.components.GraceButtonOrigin
@@ -728,7 +729,10 @@ internal fun LauncherScreen(
     val listVisible = drawerOpen || appsOnRight
     val feedSettings = uiState.settings.feedScreen
     val widgetSettings = uiState.settings.widgetScreen
-    WidgetUpdateEngine(widgetSettings, actions)
+    val ownWidgets = remember(uiState.popups, uiState.settings.homeLayout.widgetId) {
+        ownWidgetIds(uiState.popups, uiState.settings.homeLayout.widgetId)
+    }
+    WidgetUpdateEngine(widgetSettings, ownWidgets, actions)
     // A gesture-only side page joins the pager for a direct visit. Remove it when
     // the user returns, so a disabled swipe never swallows drags on the other side.
     var settledPage by rememberSaveable { mutableStateOf(DesktopPage.Home) }

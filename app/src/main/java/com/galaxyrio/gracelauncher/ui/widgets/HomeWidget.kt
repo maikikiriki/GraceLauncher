@@ -65,17 +65,25 @@ internal fun rememberWidgetHost(): WidgetHostState {
     val host = state.host
     DisposableEffect(host, lifecycle) {
         fun start() { state.revision++; runCatching { host.startListening() } }
+        fun stop() { runCatching { host.stopListening() } }
         host.onProvidersUpdated = { state.revision++ }
+        // Listen only while RESUMED (the surface is actually in front):
+        // a started-but-covered launcher must not receive widget updates.
+        // Multi-window keeps the surface visible while paused, so it keeps
+        // listening until stopped.
+        val activity = context as? android.app.Activity
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
-                Lifecycle.Event.ON_START -> start()
-                Lifecycle.Event.ON_STOP -> runCatching { host.stopListening() }
+                Lifecycle.Event.ON_RESUME -> start()
+                Lifecycle.Event.ON_PAUSE ->
+                    if (activity?.isInMultiWindowMode != true) stop()
+                Lifecycle.Event.ON_STOP -> stop()
                 else -> Unit
             }
         }
         lifecycle.addObserver(observer)
-        if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) start()
-        onDispose { lifecycle.removeObserver(observer); host.onProvidersUpdated = null; runCatching { host.stopListening() } }
+        if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) start()
+        onDispose { lifecycle.removeObserver(observer); host.onProvidersUpdated = null; stop() }
     }
     return state
 }

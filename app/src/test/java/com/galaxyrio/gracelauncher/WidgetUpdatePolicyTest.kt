@@ -1,6 +1,9 @@
 package com.galaxyrio.gracelauncher
 
+import com.galaxyrio.gracelauncher.data.HomeLayout
+import com.galaxyrio.gracelauncher.data.PopupItem
 import com.galaxyrio.gracelauncher.data.WidgetScreenSettings
+import com.galaxyrio.gracelauncher.data.ownWidgetIds
 import com.galaxyrio.gracelauncher.data.WidgetUpdatePolicy
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -32,6 +35,17 @@ class WidgetUpdatePolicyTest {
         assertFalse(WidgetUpdatePolicy.isDue("15", now - 14 * 60_000L, now))
         assertTrue(WidgetUpdatePolicy.isDue("15", now - 15 * 60_000L, now))
         assertFalse(WidgetUpdatePolicy.isDue("1440", now - 60 * 60_000L, now))
+    }
+
+    @Test fun ownWidgetIdsComeFromVistaStorageOnly() {
+        val popups = mapOf(
+            "screen" to listOf(PopupItem("widget:7", HomeLayout(widgetId = 7)),
+                PopupItem("app"), PopupItem("widget:7b", HomeLayout(widgetId = 7))),
+            "popup" to listOf(PopupItem("widget:9", HomeLayout(widgetId = 9))),
+        )
+        assertEquals(listOf(7, 9, 3), ownWidgetIds(popups, homeWidgetId = 3))
+        assertEquals(listOf(7, 9), ownWidgetIds(popups, homeWidgetId = -1))
+        assertEquals(emptyList<Int>(), ownWidgetIds(emptyMap(), homeWidgetId = -1))
     }
 
     @Test fun dueInMillisSleepsUntilNextWidget() {

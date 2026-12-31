@@ -21,7 +21,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.galaxyrio.gracelauncher.R
 import com.galaxyrio.gracelauncher.data.WidgetUpdatePolicy
-import com.galaxyrio.gracelauncher.platform.placedWidgetIds
+import com.galaxyrio.gracelauncher.data.ownWidgetIds
 import com.galaxyrio.gracelauncher.platform.requestWidgetUpdate
 import com.galaxyrio.gracelauncher.ui.LauncherActions
 import com.galaxyrio.gracelauncher.ui.LauncherUiState
@@ -34,8 +34,8 @@ internal fun WidgetScreenSettingsPage(uiState: LauncherUiState, actions: Launche
     val context = LocalContext.current
     var choosingGeneral by rememberSaveable { mutableStateOf(false) }
     var choosingWidget by rememberSaveable { mutableStateOf<Int?>(null) }
-    val placedWidgets = remember {
-        placedWidgetIds(context).mapNotNull { id ->
+    val placedWidgets = remember(uiState.popups, uiState.settings.homeLayout.widgetId) {
+        ownWidgetIds(uiState.popups, uiState.settings.homeLayout.widgetId).mapNotNull { id ->
             val info = runCatching { AppWidgetManager.getInstance(context).getAppWidgetInfo(id) }
                 .getOrNull() ?: return@mapNotNull null
             id to runCatching { info.loadLabel(context.packageManager) }.getOrDefault(info.provider.className)

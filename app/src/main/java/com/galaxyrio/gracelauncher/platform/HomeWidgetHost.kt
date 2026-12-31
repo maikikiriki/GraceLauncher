@@ -8,6 +8,9 @@ import android.os.SystemClock
 import android.util.Log
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup
+import android.widget.AdapterView
 import android.view.ViewConfiguration
 import android.widget.RemoteViews
 import java.lang.ref.WeakReference
@@ -90,6 +93,7 @@ class HomeWidgetHost(context: Context) : AppWidgetHost(context, HOST_ID) {
     override fun onAppWidgetRemoved(appWidgetId: Int) {
         copies.remove(appWidgetId)
         registeredCopies.remove(appWidgetId)
+        collectionViews.remove(appWidgetId)
         super.onAppWidgetRemoved(appWidgetId)
         onProvidersUpdated?.invoke()
     }
@@ -102,6 +106,9 @@ class HomeWidgetHost(context: Context) : AppWidgetHost(context, HOST_ID) {
     companion object {
         const val HOST_ID = 0x47524143
         private val pendingIds = java.util.concurrent.ConcurrentHashMap.newKeySet<Int>()
+        /** Collection view IDs per hosted widget, seen in its RemoteViews. */
+        internal val collectionViews =
+            java.util.concurrent.ConcurrentHashMap<Int, Set<Int>>()
     }
 }
 
@@ -144,11 +151,26 @@ class HomeWidgetHostView(context: Context) : AppWidgetHostView(context) {
 
     override fun updateAppWidget(remoteViews: RemoteViews?) {
         super.updateAppWidget(remoteViews)
+        recordCollectionViews()
         onContentUpdated?.invoke(this, remoteViews)
     }
 
     internal fun applyMirroredContent(remoteViews: RemoteViews?) {
         super.updateAppWidget(remoteViews)
+        recordCollectionViews()
+    }
+
+    /** Remember which hosted widgets contain a collection, and its view IDs. */
+    private fun recordCollectionViews() {
+        if (appWidgetId <= 0) return
+        val found = mutableSetOf<Int>()
+        fun scan(view: View) {
+            if (view is AdapterView<*> && view.id != View.NO_ID) found += view.id
+            if (view is ViewGroup) for (index in 0 until view.childCount) scan(view.getChildAt(index))
+        }
+        scan(this)
+        if (found.isEmpty()) HomeWidgetHost.collectionViews.remove(appWidgetId)
+        else HomeWidgetHost.collectionViews[appWidgetId] = found
     }
 
     override fun onAttachedToWindow() {
