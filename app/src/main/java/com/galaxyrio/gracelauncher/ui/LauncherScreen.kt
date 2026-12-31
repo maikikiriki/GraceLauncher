@@ -1741,9 +1741,17 @@ internal fun LauncherScreen(
         )
       }
       if (!drawerOpen && overlay == null && !editingHeight && !editingWidgetScreen && !editingHomeContent) {
-          val voiceStyle = com.galaxyrio.gracelauncher.platform.voice.VoicePrefs
-              .buttonStyle(androidx.compose.ui.platform.LocalContext.current)
-          VoiceCommandButton(
+          // Read the encrypted voice settings once when this branch enters
+          // composition (returning home, closing settings), never on every
+          // recomposition, and not at all beyond the enabled check when
+          // voice is off. Leaving the branch forgets the value, so a change
+          // made in the settings overlay is picked up on the way back.
+          val voiceContext = androidx.compose.ui.platform.LocalContext.current
+          val voiceStyle = remember(voiceContext) {
+              val prefs = com.galaxyrio.gracelauncher.platform.voice.VoicePrefs
+              if (prefs.isEnabled(voiceContext)) prefs.buttonStyle(voiceContext) else null
+          }
+          if (voiceStyle != null) VoiceCommandButton(
               uiState = uiState, actions = screenActions,
               onOpenApp = onLaunchApp,
               onOpenSettings = { overlay = LauncherOverlay.SettingsDestination("Advanced") },

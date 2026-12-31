@@ -24,14 +24,30 @@ object VoicePrefs {
     private const val KeyButtonOffsetY = "button_offset_y_dp"
     private const val KeyButtonSize = "button_size_dp"
 
+    // Building a MasterKey touches the Keystore and creating
+    // EncryptedSharedPreferences re-reads/decrypts its index. Both used to
+    // happen on every read (isEnabled on each resume, buttonStyle on every
+    // recomposition), so the instance is built once per process. The
+    // preferences object itself is thread-safe; the lock only guards the
+    // one-time construction. A failed construction is not cached, so a
+    // later call can retry once the Keystore is available again.
+    @Volatile private var cachedPrefs: SharedPreferences? = null
+    private val prefsLock = Any()
+
     private fun prefs(context: Context): SharedPreferences {
-        val masterKey = MasterKey.Builder(context)
-            .setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build()
-        return EncryptedSharedPreferences.create(
-            context, FileName, masterKey,
-            EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-            EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM,
-        )
+        cachedPrefs?.let { return it }
+        return synchronized(prefsLock) {
+            cachedPrefs ?: run {
+                val app = context.applicationContext
+                val masterKey = MasterKey.Builder(app)
+                    .setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build()
+                EncryptedSharedPreferences.create(
+                    app, FileName, masterKey,
+                    EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+                    EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM,
+                ).also { cachedPrefs = it }
+            }
+        }
     }
 
     fun isEnabled(context: Context): Boolean =
