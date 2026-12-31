@@ -399,3 +399,8 @@ Acumulados en la rama sin compilar; se genera APK cuando Maik lo pida.
   (generativelanguage.googleapis.com/v1beta/openai) y Claude por la capa
   de compatibilidad de Anthropic (api.anthropic.com/v1), que Anthropic
   orienta a probar/comparar; la clave sigue cifrada como hasta ahora.
+- Voz sin mensajes fantasma: cada escucha es una sesión; callbacks tardíos
+  de una sesión terminada/cancelada se ignoran y el reconocedor se destruye
+  al terminar. Silencio, sin coincidencia o reconocedor ocupado cierran en
+  silencio (o «no te he entendido» si sí habló); el mensaje de error solo
+  sale ante problemas reales de permiso/red/audio.

@@ -101,6 +101,10 @@ internal fun VoiceCommandButton(
     if (!enabled) return
 
     var state by remember { mutableStateOf<VoiceUiState>(VoiceUiState.Idle) }
+    // One listening session at a time: callbacks from a finished or
+    // cancelled session are ignored, so a late onError can never resurrect
+    // the error message after a success or while nothing was said.
+    var session by remember { mutableStateOf(0) }
     val scope = rememberCoroutineScope()
     var job by remember { mutableStateOf<Job?>(null) }
     val recognizer = remember { mutableStateOf<SpeechRecognizer?>(null) }
@@ -224,22 +228,50 @@ internal fun VoiceCommandButton(
         if (!SpeechRecognizer.isRecognitionAvailable(context)) {
             state = VoiceUiState.Message(null, errorText); return
         }
+        val mySession = ++session
+        var heardSpeech = false
+        var finished = false
+        fun finish() {
+            finished = true
+            recognizer.value?.destroy()
+            recognizer.value = null
+        }
         val speech = SpeechRecognizer.createSpeechRecognizer(context)
         recognizer.value?.destroy()
         recognizer.value = speech
         speech.setRecognitionListener(object : RecognitionListener {
-            override fun onReadyForSpeech(params: Bundle?) { state = VoiceUiState.Listening }
-            override fun onBeginningOfSpeech() = Unit
+            override fun onReadyForSpeech(params: Bundle?) {
+                if (mySession == session && !finished) state = VoiceUiState.Listening
+            }
+            override fun onBeginningOfSpeech() { heardSpeech = true }
             override fun onRmsChanged(rmsdB: Float) = Unit
             override fun onBufferReceived(buffer: ByteArray?) = Unit
             override fun onEndOfSpeech() = Unit
             override fun onError(error: Int) {
-                if (state == VoiceUiState.Listening) state = VoiceUiState.Message(null, errorText)
+                if (mySession != session || finished) return
+                finish()
+                // Silence, no match or a cancelled/busy recognizer is not a
+                // failure of the user's action: close quietly. The error
+                // message is only for real problems (permission, network,
+                // audio) after the user actually spoke.
+                val quiet = error in listOf(
+                    SpeechRecognizer.ERROR_NO_MATCH,
+                    SpeechRecognizer.ERROR_SPEECH_TIMEOUT,
+                    SpeechRecognizer.ERROR_CLIENT,
+                    SpeechRecognizer.ERROR_RECOGNIZER_BUSY,
+                )
+                state = when {
+                    quiet && !heardSpeech -> VoiceUiState.Idle
+                    quiet -> VoiceUiState.Message(null, unknownText)
+                    else -> VoiceUiState.Message(null, errorText)
+                }
             }
             override fun onResults(results: Bundle?) {
+                if (mySession != session || finished) return
+                finish()
                 val heard = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                     ?.firstOrNull().orEmpty()
-                if (heard.isBlank()) state = VoiceUiState.Message(null, unknownText)
+                if (heard.isBlank()) state = VoiceUiState.Idle
                 else handleTranscript(heard)
             }
             override fun onPartialResults(partialResults: Bundle?) = Unit
@@ -277,7 +309,10 @@ internal fun VoiceCommandButton(
     }
 
     fun cancelAll() {
+        session++
         recognizer.value?.cancel()
+        recognizer.value?.destroy()
+        recognizer.value = null
         job?.cancel()
         state = VoiceUiState.Idle
     }
