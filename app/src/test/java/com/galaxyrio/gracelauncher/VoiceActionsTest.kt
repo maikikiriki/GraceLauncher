@@ -52,6 +52,25 @@ class VoiceActionsTest {
         assertEquals(VoiceAction.Unknown, parseLocalVoiceCommand("cuéntame un chiste"))
     }
 
+    @Test fun localRulesNaturalPhrasing() {
+        // The exact phrasing Maik used that failed before.
+        assertEquals(VoiceAction.OpenLauncherSettings, parseLocalVoiceCommand("ir a ajustes"))
+        assertEquals(VoiceAction.OpenLauncherSettings, parseLocalVoiceCommand("llévame a ajustes"))
+        assertEquals(VoiceAction.OpenLauncherSettings, parseLocalVoiceCommand("quiero entrar en la configuración"))
+        assertEquals(VoiceAction.OpenLauncherSettings, parseLocalVoiceCommand("abre los ajustes"))
+        assertEquals(VoiceAction.OpenApp("whatsapp"), parseLocalVoiceCommand("quiero abrir WhatsApp"))
+        assertEquals(VoiceAction.OpenApp("whatsapp"), parseLocalVoiceCommand("ponme WhatsApp, por favor"))
+        assertEquals(VoiceAction.OpenApp("whatsapp"), parseLocalVoiceCommand("entra en WhatsApp"))
+        assertEquals(VoiceAction.SetTheme(ThemeMode.Dark), parseLocalVoiceCommand("pon el tema oscuro"))
+        assertEquals(VoiceAction.Uninstall("tiktok"), parseLocalVoiceCommand("quita TikTok"))
+        assertEquals(VoiceAction.SetFeed(false, null), parseLocalVoiceCommand("quita el feed"))
+        assertEquals(VoiceAction.SetAnimations(false), parseLocalVoiceCommand("quita las animaciones"))
+        assertEquals(VoiceAction.Search("fotos del cumpleaños"),
+            parseLocalVoiceCommand("búscame fotos del cumpleaños"))
+        assertEquals(VoiceAction.Shizuku(ShizukuAppAction.ForceStop, "tiktok"),
+            parseLocalVoiceCommand("cierra TikTok"))
+    }
+
     @Test fun destructiveActionsNeedConfirmation() {
         assertTrue(VoiceAction.Uninstall("x").needsConfirmation)
         assertTrue(VoiceAction.Shizuku(ShizukuAppAction.Freeze, "x").needsConfirmation)

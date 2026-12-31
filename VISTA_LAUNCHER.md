@@ -385,3 +385,7 @@ Acumulados en la rama sin compilar; se genera APK cuando Maik lo pida.
   en marcha»: faltaba declarar ShizukuProvider en el manifiesto, sin el
   cual el binder nunca llegaba; además el estado se refresca cuando el
   binder llega o muere, sin sondeo.
+- Voz más comprensiva: reglas locales con sinónimos y formas naturales en
+  español («ir a ajustes», «llévame a…», «quiero abrir…», «ponme…»,
+  «quita…») y relleno cortés ignorado; la IA recibe ejemplos de intención
+  para interpretar frases libres y dictado deformado. Tests con variantes.

@@ -159,14 +159,31 @@ fun normalizeVoiceText(text: String): String =
 
 /** On/off intent; "desactiva" must win over the "activa" inside it. */
 private fun voiceEnabledState(text: String): Boolean? = when {
-    Regex("\\b(desactiva|apaga|disable|turn off)\\b").containsMatchIn(text) -> false
-    Regex("\\b(activa|enciende|enable|turn on)\\b").containsMatchIn(text) -> true
+    Regex("\\b(desactiva|desactivar|apaga|apagar|quita|quitar|disable|turn off)\\b").containsMatchIn(text) -> false
+    Regex("\\b(activa|activar|enciende|encender|pon|poner|enable|turn on)\\b").containsMatchIn(text) -> true
     else -> null
 }
 
 /** Offline rules (Spanish and English) used when no AI key is configured. */
 fun parseLocalVoiceCommand(raw: String): VoiceAction {
-    val text = normalizeVoiceText(raw)
+    // People phrase the same intent many ways ("ir a ajustes", "llévame a
+    // ajustes", "quiero abrir WhatsApp"…): strip polite filler first, then
+    // match a wide set of natural verbs for each action.
+    var text = normalizeVoiceText(raw)
+    val fillers = listOf(
+        "por favor ", "oye vista ", "vista ", "me puedes ", "puedes ",
+        "quiero que ", "quiero ", "necesito ", "a ver ", "venga ",
+    )
+    var stripped = true
+    while (stripped) {
+        stripped = false
+        for (filler in fillers) if (text.startsWith(filler)) {
+            text = text.removePrefix(filler).trim(); stripped = true
+        }
+        if (text.endsWith(" por favor")) {
+            text = text.removeSuffix(" por favor").trim(); stripped = true
+        }
+    }
     if (text.isEmpty()) return VoiceAction.Unknown
     fun after(vararg prefixes: String): String? =
         prefixes.firstOrNull { text.startsWith("$it ") }?.let {
@@ -174,14 +191,34 @@ fun parseLocalVoiceCommand(raw: String): VoiceAction {
                 .removePrefix("la app ").removePrefix("la aplicacion ").trim()
         }?.takeIf { it.isNotEmpty() }
 
-    after("desinstala", "uninstall")?.let { return VoiceAction.Uninstall(it) }
-    after("congela", "freeze")?.let { return VoiceAction.Shizuku(ShizukuAppAction.Freeze, it) }
-    after("descongela", "unfreeze")?.let { return VoiceAction.Shizuku(ShizukuAppAction.Unfreeze, it) }
-    after("fuerza la detencion de", "forzar detencion de", "force stop")
+    after("desinstala", "desinstalar", "elimina", "eliminar", "quita", "quitar",
+        "borra la aplicacion", "borra la app", "uninstall", "remove")
+        ?.takeIf { it.removePrefix("el ").removePrefix("la ").removePrefix("las ")
+            .let { target -> target !in listOf("feed", "animaciones", "tema oscuro", "tema claro") } }
+        ?.let { return VoiceAction.Uninstall(it) }
+    after("congela", "congelar", "freeze")?.let { return VoiceAction.Shizuku(ShizukuAppAction.Freeze, it) }
+    after("descongela", "descongelar", "unfreeze")?.let { return VoiceAction.Shizuku(ShizukuAppAction.Unfreeze, it) }
+    after("fuerza la detencion de", "forzar detencion de", "deten", "para la aplicacion",
+        "para la app", "cierra", "force stop")
         ?.let { return VoiceAction.Shizuku(ShizukuAppAction.ForceStop, it) }
-    after("borra la cache de", "borrar cache de", "clear cache of")
+    after("borra la cache de", "borrar cache de", "limpia la cache de", "clear cache of")
         ?.let { return VoiceAction.Shizuku(ShizukuAppAction.ClearCache, it) }
-    after("abre", "abrir", "open")?.let { rest ->
+    // Settings by any natural phrasing, before generic open-app matching.
+    if (Regex("^(ir a|ve a|vete a|vamos a|llevame a|lleva me a|entra en|entrar en|abre|abrir|pon|ponme|muestra|ensen[ae]me|go to|open|show)( los| las| el| la)? (ajustes|configuracion|settings)( del launcher| de vista launcher| de vista)?$")
+            .matches(text) || text in listOf("ajustes", "configuracion", "settings")) {
+        return VoiceAction.OpenLauncherSettings
+    }
+    when {
+        "tema oscuro" in text || "modo oscuro" in text || "dark theme" in text ->
+            return VoiceAction.SetTheme(ThemeMode.Dark)
+        "tema claro" in text || "modo claro" in text || "light theme" in text ->
+            return VoiceAction.SetTheme(ThemeMode.Light)
+        "tema del sistema" in text || "system theme" in text ->
+            return VoiceAction.SetTheme(ThemeMode.System)
+    }
+    after("abre", "abrir", "ir a", "ve a", "vete a", "vamos a", "llevame a",
+        "entra en", "entrar en", "pon", "ponme", "muestra", "inicia", "lanza",
+        "ejecuta", "go to", "open", "show", "launch", "start")?.let { rest ->
         val freeformSuffixes = listOf(
             " en ventana emergente", " en ventana flotante", " en una ventana emergente",
             " en una ventana flotante", " en pequeno", " en ventana libre",
@@ -193,11 +230,14 @@ fun parseLocalVoiceCommand(raw: String): VoiceAction {
             val app = rest.removeSuffix(suffix).trim()
             if (app.isNotEmpty()) return VoiceAction.OpenAppFreeform(app)
         }
-        return if (rest in listOf("ajustes", "settings", "ajustes del launcher", "launcher settings"))
-            VoiceAction.OpenLauncherSettings else VoiceAction.OpenApp(rest)
+        val app = rest.removePrefix("los ").removePrefix("las ")
+            .removePrefix("el ").removePrefix("la ").trim()
+        return if (app in listOf("ajustes", "configuracion", "settings",
+                "ajustes del launcher", "launcher settings"))
+            VoiceAction.OpenLauncherSettings else VoiceAction.OpenApp(app)
     }
-    after("busca", "buscar", "search")?.let { return VoiceAction.Search(it) }
-    if (text in listOf("ajustes", "settings")) return VoiceAction.OpenLauncherSettings
+    after("busca", "buscar", "buscame", "encuentra", "encontrar", "search", "find")
+        ?.let { return VoiceAction.Search(it) }
     when {
         "tema oscuro" in text || "dark theme" in text || "modo oscuro" in text ->
             return VoiceAction.SetTheme(ThemeMode.Dark)
