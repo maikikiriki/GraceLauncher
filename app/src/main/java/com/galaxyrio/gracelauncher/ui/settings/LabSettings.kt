@@ -232,6 +232,86 @@ internal fun AdvancedSettings(onBack: () -> Unit,
                                 }) { Text(stringResource(R.string.voice_clear_key)) }
                             }
                         }
+                        Spacer(Modifier.height(16.dp))
+                        Text(stringResource(R.string.voice_button_style),
+                            style = MaterialTheme.typography.titleSmall)
+                        var buttonStyle by remember {
+                            mutableStateOf(VoicePrefs.buttonStyle(context))
+                        }
+                        fun saveStyle(style: VoicePrefs.ButtonStyle) {
+                            buttonStyle = style
+                            VoicePrefs.saveButtonStyle(context, style)
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Surface(shape = androidx.compose.foundation.shape.CircleShape,
+                                color = buttonStyle.colorHex.takeIf { it.isNotBlank() }
+                                    ?.let { runCatching {
+                                        androidx.compose.ui.graphics.Color(
+                                            android.graphics.Color.parseColor(it))
+                                    }.getOrNull() }
+                                    ?: MaterialTheme.colorScheme.surfaceBright,
+                                shadowElevation = 4.dp,
+                                modifier = Modifier.size(buttonStyle.sizeDp.dp)) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(painterResource(R.drawable.ms_mic), null)
+                                }
+                            }
+                            Spacer(Modifier.width(12.dp))
+                            Text(stringResource(R.string.voice_button_long_press),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf("" to R.string.voice_button_color_default,
+                                "#1565C0" to R.string.voice_button_color_blue,
+                                "#2E7D32" to R.string.voice_button_color_green,
+                                "#C62828" to R.string.voice_button_color_red,
+                                "#6A1B9A" to R.string.voice_button_color_purple,
+                            ).forEach { (hex, label) ->
+                                FilterChip(
+                                    selected = buttonStyle.colorHex == hex,
+                                    onClick = { saveStyle(buttonStyle.copy(colorHex = hex)) },
+                                    label = { Text(stringResource(label)) },
+                                    modifier = Modifier.testTag("voice_button_color_" + hex.ifBlank { "default" }))
+                            }
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf("bottom_end" to R.string.voice_button_bottom_end,
+                                "bottom_start" to R.string.voice_button_bottom_start,
+                                "top_end" to R.string.voice_button_top_end,
+                                "top_start" to R.string.voice_button_top_start,
+                            ).forEach { (corner, label) ->
+                                FilterChip(
+                                    selected = buttonStyle.corner == corner,
+                                    onClick = { saveStyle(buttonStyle.copy(corner = corner)) },
+                                    label = { Text(stringResource(label)) },
+                                    modifier = Modifier.testTag("voice_button_corner_" + corner))
+                            }
+                        }
+                        Text(stringResource(R.string.voice_button_size, buttonStyle.sizeDp),
+                            style = MaterialTheme.typography.bodyMedium)
+                        Slider(buttonStyle.sizeDp.toFloat(),
+                            { saveStyle(buttonStyle.copy(sizeDp = it.roundToInt())) },
+                            valueRange = 44f..80f, steps = 8,
+                            modifier = Modifier.testTag("voice_button_size"))
+                        Text(stringResource(R.string.voice_button_offset_x, buttonStyle.offsetXDp),
+                            style = MaterialTheme.typography.bodyMedium)
+                        Slider(buttonStyle.offsetXDp.toFloat(),
+                            { saveStyle(buttonStyle.copy(offsetXDp = it.roundToInt())) },
+                            valueRange = -160f..160f,
+                            modifier = Modifier.testTag("voice_button_offset_x"))
+                        Text(stringResource(R.string.voice_button_offset_y, buttonStyle.offsetYDp),
+                            style = MaterialTheme.typography.bodyMedium)
+                        Slider(buttonStyle.offsetYDp.toFloat(),
+                            { saveStyle(buttonStyle.copy(offsetYDp = it.roundToInt())) },
+                            valueRange = -320f..160f,
+                            modifier = Modifier.testTag("voice_button_offset_y"))
+                        TextButton(onClick = { saveStyle(VoicePrefs.ButtonStyle()) },
+                            modifier = Modifier.testTag("voice_button_reset")) {
+                            Text(stringResource(R.string.voice_button_reset))
+                        }
                         Spacer(Modifier.height(8.dp))
                         Text(stringResource(R.string.voice_freeform_size, freeformPercent.toInt()),
                             style = MaterialTheme.typography.bodyMedium)

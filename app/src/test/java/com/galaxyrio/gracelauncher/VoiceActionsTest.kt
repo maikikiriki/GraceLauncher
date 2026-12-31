@@ -6,6 +6,7 @@ import com.galaxyrio.gracelauncher.platform.voice.VoiceAction
 import com.galaxyrio.gracelauncher.platform.voice.parseLocalVoiceCommand
 import com.galaxyrio.gracelauncher.platform.voice.parseVoiceActionJson
 import com.galaxyrio.gracelauncher.platform.voice.VoiceProviders
+import com.galaxyrio.gracelauncher.platform.voice.bestVoiceAlternative
 import com.galaxyrio.gracelauncher.platform.voice.voiceProviderForBaseUrl
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -71,6 +72,14 @@ class VoiceActionsTest {
             parseLocalVoiceCommand("búscame fotos del cumpleaños"))
         assertEquals(VoiceAction.Shizuku(ShizukuAppAction.ForceStop, "tiktok"),
             parseLocalVoiceCommand("cierra TikTok"))
+    }
+
+    @Test fun museCommandAndAlternatives() {
+        assertEquals(VoiceAction.SendToMuse("anademe esto a la lista"),
+            parseLocalVoiceCommand("Muse, añádeme esto a la lista"))
+        assertEquals("ir a ajustes",
+            bestVoiceAlternative(listOf("ir ajustes", "ir a ajustes")))
+        assertEquals("lo que sea", bestVoiceAlternative(listOf("lo que sea", "otra cosa")))
     }
 
     @Test fun providersHaveModelsAndMatchBaseUrl() {

@@ -18,6 +18,11 @@ object VoicePrefs {
     private const val KeyApiKey = "api_key"
     private const val KeyFreeformPercent = "freeform_percent"
     private const val KeyLastWallpaper = "last_wallpaper_hex"
+    private const val KeyButtonColor = "button_color_hex"
+    private const val KeyButtonCorner = "button_corner"
+    private const val KeyButtonOffsetX = "button_offset_x_dp"
+    private const val KeyButtonOffsetY = "button_offset_y_dp"
+    private const val KeyButtonSize = "button_size_dp"
 
     private fun prefs(context: Context): SharedPreferences {
         val masterKey = MasterKey.Builder(context)
@@ -73,6 +78,38 @@ object VoicePrefs {
 
     fun lastWallpaperHex(context: Context): String =
         runCatching { prefs(context).getString(KeyLastWallpaper, "#20242A") }.getOrNull() ?: "#20242A"
+
+    /** Voice button look/place. Defaults are the original bottom-right. */
+    data class ButtonStyle(
+        val colorHex: String = "",
+        val corner: String = "bottom_end",
+        val offsetXDp: Int = 0,
+        val offsetYDp: Int = 0,
+        val sizeDp: Int = 56,
+    )
+
+    fun buttonStyle(context: Context): ButtonStyle = runCatching {
+        val p = prefs(context)
+        ButtonStyle(
+            colorHex = p.getString(KeyButtonColor, "").orEmpty(),
+            corner = p.getString(KeyButtonCorner, "bottom_end") ?: "bottom_end",
+            offsetXDp = p.getInt(KeyButtonOffsetX, 0).coerceIn(-160, 160),
+            offsetYDp = p.getInt(KeyButtonOffsetY, 0).coerceIn(-320, 160),
+            sizeDp = p.getInt(KeyButtonSize, 56).coerceIn(44, 80),
+        )
+    }.getOrDefault(ButtonStyle())
+
+    fun saveButtonStyle(context: Context, style: ButtonStyle) {
+        runCatching {
+            prefs(context).edit()
+                .putString(KeyButtonColor, style.colorHex)
+                .putString(KeyButtonCorner, style.corner)
+                .putInt(KeyButtonOffsetX, style.offsetXDp.coerceIn(-160, 160))
+                .putInt(KeyButtonOffsetY, style.offsetYDp.coerceIn(-320, 160))
+                .putInt(KeyButtonSize, style.sizeDp.coerceIn(44, 80))
+                .apply()
+        }
+    }
 
     fun setLastWallpaperHex(context: Context, hex: String) =
         runCatching { prefs(context).edit().putString(KeyLastWallpaper, hex).apply() }

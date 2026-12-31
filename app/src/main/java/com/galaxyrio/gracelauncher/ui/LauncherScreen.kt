@@ -1741,17 +1741,32 @@ internal fun LauncherScreen(
         )
       }
       if (!drawerOpen && overlay == null && !editingHeight && !editingWidgetScreen && !editingHomeContent) {
+          val voiceStyle = com.galaxyrio.gracelauncher.platform.voice.VoicePrefs
+              .buttonStyle(androidx.compose.ui.platform.LocalContext.current)
           VoiceCommandButton(
               uiState = uiState, actions = screenActions,
               onOpenApp = onLaunchApp,
-              onOpenSettings = { overlay = LauncherOverlay.Settings },
+              onOpenSettings = { overlay = LauncherOverlay.SettingsDestination("Advanced") },
+              onLongPress = { overlay = LauncherOverlay.SettingsDestination("Advanced") },
               onSearch = { query ->
                   searchQuery.edit { replace(0, length, query) }
                   overlay = LauncherOverlay.Search
               },
-              modifier = Modifier.align(Alignment.BottomEnd)
+              modifier = Modifier
+                  .align(when (voiceStyle.corner) {
+                      "bottom_start" -> Alignment.BottomStart
+                      "top_end" -> Alignment.TopEnd
+                      "top_start" -> Alignment.TopStart
+                      else -> Alignment.BottomEnd
+                  })
                   .windowInsetsPadding(WindowInsets.safeDrawing)
-                  .padding(end = 20.dp, bottom = 96.dp),
+                  .padding(
+                      start = if (voiceStyle.corner.endsWith("start")) 20.dp else 0.dp,
+                      end = if (voiceStyle.corner.endsWith("end")) 20.dp else 0.dp,
+                      top = if (voiceStyle.corner.startsWith("top")) 20.dp else 0.dp,
+                      bottom = if (voiceStyle.corner.startsWith("bottom")) 96.dp else 0.dp,
+                  )
+                  .offset(x = voiceStyle.offsetXDp.dp, y = voiceStyle.offsetYDp.dp),
           )
       }
       if (systemActionAccess) GraceSystemAccessDialog { systemActionAccess = false }

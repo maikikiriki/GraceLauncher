@@ -19,6 +19,8 @@ import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -58,6 +60,7 @@ import com.galaxyrio.gracelauncher.platform.voice.VoiceAction
 import com.galaxyrio.gracelauncher.platform.voice.VoiceAiClient
 import com.galaxyrio.gracelauncher.platform.voice.VoicePrefs
 import com.galaxyrio.gracelauncher.platform.voice.normalizeVoiceText
+import com.galaxyrio.gracelauncher.platform.voice.bestVoiceAlternative
 import com.galaxyrio.gracelauncher.platform.voice.parseLocalVoiceCommand
 import com.galaxyrio.gracelauncher.ui.LauncherActions
 import com.galaxyrio.gracelauncher.ui.LauncherUiState
@@ -68,7 +71,7 @@ import java.util.Locale
 
 private sealed interface VoiceUiState {
     data object Idle : VoiceUiState
-    data object Listening : VoiceUiState
+    data class Listening(val partial: String = "") : VoiceUiState
     data class Thinking(val heard: String) : VoiceUiState
     data class Message(val heard: String?, val text: String) : VoiceUiState
     data class Confirm(val heard: String, val action: VoiceAction, val app: LauncherApp) : VoiceUiState
@@ -79,6 +82,7 @@ private sealed interface VoiceUiState {
  * Recognition runs only while the listening dialog is open; cancelling the
  * dialog cancels recognition and any AI request.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun VoiceCommandButton(
     uiState: LauncherUiState,
@@ -86,6 +90,7 @@ internal fun VoiceCommandButton(
     onOpenApp: (LauncherApp) -> Unit,
     onOpenSettings: () -> Unit,
     onSearch: (String) -> Unit,
+    onLongPress: () -> Unit = onOpenSettings,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -188,6 +193,28 @@ internal fun VoiceCommandButton(
                         else -> errorText
                     }
                 }
+                is VoiceAction.SendToMuse -> {
+                    // No public Muse API/deep link to inject a message: the
+                    // real route is Android share. Target the Muse app when
+                    // installed so it opens there with the text ready; the
+                    // user confirms sending inside Muse.
+                    val museApp = findApp("Muse")
+                    val send = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_TEXT, action.text)
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        museApp?.let { setPackage(it.packageName) }
+                    }
+                    val opened = runCatching {
+                        context.startActivity(
+                            if (museApp != null) send
+                            else Intent.createChooser(send, null)
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                        true
+                    }.getOrDefault(false)
+                    if (opened) context.getString(R.string.voice_muse_opened)
+                    else errorText
+                }
                 is VoiceAction.Uninstall -> {
                     val app = findApp(action.appName)
                     if (app == null) context.getString(R.string.voice_app_not_found, action.appName)
@@ -236,7 +263,12 @@ internal fun VoiceCommandButton(
             recognizer.value?.destroy()
             recognizer.value = null
         }
-        val speech = SpeechRecognizer.createSpeechRecognizer(context)
+        // Best engine on the device: on-device recognition when available
+        // (private, no network), otherwise the system recognizer.
+        val speech = if (android.os.Build.VERSION.SDK_INT >= 31 &&
+            SpeechRecognizer.isOnDeviceRecognitionAvailable(context)) {
+            SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
+        } else SpeechRecognizer.createSpeechRecognizer(context)
         recognizer.value?.destroy()
         recognizer.value = speech
         speech.setRecognitionListener(object : RecognitionListener {
@@ -269,19 +301,34 @@ internal fun VoiceCommandButton(
             override fun onResults(results: Bundle?) {
                 if (mySession != session || finished) return
                 finish()
-                val heard = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-                    ?.firstOrNull().orEmpty()
+                val heard = bestVoiceAlternative(
+                    results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty())
                 if (heard.isBlank()) state = VoiceUiState.Idle
                 else handleTranscript(heard)
             }
-            override fun onPartialResults(partialResults: Bundle?) = Unit
+            override fun onPartialResults(partialResults: Bundle?) {
+                if (mySession != session || finished) return
+                val partial = partialResults
+                    ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                    ?.firstOrNull().orEmpty()
+                if (partial.isNotBlank()) {
+                    heardSpeech = true
+                    state = VoiceUiState.Listening(partial)
+                }
+            }
             override fun onEvent(eventType: Int, params: Bundle?) = Unit
         })
         state = VoiceUiState.Listening
         speech.startListening(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault().toLanguageTag())
-            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
+            // Spanish from Spain when the device is in Spanish: dictation
+            // quality depends heavily on the exact locale.
+            val locale = Locale.getDefault()
+            val language = if (locale.language == "es") "es-ES" else locale.toLanguageTag()
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, language)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, language)
+            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5)
         })
     }
 
@@ -292,8 +339,12 @@ internal fun VoiceCommandButton(
     }
 
     val description = stringResource(R.string.voice_listen)
+    val style = remember(enabled) { VoicePrefs.buttonStyle(context) }
+    val buttonColor = style.colorHex.takeIf { it.isNotBlank() }
+        ?.let { runCatching { androidx.compose.ui.graphics.Color(AndroidColor.parseColor(it)) }.getOrNull() }
+        ?: MaterialTheme.colorScheme.surfaceBright.copy(alpha = 0.9f)
     Surface(modifier = modifier, shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceBright.copy(alpha = 0.9f),
+        color = buttonColor,
         shadowElevation = 4.dp) {
         FilledTonalIconButton(
             onClick = {
@@ -301,7 +352,16 @@ internal fun VoiceCommandButton(
                     == PackageManager.PERMISSION_GRANTED) startListening()
                 else permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
             },
-            modifier = Modifier.size(56.dp).testTag("voice_button")
+            modifier = Modifier.size(style.sizeDp.dp).testTag("voice_button")
+                .combinedClickable(
+                    onClick = {
+                        if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO)
+                            == PackageManager.PERMISSION_GRANTED) startListening()
+                        else permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                    },
+                    // Long press: straight to its editing in settings.
+                    onLongClick = onLongPress,
+                )
                 .semantics { contentDescription = description },
         ) {
             Icon(painterResource(R.drawable.ms_mic), contentDescription = null)
@@ -322,7 +382,9 @@ internal fun VoiceCommandButton(
         is VoiceUiState.Listening -> AlertDialog(
             onDismissRequest = ::cancelAll,
             title = { Text(stringResource(R.string.voice_title)) },
-            text = { Text(stringResource(R.string.voice_listening)) },
+            text = {
+                Text(current.partial.ifBlank { stringResource(R.string.voice_listening) })
+            },
             confirmButton = {},
             dismissButton = {
                 TextButton(onClick = ::cancelAll) { Text(stringResource(R.string.cancel)) }

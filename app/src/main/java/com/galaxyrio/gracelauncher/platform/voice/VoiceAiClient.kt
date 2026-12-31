@@ -29,6 +29,7 @@ Allowed actions:
 {"action":"set_animations","enabled":true|false}
 {"action":"shizuku","operation":"force_stop|clear_cache|freeze|unfreeze","app":"<exact app label>"}
 {"action":"uninstall","app":"<exact app label>"}
+{"action":"send_to_muse","text":"<the request>"} when the command starts by addressing Muse/Maiki
 Interpret the INTENT, not the exact words: people say the same thing many ways and dictation may deform words. Examples: "ir a ajustes", "llévame a la configuración" and "quiero entrar en ajustes" are all open_settings; "ponme WhatsApp", "quiero ver WhatsApp" and "entra en WhatsApp" are open_app; "quita TikTok" is uninstall; "cámbiame el fondo a algo más azul" is wallpaper_tint or set_wallpaper_color blue; "que se vea oscuro" is set_theme dark; "el feed cada media hora" is set_feed interval 30. Match app names to the closest label in the list even if dictated imperfectly. Only reply {"action":"unknown"} when no intent is recognisable at all."""
 
     fun isAllowedBaseUrl(baseUrl: String): Boolean {

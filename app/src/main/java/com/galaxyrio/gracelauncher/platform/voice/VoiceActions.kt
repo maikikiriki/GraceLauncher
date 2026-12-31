@@ -23,6 +23,8 @@ sealed interface VoiceAction {
     data class SetAnimations(val enabled: Boolean) : VoiceAction
     data class Shizuku(val action: ShizukuAppAction, val appName: String) : VoiceAction
     data class Uninstall(val appName: String) : VoiceAction
+    /** "Muse, …": hand the request to the Muse app via share intent. */
+    data class SendToMuse(val text: String) : VoiceAction
     data object Unknown : VoiceAction
 
     /** Destructive or hard to undo: always confirm on screen first. */
@@ -86,6 +88,7 @@ fun parseVoiceActionJson(text: String): VoiceAction {
             if (action != null && app != null) VoiceAction.Shizuku(action, app) else null
         }
         "uninstall" -> validName(fields["app"])?.let { VoiceAction.Uninstall(it) }
+        "send_to_muse" -> validName(fields["text"])?.let { VoiceAction.SendToMuse(it) }
         else -> null
     } ?: VoiceAction.Unknown
 }
@@ -191,6 +194,13 @@ fun parseLocalVoiceCommand(raw: String): VoiceAction {
                 .removePrefix("la app ").removePrefix("la aplicacion ").trim()
         }?.takeIf { it.isNotEmpty() }
 
+    // "Muse, añádeme esto": everything after the wake name goes to Muse.
+    for (wake in listOf("muse", "mini maiki", "maiki")) {
+        if (text == wake || text.startsWith("$wake ") || text.startsWith("$wake,")) {
+            val rest = text.removePrefix(wake).trim().trimStart(',', ' ').trim()
+            if (rest.isNotEmpty()) return VoiceAction.SendToMuse(rest)
+        }
+    }
     after("desinstala", "desinstalar", "elimina", "eliminar", "quita", "quitar",
         "borra la aplicacion", "borra la app", "uninstall", "remove")
         ?.takeIf { it.removePrefix("el ").removePrefix("la ").removePrefix("las ")
@@ -284,4 +294,16 @@ fun parseLocalVoiceCommand(raw: String): VoiceAction {
         }
     }
     return VoiceAction.Unknown
+}
+
+/**
+ * Picks the recognizer alternative that best fits a known intent instead of
+ * blindly taking the first: dictation often puts the right words second.
+ * Falls back to the first alternative for the AI to interpret as-is.
+ */
+fun bestVoiceAlternative(alternatives: List<String>): String {
+    val clean = alternatives.map { it.trim() }.filter { it.isNotEmpty() }
+    if (clean.isEmpty()) return ""
+    return clean.firstOrNull { parseLocalVoiceCommand(it) != VoiceAction.Unknown }
+        ?: clean.first()
 }

@@ -404,3 +404,18 @@ Acumulados en la rama sin compilar; se genera APK cuando Maik lo pida.
   al terminar. Silencio, sin coincidencia o reconocedor ocupado cierran en
   silencio (o «no te he entendido» si sí habló); el mensaje de error solo
   sale ante problemas reales de permiso/red/audio.
+- Reconocimiento de voz optimizado: motor en el dispositivo cuando existe
+  (privado, sin red), español de España, resultados parciales visibles y
+  hasta 5 alternativas evaluadas contra intenciones conocidas (se elige la
+  que encaja, no solo la primera); con IA va la frase tal cual para que
+  interprete la intención. Límite real: el dictado de Muse en la nube usa
+  modelos mucho mayores; en el móvil manda el reconocedor de Android/Samsung
+  y no siempre acertará nombres raros.
+- «Muse, añádeme esto»: abre la app Muse con la petición preparada vía
+  compartir de Android (dirigido a Muse si está instalada). No hay API ni
+  enlace público de Muse para inyectar y enviar el mensaje, así que el
+  envío lo confirma Maik dentro de Muse; dicho claro en la ayuda de voz.
+- Botón de voz: pulsación larga va directo a su edición en ajustes;
+  personalizable color, esquina, ajuste fino horizontal/vertical y tamaño,
+  con vista previa y restablecer. Defecto: abajo a la derecha como hasta
+  ahora.
