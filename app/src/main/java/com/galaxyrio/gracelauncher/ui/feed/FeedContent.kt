@@ -57,6 +57,7 @@ import com.galaxyrio.gracelauncher.R
 import com.galaxyrio.gracelauncher.data.*
 import com.galaxyrio.gracelauncher.ui.settings.FeedSourceDialog
 import com.galaxyrio.gracelauncher.ui.theme.rememberAppFontFamily
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate
@@ -131,14 +132,23 @@ private fun FeedContentInner(
             val intervalMs = settings.syncIntervalMinutes * 60_000L
             val stale = intervalMs > 0 && System.currentTimeMillis() - (value?.updated ?: 0L) >= intervalMs
             val firstLoad = !firstLoadDone.value && value?.articles.isNullOrEmpty()
-            if (retry == handledRetry && !stale && !firstLoad) {
+            val manual = retry != handledRetry
+            if (!manual && !stale && !firstLoad) {
+                if (value?.articles == null) value = Index(emptyList(), 0L)
+                return@repeatOnLifecycle
+            }
+            // A failed automatic refresh waits at least 30 minutes before
+            // the next automatic attempt, however often the page is
+            // revisited. Pull-to-refresh/retry (manual) always may.
+            if (!feedAutoRefreshAllowed(context.feedLastFailureAt(),
+                    System.currentTimeMillis(), manual)) {
                 if (value?.articles == null) value = Index(emptyList(), 0L)
                 return@repeatOnLifecycle
             }
             handledRetry = retry
             firstLoadDone.value = true
             refreshing = true
-            val fresh = context.refreshBuiltInFeed(settings.sources)
+            val fresh = context.refreshBuiltInFeed(settings.sources, manual = manual)
             refreshing = false
             if (fresh.corrections.isNotEmpty()) onUpdateFeed {
                 val fixed = fresh.corrections.toMap()
@@ -729,13 +739,30 @@ internal fun Context.shareFeedArticle(article: FeedArticle) {
     runCatching { startActivity(Intent.createChooser(share, null)) }
 }
 
+/**
+ * ML Kit translation only for a settled, visible Feed page in RESUMED:
+ * retained off-screen pages and cards flung past during a scroll never
+ * start it. [active] is the same settled-page gate images already use;
+ * the short delay lets a scroll settle before any work starts, and
+ * leaving the page or pausing cancels the wait.
+ */
 @Composable
-internal fun rememberTranslated(article: FeedArticle, settings: FeedScreenSettings): FeedArticle {
+internal fun rememberTranslated(
+    article: FeedArticle, settings: FeedScreenSettings, active: Boolean = true,
+): FeedArticle {
     val context = LocalContext.current
-    val translated by produceState<TranslatedFeedText?>(null, article.id, article.title,
-        article.summary, settings.translateToSpanish) {
-        if (settings.translateToSpanish && article.sampleBody == null)
-            value = FeedTranslator.translate(context, article.title, article.summary)
+    val owner = LocalLifecycleOwner.current
+    var translated by remember(article.id, article.title, article.summary) {
+        mutableStateOf<TranslatedFeedText?>(null)
+    }
+    LaunchedEffect(article.id, article.title, article.summary,
+        settings.translateToSpanish, active, owner) {
+        if (!active || !settings.translateToSpanish || article.sampleBody != null ||
+            translated != null) return@LaunchedEffect
+        owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            delay(350)
+            translated = FeedTranslator.translate(context, article.title, article.summary)
+        }
     }
     return translated?.let { article.copy(title = it.title, summary = it.summary) } ?: article
 }
@@ -779,7 +806,7 @@ private fun StateBadges(state: FeedArticleState) {
 private fun FeedListRow(article: FeedArticle, settings: FeedScreenSettings,
     state: FeedArticleState, interactive: Boolean, onOpen: () -> Unit,
     onUpdateFeed: FeedUpdate, menu: @Composable () -> Unit) {
-    val shown = rememberTranslated(article, settings)
+    val shown = rememberTranslated(article, settings, active = interactive)
     val context = LocalContext.current
     var bounds by remember { mutableStateOf(Rect.Zero) }
     var origin by remember(article.id, interactive) { mutableStateOf<Rect?>(null) }
@@ -844,7 +871,7 @@ private fun FeedListRow(article: FeedArticle, settings: FeedScreenSettings,
 private fun FeedMagazineCard(article: FeedArticle, settings: FeedScreenSettings,
     state: FeedArticleState, interactive: Boolean, onOpen: () -> Unit,
     onUpdateFeed: FeedUpdate, menu: @Composable () -> Unit) {
-    val shown = rememberTranslated(article, settings)
+    val shown = rememberTranslated(article, settings, active = interactive)
     val context = LocalContext.current
     var bounds by remember { mutableStateOf(Rect.Zero) }
     var origin by remember(article.id, interactive) { mutableStateOf<Rect?>(null) }
@@ -1049,11 +1076,15 @@ internal fun FeedArticle.timestamp(full: Boolean = false): String {
 internal fun FeedImage(article: FeedArticle, modifier: Modifier, active: Boolean, icon: Boolean = false,
     full: Boolean = false, inlineId: Long? = null) {
     val context = LocalContext.current
+    val owner = LocalLifecycleOwner.current
     val cached by key(article, inlineId, icon, full) {
-        produceState<ImageBitmap?>(null, active) {
+        produceState<ImageBitmap?>(null, active, owner) {
             if (active && value == null && article.sampleBody == null &&
                 (if (icon) article.icon else article.image || inlineId != null)) {
-                value = context.readFeedImage(article, icon, if (icon) 80 else if (full) 1024 else 320, inlineId)
+                owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                    if (value == null) value = context.readFeedImage(article, icon,
+                        if (icon) 80 else if (full) 1024 else 320, inlineId)
+                }
             }
         }
     }
@@ -1085,7 +1116,7 @@ internal fun FeedCard(article: FeedArticle, settings: FeedScreenSettings, intera
     onOpen: () -> Unit = {}, onUpdateFeed: FeedUpdate = {}) {
     val context = LocalContext.current
     val colors = MaterialTheme.colorScheme
-    val shownArticle = rememberTranslated(article, settings)
+    val shownArticle = rememberTranslated(article, settings, active = interactive)
     var bounds by remember { mutableStateOf(Rect.Zero) }
     var origin by remember(article.id, interactive) { mutableStateOf<Rect?>(null) }
     val title = FeedText.Title !in settings.hidden

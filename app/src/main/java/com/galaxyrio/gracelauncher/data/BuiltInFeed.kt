@@ -298,13 +298,15 @@ internal object FeedParser {
 internal enum class FeedFailureReason { Http, Timeout, Cleartext, TooLarge, Parse, Empty, Network }
 internal data class FeedSourceFailure(val source: String, val reason: FeedFailureReason, val httpCode: Int = 0)
 internal class DownloadResult(val bytes: ByteArray?, val reason: FeedFailureReason?, val httpCode: Int = 0,
-    val finalUrl: String = "")
+    val finalUrl: String = "", val etag: String = "", val lastModified: String = "",
+    val notModified: Boolean = false)
 
 /** Bounded download: only http(s), 5 MB cap, short timeouts, no cookies. */
 internal fun downloadFeed(url: String, connectMs: Int = 10_000, readMs: Int = 20_000,
-    maxBytes: Int = 5 * 1024 * 1024): DownloadResult =
+    maxBytes: Int = 5 * 1024 * 1024, etag: String = "", lastModified: String = ""): DownloadResult =
     downloadBytesResult(url, "application/rss+xml, application/atom+xml, application/feed+json, " +
-        "application/json, application/xml, text/xml;q=0.9, */*;q=0.5", maxBytes, connectMs, readMs)
+        "application/json, application/xml, text/xml;q=0.9, */*;q=0.5", maxBytes, connectMs, readMs,
+        etag = etag, lastModified = lastModified)
 
 internal fun downloadBytes(url: String, accept: String, maxBytes: Int = 5 * 1024 * 1024): ByteArray? =
     downloadBytesResult(url, accept, maxBytes).bytes
@@ -316,13 +318,14 @@ internal fun downloadBytes(url: String, accept: String, maxBytes: Int = 5 * 1024
  * redirects by hand across protocols, and report the exact failure.
  */
 internal fun downloadBytesResult(url: String, accept: String, maxBytes: Int = 5 * 1024 * 1024,
-    connectMs: Int = 10_000, readMs: Int = 20_000): DownloadResult {
+    connectMs: Int = 10_000, readMs: Int = 20_000,
+    etag: String = "", lastModified: String = ""): DownloadResult {
     val target = webLink(url) ?: return DownloadResult(null, FeedFailureReason.Network)
     val candidates = feedCandidates(target)
     var last = DownloadResult(null, FeedFailureReason.Network)
     for (candidate in candidates) {
-        last = downloadOnce(candidate, accept, maxBytes, connectMs, readMs)
-        if (last.bytes != null) return last
+        last = downloadOnce(candidate, accept, maxBytes, connectMs, readMs, etag, lastModified)
+        if (last.bytes != null || last.notModified) return last
     }
     return last
 }
@@ -333,7 +336,8 @@ internal fun feedCandidates(url: String): List<String> =
         listOf("https://" + url.substring(7), url) else listOf(url)
 
 private fun downloadOnce(start: String, accept: String, maxBytes: Int,
-    connectMs: Int = 10_000, readMs: Int = 20_000): DownloadResult {
+    connectMs: Int = 10_000, readMs: Int = 20_000,
+    etag: String = "", lastModified: String = ""): DownloadResult {
     var current = start
     repeat(6) {
         val connection = runCatching { URL(current).openConnection() as HttpURLConnection }.getOrNull()
@@ -349,7 +353,16 @@ private fun downloadOnce(start: String, accept: String, maxBytes: Int,
                     "Chrome/120.0 Mobile Safari/537.36 VistaLauncher/1.0")
             connection.setRequestProperty("Accept", accept)
             connection.setRequestProperty("Accept-Language", "es-ES,es;q=0.9,en;q=0.8")
+            // Conditional request: an unchanged feed answers 304 with no
+            // body, so refresh costs headers instead of the whole feed.
+            if (etag.isNotBlank()) connection.setRequestProperty("If-None-Match", etag)
+            if (lastModified.isNotBlank()) connection.setRequestProperty("If-Modified-Since", lastModified)
             val code = connection.responseCode
+            if (code == 304) return DownloadResult(null, null, code, current,
+                etag = connection.getHeaderField("ETag")?.trim().orEmpty().ifEmpty { etag },
+                lastModified = connection.getHeaderField("Last-Modified")?.trim().orEmpty()
+                    .ifEmpty { lastModified },
+                notModified = true)
             if (code in listOf(301, 302, 303, 307, 308)) {
                 val location = connection.getHeaderField("Location")?.trim().orEmpty()
                 val next = runCatching { URL(URL(current), location).toString() }.getOrNull()
@@ -372,7 +385,9 @@ private fun downloadOnce(start: String, accept: String, maxBytes: Int,
                         return DownloadResult(null, FeedFailureReason.TooLarge)
                     output.write(buffer, 0, count)
                 }
-                return DownloadResult(output.toByteArray(), null, finalUrl = current)
+                return DownloadResult(output.toByteArray(), null, finalUrl = current,
+                    etag = connection.getHeaderField("ETag")?.trim().orEmpty().take(512),
+                    lastModified = connection.getHeaderField("Last-Modified")?.trim().orEmpty().take(128))
             }
         } catch (e: java.net.SocketTimeoutException) {
             return DownloadResult(null, FeedFailureReason.Timeout)

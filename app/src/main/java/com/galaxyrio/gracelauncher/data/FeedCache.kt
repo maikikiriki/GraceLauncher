@@ -44,6 +44,18 @@ internal class FeedCache(context: Context) : SQLiteOpenHelper(
         })
     }
 
+    /** Rows of one source, for a 304 answer: the cached snapshot is the feed. */
+    fun rowsForSource(source: String): List<FeedRow> = readableDatabase.rawQuery(
+        """SELECT _id,source,title,summary,published,link,icon,image,media_version,inline_images,
+            image_url,icon_url,body,author,links FROM articles WHERE source=?
+            ORDER BY published DESC,_id DESC LIMIT 50""", arrayOf(source),
+    ).use { cursor ->
+        buildList {
+            while (cursor.moveToNext()) add(FeedRow(cursor.feedArticle(),
+                cursor.field("body"), cursor.field("author").orEmpty(), cursor.field("links").orEmpty()))
+        }
+    }
+
     fun content(article: FeedArticle): ArticleContent? = readableDatabase.rawQuery(
         "SELECT body,author,links FROM articles WHERE _id=? AND link=? AND body IS NOT NULL",
         arrayOf(article.id.toString(), article.link),

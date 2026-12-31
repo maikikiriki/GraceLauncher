@@ -94,19 +94,20 @@ private fun tryCandidate(url: String, sourceName: String): FeedCandidate? {
  * only when it is not a feed do we look at the page and the usual paths.
  */
 internal fun resolveFeedUrl(raw: String, sourceName: String = "",
-    xInstances: List<String> = DefaultXInstances): FeedResolution {
+    xInstances: List<String> = DefaultXInstances,
+    shouldContinue: () -> Boolean = { true }): FeedResolution {
     val normalized = normalizeFeedInput(raw) ?: return FeedResolution.NotFound
     val deadline = System.currentTimeMillis() + 45_000
     // Social/video profiles first: YouTube official RSS, Reddit, Mastodon,
     // Bluesky, GitHub, and X through the configured public instances.
     for (candidate in socialFeedCandidates(normalized, xInstances)) {
-        if (System.currentTimeMillis() > deadline) break
+        if (!shouldContinue() || System.currentTimeMillis() > deadline) break
         tryCandidate(candidate, sourceName)?.let { found ->
             return FeedResolution.Found(found.url, found.title, found.rows, corrected = true)
         }
     }
     // YouTube @handle/user/custom addresses need the channel id from the page.
-    if (isYouTubeHandleUrl(normalized)) {
+    if (isYouTubeHandleUrl(normalized) && shouldContinue()) {
         val page = downloadBytesResult(normalized, "text/html,application/xhtml+xml",
             maxBytes = 1536 * 1024, connectMs = 5_000, readMs = 8_000)
         val channelId = page.bytes?.let {
@@ -118,11 +119,12 @@ internal fun resolveFeedUrl(raw: String, sourceName: String = "",
             }
         }
     }
+    if (!shouldContinue()) return FeedResolution.NotFound
     tryCandidate(normalized, sourceName)?.let { candidate ->
         return FeedResolution.Found(candidate.url, candidate.title, candidate.rows,
             corrected = candidate.url != normalized)
     }
-    if (System.currentTimeMillis() > deadline) return FeedResolution.NotFound
+    if (!shouldContinue() || System.currentTimeMillis() > deadline) return FeedResolution.NotFound
     // Not a feed itself: read the page (bounded) for declared feeds.
     val page = downloadBytesResult(normalized, "text/html,application/xhtml+xml",
         maxBytes = 1024 * 1024, connectMs = 5_000, readMs = 8_000)
@@ -132,7 +134,9 @@ internal fun resolveFeedUrl(raw: String, sourceName: String = "",
     }.orEmpty()
     val valid = mutableListOf<FeedCandidate>()
     for (url in (declared + commonFeedPaths(pageUrl)).distinct().take(16)) {
-        if (System.currentTimeMillis() > deadline) break
+        // Cancellation is honoured between candidates; one in-flight
+        // download is bounded by its own timeouts/deadline.
+        if (!shouldContinue() || System.currentTimeMillis() > deadline) break
         tryCandidate(url, sourceName)?.let { valid.add(it) }
         // A declared feed that validates is the site's own answer; stop there.
         if (valid.isNotEmpty() && url in declared) break
