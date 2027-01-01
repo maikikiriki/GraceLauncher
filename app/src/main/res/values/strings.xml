@@ -1045,7 +1045,7 @@
     <string name="reduce_gesture_area">Reduce gesture area</string>
     <string name="reduce_gesture_area_summary">On the home screen, swipe across an app icon or name for app actions. Rows with notifications respond across their full width. Swipe elsewhere to switch pages.</string>
     <string name="gesture_area_extension">Extend gesture area past the name</string>
-    <string name="gesture_area_preview">0% is icon and name only. 100% is the full row. In between extends the area over the empty space after the name.</string>
+    <string name="gesture_area_preview" formatted="false">0% is icon and name only. 100% is the full row. In between extends the area over the empty space after the name.</string>
     <string name="gesture_area_preview_row">App name</string>
     <string name="shortcuts_folders_enable">Enable app pop-ups</string>
     <string name="popup_silent_notifications">Silent notifications</string>
@@ -1189,7 +1189,7 @@
     <string name="widget_update_manual">Manual only</string>
     <string name="widget_update_now">Update now</string>
     <string name="widget_update_last">last asked %1$s</string>
-    <string name="widget_update_honesty">You decide when Vista Launcher asks each widget to refresh. Manual means Vista never asks in the background, only when you tap update. Honest limit: the widget's own app can still update itself whenever it wants; Android does not let a launcher stop that. Intervals are checked while you use Vista, with no background wakeups.</string>
+    <string name="widget_update_honesty">You decide when Vista Launcher asks each widget to refresh. Manual means Vista never asks in the background, only when you tap update. Honest limit: the widget\'s own app can still update itself whenever it wants; Android does not let a launcher stop that. Intervals are checked while you use Vista, with no background wakeups.</string>
     <string name="feed_source_delete">Delete %1$s</string>
     <string name="feed_source_category">Category (optional)</string>
     <string name="feed_source_category_hint">Group this source, for example News, Games or Technology. Leave it empty for no category.</string>

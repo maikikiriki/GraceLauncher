@@ -1634,7 +1634,7 @@
     <string name="reduce_gesture_area">Reducir el área de gestos</string>
     <string name="reduce_gesture_area_summary">En la pantalla de inicio, desliza el dedo sobre el icono o el nombre de una aplicación para acceder a sus acciones. Las filas que contienen notificaciones responden en toda su anchura. Desliza el dedo en cualquier otra parte para cambiar de página.</string>
     <string name="gesture_area_extension">Extender la zona de gesto tras el nombre</string>
-    <string name="gesture_area_preview">0 % es solo icono y nombre. 100 % es toda la fila. Entre medias, la zona se extiende por el espacio vacío tras el nombre.</string>
+    <string name="gesture_area_preview" formatted="false">0 % es solo icono y nombre. 100 % es toda la fila. Entre medias, la zona se extiende por el espacio vacío tras el nombre.</string>
     <string name="gesture_area_preview_row">Nombre de la app</string>
     <string name="shizuku_title">Shizuku</string>
     <string name="shizuku_summary">Opcional: forzar detención, borrar caché y congelar apps desde su menú. Necesita la app Shizuku en marcha; apagado por defecto y sin nada en segundo plano.</string>
