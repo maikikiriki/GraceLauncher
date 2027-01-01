@@ -320,18 +320,25 @@ internal fun FeedPanel(title: String, onClose: () -> Unit, content: @Composable 
 @Composable
 internal fun DiscoverPanel(settings: FeedScreenSettings, onUpdateFeed: FeedUpdate,
     onAdded: () -> Unit, onClose: () -> Unit) {
-    var country by rememberSaveable { mutableStateOf("España") }
+    var country by rememberSaveable { mutableStateOf(settings.discoverCountry) }
+    var sectionFilter by rememberSaveable { mutableStateOf(settings.discoverSection) }
+    var sortAz by rememberSaveable { mutableStateOf(false) }
+    var preview by remember { mutableStateOf<Map<String, List<String>>>(emptyMap()) }
     var query by rememberSaveable { mutableStateOf("") }
     // null = each feed's own category; otherwise the chosen target category.
     var targetCategory by rememberSaveable { mutableStateOf<String?>(null) }
     var checking by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val inCountry = CuratedFeeds.filter { it.country == country }
+    val sections = inCountry.map { it.category }.distinct()
     val shown = inCountry.filter { feed ->
-        query.isBlank() || feed.name.contains(query, ignoreCase = true) ||
+        (sectionFilter.isBlank() || feed.category == sectionFilter) &&
+        (!settings.hideAddedDiscover ||
+            settings.sources.none { it.url == feed.url }) &&
+        (query.isBlank() || feed.name.contains(query, ignoreCase = true) ||
             feed.category.contains(query, ignoreCase = true) ||
-            feed.url.contains(query, ignoreCase = true)
-    }
+            feed.url.contains(query, ignoreCase = true))
+    }.let { list -> if (sortAz) list.sortedBy { it.name.lowercase() } else list }
     FeedPanel(stringResource(R.string.feed_discover), onClose) {
         Text(stringResource(R.string.feed_catalog_note),
             style = MaterialTheme.typography.bodyMedium,
@@ -340,14 +347,46 @@ internal fun DiscoverPanel(settings: FeedScreenSettings, onUpdateFeed: FeedUpdat
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             CatalogCountries.forEach { name ->
-                FilterChip(selected = country == name, onClick = { country = name },
-                    label = { Text(name) }, modifier = Modifier.testTag("feed_country:$name"))
+                FilterChip(selected = country == name, onClick = {
+                    country = name; sectionFilter = ""
+                    onUpdateFeed { copy(discoverCountry = name, discoverSection = "") } },
+                    label = { Text((CatalogFlags[name] ?: "") + " " + name) },
+                    modifier = Modifier.testTag("feed_country:$name"))
             }
         }
         OutlinedTextField(query, { query = it.take(80) }, singleLine = true,
             placeholder = { Text(stringResource(R.string.feed_discover_search)) },
             leadingIcon = { Icon(painterResource(R.drawable.ms_search), null) },
-            modifier = Modifier.fillMaxWidth().testTag("feed_discover_search"))
+            modifier = Modifier.fillMaxWidth().testTag("feed_discover_search"),
+            trailingIcon = if (query.isEmpty()) null else ({
+                IconButton(onClick = { query = "" }) {
+                    Icon(painterResource(R.drawable.ms_close),
+                        stringResource(R.string.settings_cancel)) } }))
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(selected = sectionFilter.isBlank(), onClick = {
+                sectionFilter = ""
+                onUpdateFeed { copy(discoverSection = "") } },
+                label = { Text(stringResource(R.string.feed_section_all)) },
+                modifier = Modifier.testTag("feed_section:all"))
+            sections.forEach { section ->
+                FilterChip(selected = sectionFilter == section, onClick = {
+                    sectionFilter = section
+                    onUpdateFeed { copy(discoverSection = section) } },
+                    label = { Text(section) },
+                    modifier = Modifier.testTag("feed_section:$section"))
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(selected = settings.hideAddedDiscover, onClick = {
+                onUpdateFeed { copy(hideAddedDiscover = !hideAddedDiscover) } },
+                label = { Text(stringResource(R.string.feed_hide_added)) },
+                modifier = Modifier.testTag("feed_hide_added"))
+            FilterChip(selected = sortAz, onClick = { sortAz = !sortAz },
+                label = { Text(stringResource(
+                    if (sortAz) R.string.feed_sort_az else R.string.feed_sort_popular)) },
+                modifier = Modifier.testTag("feed_discover_sort"))
+        }
         Text(stringResource(R.string.feed_add_to_category),
             style = MaterialTheme.typography.labelLarge)
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -355,7 +394,7 @@ internal fun DiscoverPanel(settings: FeedScreenSettings, onUpdateFeed: FeedUpdat
             FilterChip(selected = targetCategory == null,
                 onClick = { targetCategory = null },
                 label = { Text(stringResource(R.string.feed_add_category_default)) })
-            settings.allCategories.forEach { category ->
+            (settings.allCategories + sections).distinct().forEach { category ->
                 FilterChip(selected = targetCategory == category,
                     onClick = { targetCategory = category }, label = { Text(category) })
             }
@@ -380,6 +419,31 @@ internal fun DiscoverPanel(settings: FeedScreenSettings, onUpdateFeed: FeedUpdat
                             Text(curated.url, style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(curated.category + " · " + curated.country,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary)
+                            preview[curated.url]?.forEach { headline ->
+                                Text("• $headline",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            }
+                            TextButton(onClick = {
+                                if (preview.containsKey(curated.url)) {
+                                    preview = preview - curated.url
+                                } else scope.launch {
+                                    val titles = withContext(Dispatchers.IO) {
+                                        (runCatching {
+                                            resolveFeedUrl(curated.url, curated.name)
+                                        }.getOrNull() as? FeedResolution.Found)
+                                            ?.rows?.take(3)?.map { it.article.title }
+                                            .orEmpty()
+                                    }
+                                    preview = preview + (curated.url to titles)
+                                }
+                            }, modifier = Modifier.testTag(
+                                "feed_discover_preview:${curated.name}")) {
+                                Text(stringResource(R.string.feed_preview))
+                            }
                         }
                         if (added) Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(painterResource(R.drawable.ms_check),
@@ -802,3 +866,10 @@ internal fun PropertiesPanel(settings: FeedScreenSettings, onUpdateFeed: FeedUpd
         }
     }
 }
+
+internal val CatalogFlags: Map<String, String> = mapOf(
+    "España" to "🇪🇸", "México" to "🇲🇽", "Argentina" to "🇦🇷",
+    "Francia" to "🇫🇷", "Alemania" to "🇩🇪", "Italia" to "🇮🇹",
+    "Reino Unido" to "🇬🇧", "Estados Unidos" to "🇺🇸", "Canadá" to "🇨🇦",
+    "Brasil" to "🇧🇷", "Australia" to "🇦🇺", "India" to "🇮🇳", "Japón" to "🇯🇵",
+)

@@ -2,7 +2,7 @@ package com.galaxyrio.gracelauncher.data
 
 /**
  * Packaged Discover catalogue, by country and category. Every URL comes from
- * a public directory/list checked on 2026-12-31 (see VISTA_LAUNCHER.md for
+ * a public directory/list checked on 2026-12-31, Spain sections widened 2027-01-01 (see VISTA_LAUNCHER.md for
  * sources and the honest limit: 100 verified feeds per country was not
  * reachable from public directories, so nothing is padded with invented
  * addresses). Adding still validates through the feed resolver.
@@ -44,6 +44,21 @@ internal val CuratedFeeds: List<CuratedFeed> = listOf(
     CuratedFeed("Expansión", "https://e00-expansion.uecdn.es/rss/portada.xml", "Economía"),
     CuratedFeed("Cinco Días", "https://feeds.elpais.com/mrss-s/pages/ep/site/cincodias.elpais.com/portada", "Economía"),
     CuratedFeed("Marca", "https://e00-marca.uecdn.es/rss/portada.xml", "Deportes"),
+    // Official front pages: adding resolves the declared feed on device
+    // (verified 2027-01-01 that AS and Mundo Deportivo publish RSS; their
+    // exact feed addresses are not exposed in public directories, so the
+    // resolver discovers them instead of guessing a URL).
+    CuratedFeed("AS", "https://as.com/", "Deportes"),
+    CuratedFeed("Mundo Deportivo", "https://www.mundodeportivo.com/", "Deportes"),
+    CuratedFeed("El País Deportes", "https://feeds.elpais.com/mrss-s/pages/ep/site/elpais.com/section/deportes/portada", "Deportes"),
+    CuratedFeed("20minutos Deportes", "https://www.20minutos.es/deportes/", "Deportes"),
+    CuratedFeed("ABC Deportes", "https://www.abc.es/deportes/", "Deportes"),
+    CuratedFeed("El País Economía", "https://feeds.elpais.com/mrss-s/pages/ep/site/elpais.com/section/economia/portada", "Economía"),
+    CuratedFeed("El Economista", "https://www.eleconomista.es/", "Economía"),
+    CuratedFeed("El País Cultura", "https://feeds.elpais.com/mrss-s/pages/ep/site/elpais.com/section/cultura/portada", "Cultura"),
+    CuratedFeed("El País Ciencia", "https://feeds.elpais.com/mrss-s/pages/ep/site/elpais.com/section/ciencia/portada", "Ciencia"),
+    CuratedFeed("El País Salud", "https://elpais.com/salud-y-bienestar/", "Salud"),
+    CuratedFeed("MeriStation", "https://as.com/meristation/", "Videojuegos"),
     // España — Tecnología y videojuegos
     CuratedFeed("Xataka", "https://www.xataka.com/feedburner.xml", "Tecnología"),
     CuratedFeed("Genbeta", "https://www.genbeta.com/feedburner.xml", "Tecnología"),

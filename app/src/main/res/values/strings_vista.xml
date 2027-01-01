@@ -38,4 +38,5 @@
     <string name="voice_test_failed">Test failed; check key, model and connection</string>
     <string name="voice_cloud_notice">Only the command or article text you ask about is sent to the provider you configured.</string>
     <string name="feed_daily_summary">Today in brief</string>
+    <string name="feed_preview">Preview headlines</string>
 </resources>
