@@ -21,6 +21,11 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -91,6 +96,7 @@ internal fun VoiceCommandButton(
     onOpenSettings: () -> Unit,
     onSearch: (String) -> Unit,
     onLongPress: () -> Unit = onOpenSettings,
+    onStyleChange: (VoicePrefs.ButtonStyle) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -339,31 +345,67 @@ internal fun VoiceCommandButton(
     }
 
     val description = stringResource(R.string.voice_listen)
-    val style = remember(enabled) { VoicePrefs.buttonStyle(context) }
+    var style by remember { mutableStateOf(VoicePrefs.buttonStyle(context)) }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                style = VoicePrefs.buttonStyle(context)
+                onStyleChange(style)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    fun applyStyle(next: VoicePrefs.ButtonStyle) {
+        style = next
+        VoicePrefs.saveButtonStyle(context, next)
+        onStyleChange(next)
+    }
     val buttonColor = style.colorHex.takeIf { it.isNotBlank() }
         ?.let { runCatching { androidx.compose.ui.graphics.Color(AndroidColor.parseColor(it)) }.getOrNull() }
         ?: MaterialTheme.colorScheme.surfaceBright.copy(alpha = 0.9f)
-    Surface(modifier = modifier, shape = CircleShape,
-        color = buttonColor,
-        shadowElevation = 4.dp) {
-        FilledTonalIconButton(
-            onClick = {
-                if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO)
-                    == PackageManager.PERMISSION_GRANTED) startListening()
-                else permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-            },
-            modifier = Modifier.size(style.sizeDp.dp).testTag("voice_button")
-                .combinedClickable(
-                    onClick = {
-                        if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO)
-                            == PackageManager.PERMISSION_GRANTED) startListening()
-                        else permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    var dragTotal by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
+    Surface(
+        modifier = modifier
+            .alpha(if (style.docked) 0.55f else 1f)
+            .then(if (style.locked) Modifier else Modifier.pointerInput(style.locked) {
+                detectDragGestures(
+                    onDragStart = { dragTotal = androidx.compose.ui.geometry.Offset.Zero },
+                    onDragEnd = {
+                        val dx = with(density) { dragTotal.x.toDp().value }.toInt()
+                        val dy = with(density) { dragTotal.y.toDp().value }.toInt()
+                        if (dx != 0 || dy != 0) applyStyle(style.copy(
+                            offsetXDp = style.offsetXDp + dx,
+                            offsetYDp = style.offsetYDp + dy, docked = false))
                     },
-                    // Long press: straight to its editing in settings.
-                    onLongClick = onLongPress,
-                )
-                .semantics { contentDescription = description },
-        ) {
+                    onDragCancel = { dragTotal = androidx.compose.ui.geometry.Offset.Zero },
+                ) { change, dragAmount ->
+                    change.consume()
+                    dragTotal += dragAmount
+                    val dx = with(density) { dragTotal.x.toDp().value }.toInt()
+                    val dy = with(density) { dragTotal.y.toDp().value }.toInt()
+                    onStyleChange(style.copy(offsetXDp = style.offsetXDp + dx,
+                        offsetYDp = style.offsetYDp + dy, docked = false))
+                }
+            })
+            .combinedClickable(
+                onClick = {
+                    if (style.docked) {
+                        applyStyle(style.copy(docked = false))
+                    } else if (ContextCompat.checkSelfPermission(context,
+                            Manifest.permission.RECORD_AUDIO) ==
+                        PackageManager.PERMISSION_GRANTED) startListening()
+                    else permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                },
+                // Long press: straight to its editing in settings, and it
+                // never starts listening.
+                onLongClick = onLongPress,
+            )
+            .semantics { contentDescription = description }
+            .size(style.sizeDp.dp).testTag("voice_button"),
+        shape = CircleShape, color = buttonColor, shadowElevation = 4.dp) {
+        Box(contentAlignment = Alignment.Center) {
             Icon(painterResource(R.drawable.ms_mic), contentDescription = null)
         }
     }

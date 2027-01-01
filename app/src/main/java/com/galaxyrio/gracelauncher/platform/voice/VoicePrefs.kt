@@ -23,6 +23,8 @@ object VoicePrefs {
     private const val KeyButtonOffsetX = "button_offset_x_dp"
     private const val KeyButtonOffsetY = "button_offset_y_dp"
     private const val KeyButtonSize = "button_size_dp"
+    private const val KeyButtonLocked = "button_locked"
+    private const val KeyButtonDocked = "button_docked"
 
     // Building a MasterKey touches the Keystore and creating
     // EncryptedSharedPreferences re-reads/decrypts its index. Both used to
@@ -102,6 +104,8 @@ object VoicePrefs {
         val offsetXDp: Int = 0,
         val offsetYDp: Int = 0,
         val sizeDp: Int = 56,
+        val locked: Boolean = false,
+        val docked: Boolean = false,
     )
 
     fun buttonStyle(context: Context): ButtonStyle = runCatching {
@@ -109,9 +113,11 @@ object VoicePrefs {
         ButtonStyle(
             colorHex = p.getString(KeyButtonColor, "").orEmpty(),
             corner = p.getString(KeyButtonCorner, "bottom_end") ?: "bottom_end",
-            offsetXDp = p.getInt(KeyButtonOffsetX, 0).coerceIn(-160, 160),
-            offsetYDp = p.getInt(KeyButtonOffsetY, 0).coerceIn(-320, 160),
-            sizeDp = p.getInt(KeyButtonSize, 56).coerceIn(44, 80),
+            offsetXDp = p.getInt(KeyButtonOffsetX, 0).coerceIn(-420, 420),
+            offsetYDp = p.getInt(KeyButtonOffsetY, 0).coerceIn(-760, 420),
+            sizeDp = p.getInt(KeyButtonSize, 56).coerceIn(40, 96),
+            locked = p.getBoolean(KeyButtonLocked, false),
+            docked = p.getBoolean(KeyButtonDocked, false),
         )
     }.getOrDefault(ButtonStyle())
 
@@ -120,9 +126,11 @@ object VoicePrefs {
             prefs(context).edit()
                 .putString(KeyButtonColor, style.colorHex)
                 .putString(KeyButtonCorner, style.corner)
-                .putInt(KeyButtonOffsetX, style.offsetXDp.coerceIn(-160, 160))
-                .putInt(KeyButtonOffsetY, style.offsetYDp.coerceIn(-320, 160))
-                .putInt(KeyButtonSize, style.sizeDp.coerceIn(44, 80))
+                .putInt(KeyButtonOffsetX, style.offsetXDp.coerceIn(-420, 420))
+                .putInt(KeyButtonOffsetY, style.offsetYDp.coerceIn(-760, 420))
+                .putInt(KeyButtonSize, style.sizeDp.coerceIn(40, 96))
+                .putBoolean(KeyButtonLocked, style.locked)
+                .putBoolean(KeyButtonDocked, style.docked)
                 .apply()
         }
     }

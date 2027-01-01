@@ -294,7 +294,7 @@ internal fun AdvancedSettings(onBack: () -> Unit,
                             style = MaterialTheme.typography.bodyMedium)
                         Slider(buttonStyle.sizeDp.toFloat(),
                             { saveStyle(buttonStyle.copy(sizeDp = it.roundToInt())) },
-                            valueRange = 44f..80f, steps = 8,
+                            valueRange = 40f..96f, steps = 13,
                             modifier = Modifier.testTag("voice_button_size"))
                         Text(stringResource(R.string.voice_button_offset_x, buttonStyle.offsetXDp),
                             style = MaterialTheme.typography.bodyMedium)
@@ -308,6 +308,21 @@ internal fun AdvancedSettings(onBack: () -> Unit,
                             { saveStyle(buttonStyle.copy(offsetYDp = it.roundToInt())) },
                             valueRange = -320f..160f,
                             modifier = Modifier.testTag("voice_button_offset_y"))
+                        Text(stringResource(R.string.voice_button_drag_hint),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilterChip(selected = buttonStyle.locked,
+                                onClick = { saveStyle(buttonStyle.copy(
+                                    locked = !buttonStyle.locked)) },
+                                label = { Text(stringResource(R.string.voice_button_lock)) },
+                                modifier = Modifier.testTag("voice_button_lock"))
+                            FilterChip(selected = buttonStyle.docked,
+                                onClick = { saveStyle(buttonStyle.copy(
+                                    docked = !buttonStyle.docked)) },
+                                label = { Text(stringResource(R.string.voice_button_dock)) },
+                                modifier = Modifier.testTag("voice_button_dock"))
+                        }
                         TextButton(onClick = { saveStyle(VoicePrefs.ButtonStyle()) },
                             modifier = Modifier.testTag("voice_button_reset")) {
                             Text(stringResource(R.string.voice_button_reset))
