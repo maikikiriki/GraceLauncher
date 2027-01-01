@@ -115,7 +115,7 @@ internal data class FeedLibraryState(
                 .filterNot { it.value.isDefault }.takeLast(MaxStates)
                 .associate { it.key to it.value },
             saved = if (keepSnapshot) (saved + (key to article.snapshot())).entries
-                .takeLast(MaxSaved).associate { it.key to it.value }
+                .toList().takeLast(MaxSaved).associate { it.key to it.value }
                 else saved - key,
         )
     }
@@ -129,7 +129,7 @@ internal data class FeedLibraryState(
     fun normalized(): FeedLibraryState = copy(
         states = states.entries.filterNot { it.value.isDefault }.takeLast(MaxStates)
             .associate { it.key.take(2048) to it.value.normalized() },
-        saved = saved.entries.takeLast(MaxSaved).associate { it.key.take(2048) to it.value },
+        saved = saved.entries.toList().takeLast(MaxSaved).associate { it.key.take(2048) to it.value },
         rules = rules.take(MaxRules).map { it.copy(
             pattern = it.pattern.take(120), sourcePattern = it.sourcePattern.take(120),
             tag = it.tag.trim().take(40)) },
