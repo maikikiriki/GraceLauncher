@@ -156,9 +156,14 @@ private val ColorNames = mapOf(
     "amarillo" to "#F9A825", "yellow" to "#F9A825", "turquesa" to "#00838F", "teal" to "#00838F",
 )
 
-fun normalizeVoiceText(text: String): String =
-    Normalizer.normalize(text.lowercase().trim(), Normalizer.Form.NFD)
-        .replace(Regex("\\p{Mn}+"), "").replace(Regex("[¿?¡!.,]"), "").trim()
+fun normalizeVoiceText(text: String): String {
+    // Strip accents for matching, but ñ is its own letter, not n with a
+    // tilde: "cumpleaños" must not become "cumpleanos" in a search query.
+    val protected = text.lowercase().trim().replace('ñ', '\uE000')
+    return Normalizer.normalize(protected, Normalizer.Form.NFD)
+        .replace(Regex("\\p{Mn}+"), "").replace(Regex("[¿?¡!.,]"), "")
+        .replace('\uE000', 'ñ').trim()
+}
 
 /** On/off intent; "desactiva" must win over the "activa" inside it. */
 private fun voiceEnabledState(text: String): Boolean? = when {
@@ -214,7 +219,7 @@ fun parseLocalVoiceCommand(raw: String): VoiceAction {
     after("borra la cache de", "borrar cache de", "limpia la cache de", "clear cache of")
         ?.let { return VoiceAction.Shizuku(ShizukuAppAction.ClearCache, it) }
     // Settings by any natural phrasing, before generic open-app matching.
-    if (Regex("^(ir a|ve a|vete a|vamos a|llevame a|lleva me a|entra en|entrar en|abre|abrir|pon|ponme|muestra|ensen[ae]me|go to|open|show)( los| las| el| la)? (ajustes|configuracion|settings)( del launcher| de vista launcher| de vista)?$")
+    if (Regex("^(ir a|ve a|vete a|vamos a|llevame a|lleva me a|entra en|entrar en|abre|abrir|pon|ponme|muestra|ense[ñn][ae]me|go to|open|show)( los| las| el| la)? (ajustes|configuracion|settings)( del launcher| de vista launcher| de vista)?$")
             .matches(text) || text in listOf("ajustes", "configuracion", "settings")) {
         return VoiceAction.OpenLauncherSettings
     }

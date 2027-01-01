@@ -75,7 +75,7 @@ class VoiceActionsTest {
     }
 
     @Test fun museCommandAndAlternatives() {
-        assertEquals(VoiceAction.SendToMuse("anademe esto a la lista"),
+        assertEquals(VoiceAction.SendToMuse("añademe esto a la lista"),
             parseLocalVoiceCommand("Muse, añádeme esto a la lista"))
         assertEquals("ir a ajustes",
             bestVoiceAlternative(listOf("ir ajustes", "ir a ajustes")))

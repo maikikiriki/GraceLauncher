@@ -10,8 +10,12 @@ internal object WeatherRefreshPolicy {
         weather: WeatherState,
         elapsedSinceLastRead: Long,
     ): Boolean {
-        if (readInProgress && sameRequest) return false
+        // Manual refresh and a changed request bypass the interval and an
+        // in-flight read (the caller cancels it first): manual refresh is
+        // the escape hatch if a provider query hangs. Automatic entries
+        // never restart an in-flight read of the same request.
         if (force || !sameRequest) return true
+        if (readInProgress) return false
         // The interval applies with or without a cached snapshot: a failed
         // first read must not retry on every resume/push. Manual refresh
         // (force) and a changed request still bypass it. Before the first
