@@ -161,7 +161,7 @@ internal fun AdvancedSettings(onBack: () -> Unit,
                                 label = { Text(stringResource(R.string.voice_provider)) },
                                 trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(providerMenu) },
                                 singleLine = true,
-                                modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                                modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
                                     .testTag("voice_provider"))
                             ExposedDropdownMenu(providerMenu, { providerMenu = false }) {
                                 VoiceProviders.forEach { option ->
@@ -193,7 +193,7 @@ internal fun AdvancedSettings(onBack: () -> Unit,
                                 label = { Text(stringResource(R.string.voice_model)) },
                                 trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(modelMenu) },
                                 singleLine = true,
-                                modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryEditable)
+                                modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryEditable)
                                     .testTag("voice_model"))
                             if (provider != null) {
                                 ExposedDropdownMenu(modelMenu, { modelMenu = false }) {

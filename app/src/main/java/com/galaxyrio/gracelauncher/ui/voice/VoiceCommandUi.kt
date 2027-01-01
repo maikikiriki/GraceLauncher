@@ -273,7 +273,7 @@ internal fun VoiceCommandButton(
         recognizer.value = speech
         speech.setRecognitionListener(object : RecognitionListener {
             override fun onReadyForSpeech(params: Bundle?) {
-                if (mySession == session && !finished) state = VoiceUiState.Listening
+                if (mySession == session && !finished) state = VoiceUiState.Listening()
             }
             override fun onBeginningOfSpeech() { heardSpeech = true }
             override fun onRmsChanged(rmsdB: Float) = Unit
@@ -318,7 +318,7 @@ internal fun VoiceCommandButton(
             }
             override fun onEvent(eventType: Int, params: Bundle?) = Unit
         })
-        state = VoiceUiState.Listening
+        state = VoiceUiState.Listening()
         speech.startListening(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             // Spanish from Spain when the device is in Spanish: dictation
