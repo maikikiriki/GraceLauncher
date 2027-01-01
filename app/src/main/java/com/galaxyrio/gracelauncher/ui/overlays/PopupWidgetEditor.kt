@@ -8,6 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
@@ -245,10 +246,12 @@ internal fun PopupWidgetItem(
                 }
                 for ((edge, alignment) in edges) key(edge) {
                     var handle by remember { mutableStateOf<LayoutCoordinates?>(null) }
-                    val handleOffset = 20.dp + WidgetEditOutlineGap
+                    // Touch box mostly inside the widget, away from the
+                    // screen-edge gestures; only the dot sits on the outline.
                     Box(Modifier.align(alignment).offset(
-                        x = when (edge) { "left" -> -handleOffset; "right" -> handleOffset; else -> 0.dp },
-                        y = when (edge) { "top" -> -handleOffset; "bottom" -> handleOffset; else -> 0.dp }).size(40.dp)
+                        x = when (edge) { "left" -> (-4).dp; "right" -> 4.dp; else -> 0.dp },
+                        y = when (edge) { "top" -> (-4).dp; "bottom" -> 4.dp; else -> 0.dp }).size(48.dp)
+                        .systemGestureExclusion()
                         .onGloballyPositioned { handle = it }
                         .testTag("popup_widget_resize:$edge").semantics { contentDescription = label }
                         .pointerInput(enabled, minWidth, limitWidth, available, minHeight, limitHeight) {
@@ -288,7 +291,10 @@ internal fun PopupWidgetItem(
                                 }
                             }
                         }, contentAlignment = Alignment.Center) {
-                        Box(Modifier.size(20.dp).background(color, CircleShape)
+                        Box(Modifier.offset(
+                            x = when (edge) { "left" -> (-26).dp; "right" -> 26.dp; else -> 0.dp },
+                            y = when (edge) { "top" -> (-26).dp; "bottom" -> 26.dp; else -> 0.dp })
+                            .size(20.dp).background(color, CircleShape)
                             .border(2.dp, MaterialTheme.colorScheme.surface, CircleShape))
                     }
                 }

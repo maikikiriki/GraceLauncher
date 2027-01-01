@@ -13,6 +13,7 @@ import androidx.compose.animation.core.snap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.gestures.*
 import androidx.compose.foundation.layout.*
@@ -698,10 +699,14 @@ private fun BoxScope.WidgetResizeFrame(grid: WidgetGridState, key: String, limit
             WidgetResizeEdge.Bottom -> Alignment.BottomCenter
         }
         var coordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
-        val handleOffset = 20.dp + WidgetEditOutlineGap
+        // The touch box sits mostly inside the widget, away from the screen
+        // edges where the back/page gestures live; only the dot stays on
+        // the outline. systemGestureExclusion keeps the system from
+        // stealing the drag even for a full-width widget at the edge.
         Box(Modifier.align(alignment).offset(
-            x = when (edge) { WidgetResizeEdge.Left -> -handleOffset; WidgetResizeEdge.Right -> handleOffset; else -> 0.dp },
-            y = when (edge) { WidgetResizeEdge.Top -> -handleOffset; WidgetResizeEdge.Bottom -> handleOffset; else -> 0.dp }).size(40.dp)
+            x = when (edge) { WidgetResizeEdge.Left -> (-4).dp; WidgetResizeEdge.Right -> 4.dp; else -> 0.dp },
+            y = when (edge) { WidgetResizeEdge.Top -> (-4).dp; WidgetResizeEdge.Bottom -> 4.dp; else -> 0.dp }).size(48.dp)
+            .systemGestureExclusion()
             .onGloballyPositioned { coordinates = it }
             .semantics { contentDescription = label }
             .testTag("widget_resize:${edge.name.lowercase()}")
@@ -726,7 +731,10 @@ private fun BoxScope.WidgetResizeFrame(grid: WidgetGridState, key: String, limit
                     } finally { if (!completed) grid.finishResize(true) }
                 }
             }, contentAlignment = Alignment.Center) {
-            Box(Modifier.size(20.dp).background(color, CircleShape).border(2.dp, MaterialTheme.colorScheme.surface, CircleShape))
+            Box(Modifier.offset(
+                x = when (edge) { WidgetResizeEdge.Left -> (-26).dp; WidgetResizeEdge.Right -> 26.dp; else -> 0.dp },
+                y = when (edge) { WidgetResizeEdge.Top -> (-26).dp; WidgetResizeEdge.Bottom -> 26.dp; else -> 0.dp })
+                .size(20.dp).background(color, CircleShape).border(2.dp, MaterialTheme.colorScheme.surface, CircleShape))
         }
     }
 }
