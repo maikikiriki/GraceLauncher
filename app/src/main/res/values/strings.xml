@@ -1734,6 +1734,10 @@
     <string name="widget_screen_open_settings">Widget screen settings</string>
     <string name="widget_screen_buttons_bottom">Buttons at the bottom</string>
     <string name="widget_screen_buttons_bottom_summary">Put the add and settings buttons at the bottom right instead of the top right</string>
+    <string name="widget_controls_more">More options</string>
+    <string name="widget_controls_less">Fewer options</string>
+    <string name="widget_resize_height">Height</string>
+    <string name="widget_resize_width">Width</string>
     <string name="feed_unread_count">%1$d unread</string>
     <string name="feed_menu">Feed menu</string>
     <string name="feed_news">News feed</string>

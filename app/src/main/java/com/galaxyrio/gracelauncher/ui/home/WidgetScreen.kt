@@ -519,16 +519,51 @@ internal fun WidgetScreen(
         }
         if (showControls) {
             val selectedKey = requireNotNull(grid.selectedKey)
-            Box(Modifier.align(Alignment.TopCenter).padding(top = topInset + 8.dp, start = 4.dp, end = 4.dp)
-                .widthIn(max = 600.dp).fillMaxWidth().heightIn(max = maxHeight * .55f).zIndex(5f)
+            // Compact floating pill instead of a full-width bar: it hugs its
+            // content (action row + size steppers, the rest folded away), so
+            // the selected widget stays visible under it. The reveal offset
+            // still shifts the grid only by the pill's real height.
+            Box(Modifier.align(Alignment.TopCenter).padding(top = topInset + 8.dp, start = 12.dp, end = 12.dp)
+                .widthIn(max = 440.dp).fillMaxWidth().heightIn(max = maxHeight * .55f).zIndex(5f)
                 .onGloballyPositioned { coordinates ->
                     screenCoordinates?.takeIf { it.isAttached }?.let { screen ->
                         controlsBottom = screen.localPositionOf(coordinates, Offset.Zero).y + coordinates.size.height
                     }
-                }
-                .verticalScroll(rememberScrollState())) {
+                }) {
+              Surface(shape = RoundedCornerShape(28.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh, shadowElevation = 6.dp,
+                modifier = Modifier.fillMaxWidth().testTag("widget_controls_pill")) {
+                Box(Modifier.verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
                 key(selectedKey) {
-                    PopupWidgetControls(selectedWidget, onChange = { value, save ->
+                    PopupWidgetControls(selectedWidget, compact = true, extra = {
+                        val cell = grid.cells.firstOrNull { it.key == selectedKey }
+                        if (cell != null) {
+                            val providerLimits = specs[selectedKey]?.second
+                                ?: WidgetResizeLimits(1, columns, 1, MaxWidgetRows, true, true)
+                            val limits = if (selectedWidget.widgetFullWidth) providerLimits.copy(
+                                minColumns = columns, maxColumns = columns, horizontal = false)
+                                else providerLimits
+                            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically) {
+                                WidgetResizeStepper(
+                                    label = stringResource(R.string.widget_resize_height),
+                                    value = cell.size.rows,
+                                    canDecrease = limits.vertical && cell.size.rows > limits.minRows,
+                                    canIncrease = limits.vertical && cell.size.rows < limits.maxRows,
+                                    onStep = { grid.resizeStep(0, it, limits) },
+                                    tag = "widget_resize_rows")
+                                if (!selectedWidget.widgetFullWidth) WidgetResizeStepper(
+                                    label = stringResource(R.string.widget_resize_width),
+                                    value = cell.size.columns,
+                                    canDecrease = limits.horizontal && cell.size.columns > limits.minColumns,
+                                    canIncrease = limits.horizontal && cell.size.columns < limits.maxColumns &&
+                                        cell.column + cell.size.columns < columns,
+                                    onStep = { grid.resizeStep(it, 0, limits) },
+                                    tag = "widget_resize_columns")
+                            }
+                        }
+                    }, onChange = { value, save ->
                         if (value.widgetFullWidth != selectedWidget.widgetFullWidth) {
                             widgetDrafts.remove(selectedKey)
                             dirtyWidgetDrafts.remove(selectedKey)
@@ -546,7 +581,30 @@ internal fun WidgetScreen(
                         grid.remove(selectedKey)
                     })
                 }
+                }
+              }
             }
+        }
+    }
+}
+
+/** One-cell size stepper in the floating pill; works even with handles off screen. */
+@Composable
+private fun WidgetResizeStepper(label: String, value: Int, canDecrease: Boolean,
+    canIncrease: Boolean, onStep: (Int) -> Unit, tag: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(label, style = MaterialTheme.typography.labelLarge)
+        IconButton(onClick = { onStep(-1) }, enabled = canDecrease,
+            modifier = Modifier.size(40.dp).testTag("$tag:decrease")
+                .semantics { contentDescription = "$label −" }) {
+            Text("−", style = MaterialTheme.typography.titleLarge)
+        }
+        Text(value.toString(), modifier = Modifier.widthIn(min = 24.dp),
+            textAlign = TextAlign.Center, style = MaterialTheme.typography.labelLarge)
+        IconButton(onClick = { onStep(1) }, enabled = canIncrease,
+            modifier = Modifier.size(40.dp).testTag("$tag:increase")
+                .semantics { contentDescription = "$label +" }) {
+            Text("+", style = MaterialTheme.typography.titleLarge)
         }
     }
 }

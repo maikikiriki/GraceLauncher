@@ -26,6 +26,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -57,10 +58,17 @@ import com.galaxyrio.gracelauncher.ui.widgets.rememberHostedWidget
 import com.galaxyrio.gracelauncher.ui.settings.IconDesignerColorPicker
 import kotlin.math.roundToInt
 
+/**
+ * [compact] is the widget screen's floating pill: only the action row (and
+ * the caller's [extra] row, e.g. size steppers) shows at first, so it does
+ * not cover the widget; colour and scale fold behind "More options".
+ * Other surfaces keep the full bar expanded as before.
+ */
 @Composable
 internal fun PopupWidgetControls(
     layout: HomeLayout, onChange: (HomeLayout, Boolean) -> Unit, onDone: () -> Unit,
-    onDelete: () -> Unit,
+    onDelete: () -> Unit, compact: Boolean = false,
+    extra: (@Composable () -> Unit)? = null,
 ) = WithoutFontShadow {
     val currentLayout by rememberUpdatedState(layout)
     val currentChange by rememberUpdatedState(onChange)
@@ -72,6 +80,7 @@ internal fun PopupWidgetControls(
     val colorLabel = stringResource(R.string.popup_widget_background_color)
     val scaleLabel = stringResource(R.string.popup_widget_content_scale, layout.popupContentScale)
     val count = if (layout.popupBackground) 2 else 1
+    var expanded by rememberSaveable(layout.widgetId) { mutableStateOf(!compact) }
     Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp).testTag("popup_widget_controls"),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
         WidgetEditButtonGroup(layout.widgetFullWidth,
@@ -79,7 +88,16 @@ internal fun PopupWidgetControls(
             rememberWidgetConfigurationAction(layout, onDone), onDelete,
             modifier = Modifier.fillMaxWidth().testTag("popup_widget_actions"), background = layout.popupBackground,
             onBackgroundChange = { onChange(layout.copy(popupBackground = it), true) }, onDone = onDone)
-        Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
+        extra?.invoke()
+        if (compact) TextButton(onClick = { expanded = !expanded },
+            modifier = Modifier.align(Alignment.CenterHorizontally).height(36.dp)
+                .testTag("popup_widget_controls_expand")) {
+            Text(stringResource(
+                if (expanded) R.string.widget_controls_less else R.string.widget_controls_more))
+            Icon(painterResource(R.drawable.ms_expand_more), contentDescription = null,
+                modifier = Modifier.graphicsLayer { rotationZ = if (expanded) 180f else 0f })
+        }
+        if (expanded) Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
             if (layout.popupBackground) SegmentedListItem(
                 onClick = {
                     colorDraft = layout.popupBackgroundColor
