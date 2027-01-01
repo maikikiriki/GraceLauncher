@@ -558,3 +558,35 @@ Kotlin/Compose están revisados por patrón (imports, llaves, strings %,
 apóstrofos) pero no compilados; la primera compilación real es la CI al
 pedir la APK. Catálogo: las URL nuevas de portada se resuelven al añadir;
 si un medio no declara feed, el resolver lo dirá en vez de guardar basura.
+
+## Widgets 56-59 (2027-01-01, acumulados sin APK)
+
+- 56: botones +/engranaje de la pantalla de widgets arriba a la derecha
+  (defecto, como hasta ahora) o abajo a la derecha, elegible en Ajustes ›
+  Pantalla de widgets › «Botones abajo»; abajo quedan sobre el inset de
+  gestos y la lista reserva su altura para que la última fila pueda
+  desplazarse por encima. Ajuste nuevo en la copia (`buttonsAtBottom`,
+  ausente = arriba, copias antiguas intactas).
+- 57: redimensionar ya no se atasca. Causas corregidas: el auto-scroll al
+  crecer acumulaba delta invisible más allá del límite que había que
+  deshacer antes de que encoger respondiera (ahora el delta se limita a
+  los límites efectivos); el auto-scroll solo funcionaba creciendo (ahora
+  también encogiendo con el asa inferior hacia arriba y viceversa, y con
+  el signo correcto en el asa superior); un tamaño guardado fuera de los
+  límites actuales del proveedor ya no salta de golpe, se acerca celda a
+  celda. Además, steppers −/+ de alto y ancho en la píldora para cuando
+  un asa queda fuera de pantalla. Test unitario nuevo
+  `WidgetGridResizeTest` (sin ejecutar: no hay JDK local).
+- 58: la barra al mantener pulsado un widget en la pantalla de widgets es
+  una píldora flotante compacta (máx. 440 dp, esquinas 28 dp) con la fila
+  de acciones y los steppers; color y escala quedan tras «Más opciones».
+  En inicio/popups la barra sigue expandida como antes.
+- 59: las asas de redimensionar (pantalla de widgets y editor popup)
+  tienen la zona táctil de 48 dp mayoritariamente dentro del widget,
+  alejada de los bordes de gesto, con exclusión de gesto del sistema;
+  solo el punto visual queda sobre el contorno.
+
+Límites honestos: sin compilación local ni CI en esta pasada (por
+instrucción, no se lanzó APK); revisión por patrón de imports, llaves y
+strings ES/EN. La primera compilación real es la CI al pedir la APK, y
+el tacto de asas/píldora hay que probarlo en el Fold.
