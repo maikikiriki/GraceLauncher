@@ -1751,21 +1751,23 @@ internal fun LauncherScreen(
           // voice is off. Leaving the branch forgets the value, so a change
           // made in the settings overlay is picked up on the way back.
           val voiceContext = androidx.compose.ui.platform.LocalContext.current
-          val voiceStyle = remember(voiceContext) {
+          var voiceStyle by remember(voiceContext) {
               val prefs = com.galaxyrio.gracelauncher.platform.voice.VoicePrefs
-              if (prefs.isEnabled(voiceContext)) prefs.buttonStyle(voiceContext) else null
+              mutableStateOf(
+                  if (prefs.isEnabled(voiceContext)) prefs.buttonStyle(voiceContext) else null)
           }
-          if (voiceStyle != null) VoiceCommandButton(
+          voiceStyle?.let { style -> VoiceCommandButton(
               uiState = uiState, actions = screenActions,
               onOpenApp = onLaunchApp,
               onOpenSettings = { overlay = LauncherOverlay.SettingsDestination("Advanced") },
               onLongPress = { overlay = LauncherOverlay.SettingsDestination("Advanced") },
+              onStyleChange = { voiceStyle = it },
               onSearch = { query ->
                   searchQuery.edit { replace(0, length, query) }
                   overlay = LauncherOverlay.Search
               },
               modifier = Modifier
-                  .align(when (voiceStyle.corner) {
+                  .align(when (style.corner) {
                       "bottom_start" -> Alignment.BottomStart
                       "top_end" -> Alignment.TopEnd
                       "top_start" -> Alignment.TopStart
@@ -1773,13 +1775,19 @@ internal fun LauncherScreen(
                   })
                   .windowInsetsPadding(WindowInsets.safeDrawing)
                   .padding(
-                      start = if (voiceStyle.corner.endsWith("start")) 20.dp else 0.dp,
-                      end = if (voiceStyle.corner.endsWith("end")) 20.dp else 0.dp,
-                      top = if (voiceStyle.corner.startsWith("top")) 20.dp else 0.dp,
-                      bottom = if (voiceStyle.corner.startsWith("bottom")) 96.dp else 0.dp,
+                      start = if (style.corner.endsWith("start")) 20.dp else 0.dp,
+                      end = if (style.corner.endsWith("end")) 20.dp else 0.dp,
+                      top = if (style.corner.startsWith("top")) 20.dp else 0.dp,
+                      bottom = if (style.corner.startsWith("bottom")) 96.dp else 0.dp,
                   )
-                  .offset(x = voiceStyle.offsetXDp.dp, y = voiceStyle.offsetYDp.dp),
+                                      .offset(
+                        x = (style.offsetXDp + if (!style.docked) 0
+                            else if (style.corner.endsWith("end"))
+                                style.sizeDp / 2 - 14
+                            else -(style.sizeDp / 2 - 14)).dp,
+                        y = style.offsetYDp.dp),
           )
+                }
       }
       if (systemActionAccess) GraceSystemAccessDialog { systemActionAccess = false }
       buttonTransition?.let { GraceButtonTransitionOverlay(it) }
