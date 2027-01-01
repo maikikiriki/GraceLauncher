@@ -117,6 +117,30 @@ private fun FeedContentInner(
     var query by rememberSaveable { mutableStateOf("") }
     var ruleInitialSource by rememberSaveable { mutableStateOf("") }
     var appliedInitial by rememberSaveable { mutableStateOf(false) }
+    var showWhatsNew by remember { mutableStateOf(false) }
+    LaunchedEffect(settings.whatsNewSeen, settings.cleanupReadDays) {
+        if (settings.enabled && !settings.whatsNewSeen &&
+            settings.sources.isNotEmpty()) showWhatsNew = true
+        if (settings.cleanupReadDays > 0) {
+            val cutoff = System.currentTimeMillis() -
+                settings.cleanupReadDays * 86_400_000L
+            val kept = settings.library.states.filterValues { state ->
+                state.readAt == 0L || state.readAt >= cutoff ||
+                    state.readLater || state.starred || state.savedPage }
+            if (kept.size != settings.library.states.size) onUpdateFeed {
+                copy(library = library.copy(states = kept)) }
+        }
+    }
+    if (showWhatsNew) AlertDialog(
+        onDismissRequest = {
+            showWhatsNew = false
+            onUpdateFeed { copy(whatsNewSeen = true) } },
+        title = { Text(stringResource(R.string.feed_whats_new)) },
+        text = { Text(stringResource(R.string.feed_whats_new_body)) },
+        confirmButton = { TextButton(onClick = {
+            showWhatsNew = false
+            onUpdateFeed { copy(whatsNewSeen = true) } }) {
+            Text(stringResource(R.string.voice_help_close)) } })
     LaunchedEffect(Unit) {
         if (!appliedInitial) {
             appliedInitial = true
@@ -675,7 +699,7 @@ private fun FeedContentInner(
                 onClose = { section = FeedSection.News; ruleInitialSource = "" })
             FeedSection.Focuses -> FocusesPanel(settings, onUpdateFeed,
                 onClose = { section = FeedSection.News })
-            FeedSection.Config -> ConfigPanel(settings, onUpdateFeed,
+            FeedSection.Config -> ConfigPanel(settings, onUpdateFeed, allArticles,
                 onClose = { section = FeedSection.News })
             FeedSection.EditFeeds -> EditFeedsPanel(settings, onUpdateFeed,
                 onAdd = { addingSource = true }, onClose = { section = FeedSection.News })
