@@ -6,6 +6,8 @@ import android.content.Context
 import android.content.Intent
 import android.icu.text.RelativeDateTimeFormatter
 import android.text.format.DateFormat
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -26,6 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -35,7 +38,9 @@ import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -59,6 +64,7 @@ import com.galaxyrio.gracelauncher.ui.settings.FeedSourceDialog
 import com.galaxyrio.gracelauncher.ui.theme.rememberAppFontFamily
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -119,7 +125,7 @@ private fun FeedContentInner(
         }
     }
     val index by produceState<Index?>(null, owner, enabled, editingLayout, settings.enabled,
-        settings.syncIntervalMinutes, settings.sources, retry) {
+        settings.syncIntervalMinutes, settings.sources, settings.wifiOnlyRefresh, retry) {
         if (!settings.enabled || editingLayout) return@produceState
         if (value == null) context.cachedFeed()?.let { value = Index(it.articles, it.updated) }
         if (!enabled) return@produceState
@@ -145,11 +151,33 @@ private fun FeedContentInner(
                 if (value?.articles == null) value = Index(emptyList(), 0L)
                 return@repeatOnLifecycle
             }
+            if (!manual && settings.wifiOnlyRefresh && !context.onWifi()) {
+                if (value?.articles == null) value = Index(emptyList(), 0L)
+                return@repeatOnLifecycle
+            }
             handledRetry = retry
             firstLoadDone.value = true
             refreshing = true
-            val fresh = context.refreshBuiltInFeed(settings.sources, manual = manual)
-            refreshing = false
+            // The pull indicator must always stop: a hung source, a thrown
+            // error or leaving the page can no longer leave it spinning.
+            val fresh = try {
+                withTimeoutOrNull(60_000L) {
+                    context.refreshBuiltInFeed(settings.sources, manual = manual)
+                }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                refreshing = false
+                throw cancelled
+            } catch (failure: Exception) {
+                null
+            } finally {
+                refreshing = false
+            }
+            if (fresh == null) {
+                value = Index(value?.articles?.takeIf { it.isNotEmpty() },
+                    value?.updated ?: 0L, failed = true,
+                    totalSources = settings.sources.size)
+                return@repeatOnLifecycle
+            }
             if (fresh.corrections.isNotEmpty()) onUpdateFeed {
                 val fixed = fresh.corrections.toMap()
                 copy(sources = sources.map { source ->
@@ -203,7 +231,7 @@ private fun FeedContentInner(
         }
     }
     val visibleArticles = remember(baseArticles, settings.onlyUnread, settings.listFilter,
-        settings.sortOrder, query, section, library) {
+        settings.sortOrder, settings.unreadFirst, settings.perSourceLimit, query, section, library) {
         var list = baseArticles
         if (section != FeedSection.History) {
             list = when (settings.listFilter) {
@@ -213,6 +241,16 @@ private fun FeedContentInner(
             }
             if (settings.onlyUnread) list = list.filter { !library.stateOf(it).read }
             list = sortArticles(list, settings.sortOrder == "oldest")
+            if (settings.unreadFirst) list = list.sortedBy {
+                if (library.stateOf(it).read) 1 else 0 }
+            if (settings.perSourceLimit > 0 && section == FeedSection.News) {
+                val seen = mutableMapOf<String, Int>()
+                list = list.filter { article ->
+                    val count = (seen[article.source] ?: 0) + 1
+                    seen[article.source] = count
+                    count <= settings.perSourceLimit
+                }
+            }
         }
         searchArticles(list, query)
     }
@@ -228,8 +266,10 @@ private fun FeedContentInner(
     }
     fun showUndo(message: String, before: FeedLibraryState) {
         scope.launch {
+            snackbar.currentSnackbarData?.dismiss()
             val result = snackbar.showSnackbar(message,
                 actionLabel = context.getString(R.string.feed_undo),
+                withDismissAction = true,
                 duration = SnackbarDuration.Short)
             if (result == SnackbarResult.ActionPerformed) {
                 onUpdateFeed { copy(library = before) }
@@ -265,6 +305,29 @@ private fun FeedContentInner(
         }
     }
     val direction = LocalLayoutDirection.current
+    val focusManager = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    // The keyboard belongs to the search field only: leaving the page or
+    // opening a panel closes it and drops focus, so it never stays stuck.
+    LaunchedEffect(enabled, section, drawerOpen) {
+        if (!enabled || section != FeedSection.News || drawerOpen) {
+            keyboard?.hide()
+            focusManager.clearFocus()
+            if (!enabled) searchOpen = false
+        }
+    }
+    BackHandler(enabled = enabled && (drawerOpen || searchOpen ||
+        section != FeedSection.News || selectedSource != null || selectedTag != null)) {
+        when {
+            drawerOpen -> drawerOpen = false
+            searchOpen -> { searchOpen = false; query = "" }
+            section != FeedSection.News -> section = FeedSection.News
+            selectedTag != null -> selectedTag = null
+            else -> selectedSource = null
+        }
+        keyboard?.hide()
+        focusManager.clearFocus()
+    }
     var showCategories by remember { mutableStateOf(false) }
     var showManage by remember { mutableStateOf(false) }
     var addingSource by remember { mutableStateOf(false) }
@@ -289,52 +352,71 @@ private fun FeedContentInner(
                             fontWeight = FontWeight.Bold, maxLines = 1,
                             overflow = TextOverflow.Ellipsis)
                         if (settings.showCounters) Text(
-                            stringResource(R.string.feed_unread_count, unreadCount),
+                            stringResource(R.string.feed_unread_count, unreadCount) +
+                                (current?.updated?.takeIf { it > 0 }?.let { updated ->
+                                    val minutes = ((System.currentTimeMillis() - updated) / 60_000L)
+                                    " · " + if (minutes < 1) stringResource(R.string.feed_updated_now)
+                                        else stringResource(R.string.feed_updated_ago, minutes)
+                                } ?: ""),
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                }
-                // Inoreader action pill: only-unread, search, mark all read.
-                Surface(shape = RoundedCornerShape(28.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    modifier = Modifier.padding(
-                        start = contentPadding.calculateStartPadding(direction) + 16.dp,
-                        end = contentPadding.calculateEndPadding(direction) + 16.dp,
-                        top = 8.dp, bottom = 4.dp).testTag("feed_action_pill")) {
-                    Row(Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        FilterChip(selected = settings.onlyUnread,
-                            onClick = { onUpdateFeed { copy(onlyUnread = !onlyUnread) } },
-                            label = { Text(stringResource(R.string.feed_only_unread)) },
-                            modifier = Modifier.testTag("feed_only_unread"))
-                        IconButton(onClick = { searchOpen = !searchOpen; if (!searchOpen) query = "" },
-                            modifier = Modifier.testTag("feed_search_toggle")) {
-                            Icon(painterResource(R.drawable.ms_search),
-                                stringResource(R.string.feed_search_local))
+                    // Compact header icons only (no pill/card of their own):
+                    // only-unread, search, mark-all-read and the list filter.
+                    IconButton(onClick = { onUpdateFeed { copy(onlyUnread = !onlyUnread) } },
+                        enabled = enabled, modifier = Modifier.size(44.dp)
+                            .testTag("feed_only_unread")) {
+                        Icon(painterResource(if (settings.onlyUnread)
+                                R.drawable.ms_visibility_off else R.drawable.ms_visibility),
+                            stringResource(R.string.feed_only_unread),
+                            tint = if (settings.onlyUnread) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    IconButton(onClick = { searchOpen = !searchOpen; if (!searchOpen) query = "" },
+                        enabled = enabled, modifier = Modifier.size(44.dp)
+                            .testTag("feed_search_toggle")) {
+                        Icon(painterResource(R.drawable.ms_search),
+                            stringResource(R.string.feed_search_local),
+                            tint = if (searchOpen) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    IconButton(onClick = {
+                        changeLibrary(context.getString(R.string.feed_marked_all_read)) { lib ->
+                            lib.withStates(baseArticles) { it.copy(read = true) }
                         }
-                        IconButton(onClick = {
-                            changeLibrary(context.getString(R.string.feed_marked_all_read)) { lib ->
-                                lib.withStates(baseArticles) { it.copy(read = true) }
-                            }
-                        }, modifier = Modifier.testTag("feed_mark_all_read")) {
-                            Icon(painterResource(R.drawable.ms_check),
-                                stringResource(R.string.feed_mark_all_read))
-                        }
-                        Spacer(Modifier.weight(1f))
-                        listOf("all" to R.string.feed_filter_all,
-                            "unread" to R.string.feed_filter_unread,
-                            "starred" to R.string.feed_filter_starred).forEach { (value, label) ->
-                            FilterChip(selected = settings.listFilter == value,
-                                onClick = { onUpdateFeed { copy(listFilter = value) } },
-                                label = { Text(stringResource(label)) })
-                        }
+                    }, enabled = enabled, modifier = Modifier.size(44.dp)
+                        .testTag("feed_mark_all_read")) {
+                        Icon(painterResource(R.drawable.ms_check),
+                            stringResource(R.string.feed_mark_all_read),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    IconButton(onClick = {
+                        val next = when (settings.listFilter) {
+                            "all" -> "unread"; "unread" -> "starred"; else -> "all" }
+                        onUpdateFeed { copy(listFilter = next) }
+                    }, enabled = enabled, modifier = Modifier.size(44.dp)
+                        .testTag("feed_filter_cycle")) {
+                        Icon(painterResource(R.drawable.ms_star),
+                            stringResource(when (settings.listFilter) {
+                                "unread" -> R.string.feed_filter_unread
+                                "starred" -> R.string.feed_filter_starred
+                                else -> R.string.feed_filter_all }),
+                            tint = if (settings.listFilter == "all")
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                                else MaterialTheme.colorScheme.primary)
                     }
                 }
                 if (searchOpen) OutlinedTextField(query, { query = it.take(120) },
                     singleLine = true,
                     placeholder = { Text(stringResource(R.string.feed_search_hint)) },
                     leadingIcon = { Icon(painterResource(R.drawable.ms_search), null) },
+                    trailingIcon = if (query.isEmpty()) null else ({
+                        IconButton(onClick = { query = "" }) {
+                            Icon(painterResource(R.drawable.ms_close),
+                                stringResource(R.string.settings_cancel))
+                        }
+                    }),
                     modifier = Modifier.fillMaxWidth().padding(
                         start = contentPadding.calculateStartPadding(direction) + 16.dp,
                         end = contentPadding.calculateEndPadding(direction) + 16.dp,
@@ -351,7 +433,7 @@ private fun FeedContentInner(
                         end = contentPadding.calculateEndPadding(direction) + 16.dp,
                         top = if (editingLayout) contentPadding.calculateTopPadding() + 12.dp else 8.dp,
                         bottom = contentPadding.calculateBottomPadding() +
-                            if (!editingLayout && settings.enabled && settings.iconsAtBottom) 72.dp else 16.dp),
+                            if (!editingLayout && settings.enabled && settings.iconsAtBottom) 96.dp else 24.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp), userScrollEnabled = enabled) {
                     when {
                         editingLayout -> item { FeedCard(sampleFeedArticle(), settings, interactive = false) }
@@ -457,17 +539,16 @@ private fun FeedContentInner(
                                     val state = library.stateOf(article)
                                     val position = visibleArticles.indexOf(article)
                                     SwipeableArticle(article, state, enabled,
-                                        onToggleRead = {
-                                            changeArticle(article,
-                                                context.getString(R.string.feed_marked_read)) {
-                                                it.copy(read = !it.read) }
-                                        },
-                                        onToggleLater = {
-                                            changeArticle(article, context.getString(
-                                                if (state.readLater) R.string.feed_read_later_removed
-                                                else R.string.feed_read_later_added)) {
-                                                it.copy(readLater = !it.readLater) }
-                                        }) {
+                                        onChange = { change ->
+                                            changeArticle(article, null, change) },
+                                        onMarkAbove = {
+                                            changeLibrary(null) { lib -> lib.withStates(
+                                                visibleArticles.take(position)) {
+                                                it.copy(read = true) } } },
+                                        onMarkBelow = {
+                                            changeLibrary(null) { lib -> lib.withStates(
+                                                visibleArticles.drop(position + 1)) {
+                                                it.copy(read = true) } } }) { onLongPress ->
                                         when (settings.viewMode) {
                                             "magazine" -> FeedMagazineCard(article, settings, state,
                                                 enabled, onOpen = {
@@ -484,13 +565,13 @@ private fun FeedContentInner(
                                                     onMarkBelow = {
                                                         changeLibrary(null) { lib -> lib.withStates(
                                                             visibleArticles.drop(position + 1)) {
-                                                            it.copy(read = true) } } }) })
+                                                            it.copy(read = true) } } }) }, onLongPress = onLongPress)
                                             "card" -> FeedCard(article, settings, enabled,
                                                 state = state, onOpen = {
                                                     changeArticle(article, null) {
                                                         it.copy(read = true,
                                                             readAt = System.currentTimeMillis()) }
-                                                }, onUpdateFeed = onUpdateFeed)
+                                                }, onUpdateFeed = onUpdateFeed, onLongPress = onLongPress)
                                             else -> FeedListRow(article, settings, state, enabled,
                                                 onOpen = {
                                                     changeArticle(article, null) {
@@ -506,7 +587,7 @@ private fun FeedContentInner(
                                                     onMarkBelow = {
                                                         changeLibrary(null) { lib -> lib.withStates(
                                                             visibleArticles.drop(position + 1)) {
-                                                            it.copy(read = true) } } }) })
+                                                            it.copy(read = true) } } }) }, onLongPress = onLongPress)
                                         }
                                     }
                                 }
@@ -529,18 +610,14 @@ private fun FeedContentInner(
                         end = contentPadding.calculateEndPadding(direction) + 16.dp,
                         top = contentPadding.calculateTopPadding() + 8.dp,
                         bottom = contentPadding.calculateBottomPadding() + 8.dp)
-                    .offset(x = settings.iconsOffsetXDp.dp, y = settings.iconsOffsetYDp.dp),
+                    .offset(x = settings.iconsOffsetXDp.dp, y = settings.iconsOffsetYDp.dp)
+                    .alpha(if (listState.isScrollInProgress) 0.35f else 1f),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                FilledTonalIconButton(onClick = { showCategories = true }, enabled = enabled,
-                    modifier = Modifier.size(48.dp).testTag("feed_categories")) {
-                    Icon(painterResource(R.drawable.ms_category),
-                        contentDescription = stringResource(R.string.feed_categories))
-                }
                 FilledTonalIconButton(onClick = { showManage = true }, enabled = enabled,
                     modifier = Modifier.size(48.dp).testTag("feed_manage_sources")) {
-                    Text("+/-", style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold)
+                    Icon(painterResource(R.drawable.ms_category),
+                        contentDescription = stringResource(R.string.feed_manage))
                 }
                 FilledTonalIconButton(onClick = onOpenSettings, enabled = enabled,
                     modifier = Modifier.size(48.dp).testTag("feed_open_settings")) {
@@ -549,8 +626,19 @@ private fun FeedContentInner(
                 }
             }
         }
+        if (listState.firstVisibleItemIndex > 8 && !editingLayout) {
+            FilledTonalIconButton(
+                onClick = { scope.launch { listState.animateScrollToItem(0) } },
+                modifier = Modifier.align(Alignment.BottomCenter)
+                    .padding(bottom = contentPadding.calculateBottomPadding() + 76.dp)
+                    .size(44.dp).testTag("feed_back_top")) {
+                Icon(painterResource(R.drawable.ms_expand_more),
+                    stringResource(R.string.feed_back_top),
+                    modifier = Modifier.rotate(180f))
+            }
+        }
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter)
-            .padding(bottom = contentPadding.calculateBottomPadding() + 84.dp,
+            .padding(bottom = contentPadding.calculateBottomPadding() + 140.dp,
                 start = 16.dp, end = 16.dp))
         if (drawerOpen) {
             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f))
@@ -613,8 +701,28 @@ private fun FeedContentInner(
     if (showManage) FeedManageSourcesDialog(settings,
         onDismiss = { showManage = false },
         onAdd = { showManage = false; addingSource = true },
+        onSelectCategory = { category ->
+            selectedSource = null
+            onUpdateFeed { copy(selectedCategory = category) }
+            showManage = false
+        },
+        onCreateCategory = { category ->
+            onUpdateFeed { copy(categories = (categories + category).distinct(),
+                selectedCategory = category) }
+            showManage = false
+        },
         onDelete = { source ->
+            val before = settings
             onUpdateFeed { copy(sources = sources.filterNot { it.url == source.url }) }
+            scope.launch {
+                snackbar.currentSnackbarData?.dismiss()
+                val result = snackbar.showSnackbar(
+                    context.getString(R.string.feed_source_delete, source.name),
+                    actionLabel = context.getString(R.string.feed_undo),
+                    withDismissAction = true, duration = SnackbarDuration.Short)
+                if (result == SnackbarResult.ActionPerformed) onUpdateFeed {
+                    copy(sources = before.sources) }
+            }
         })
     if (addingSource) FeedSourceDialog(
         initial = null, categories = settings.allCategories, xInstances = settings.xInstances,
@@ -668,36 +776,68 @@ private fun FeedEmptyCard(message: String, failures: List<FeedSourceFailure> = e
     }
 }
 
-/** Swipe right toggles read, swipe left toggles Read later; both undoable. */
+/**
+ * Swipe left-to-right (and long-press) opens the article options menu and
+ * runs nothing until an option is chosen. Swipe right-to-left is disabled
+ * on purpose: that movement belongs to changing launcher page.
+ */
 @Composable
 private fun SwipeableArticle(article: FeedArticle, state: FeedArticleState, enabled: Boolean,
-    onToggleRead: () -> Unit, onToggleLater: () -> Unit, content: @Composable () -> Unit) {
-    val dismissState = rememberSwipeToDismissBoxState(confirmValueChange = { value ->
-        when (value) {
-            SwipeToDismissBoxValue.StartToEnd -> onToggleRead()
-            SwipeToDismissBoxValue.EndToStart -> onToggleLater()
-            SwipeToDismissBoxValue.Settled -> Unit
+    onChange: ((FeedArticleState) -> FeedArticleState) -> Unit,
+    onMarkAbove: () -> Unit, onMarkBelow: () -> Unit,
+    content: @Composable (onLongPress: () -> Unit) -> Unit) {
+    val context = LocalContext.current
+    var menuOpen by remember(article.id) { mutableStateOf(false) }
+    val dismissState = rememberSwipeToDismissBoxState(
+        positionalThreshold = { total -> total * 0.35f },
+        confirmValueChange = { value ->
+            if (value == SwipeToDismissBoxValue.StartToEnd) menuOpen = true
+            false // snap back; the article stays in the list
+        })
+    Box {
+        SwipeToDismissBox(state = dismissState,
+            enableDismissFromStartToEnd = enabled, enableDismissFromEndToStart = false,
+            backgroundContent = {
+                Box(Modifier.fillMaxSize().clip(RoundedCornerShape(18.dp))
+                    .background(MaterialTheme.colorScheme.secondaryContainer)
+                    .padding(horizontal = 20.dp),
+                    contentAlignment = Alignment.CenterStart) {
+                    Text(stringResource(R.string.feed_article_options),
+                        style = MaterialTheme.typography.labelLarge)
+                }
+            },
+            modifier = Modifier.testTag("feed_swipe:${article.id}")) {
+            content { if (enabled) menuOpen = true }
         }
-        false // snap back; the article stays in the list with its new state
-    })
-    SwipeToDismissBox(state = dismissState,
-        enableDismissFromStartToEnd = enabled, enableDismissFromEndToStart = enabled,
-        backgroundContent = {
-            val direction = dismissState.dismissDirection
-            Box(Modifier.fillMaxSize().clip(RoundedCornerShape(18.dp))
-                .background(MaterialTheme.colorScheme.secondaryContainer)
-                .padding(horizontal = 20.dp),
-                contentAlignment = if (direction == SwipeToDismissBoxValue.StartToEnd)
-                    Alignment.CenterStart else Alignment.CenterEnd) {
-                Text(stringResource(when {
-                    direction == SwipeToDismissBoxValue.StartToEnd && state.read -> R.string.feed_mark_unread
-                    direction == SwipeToDismissBoxValue.StartToEnd -> R.string.feed_mark_read
-                    state.readLater -> R.string.feed_read_later_removed
-                    else -> R.string.feed_read_later
-                }), style = MaterialTheme.typography.labelLarge)
-            }
-        },
-        modifier = Modifier.testTag("feed_swipe:${article.id}")) { content() }
+        ArticleOptionsMenu(article, state, context, menuOpen,
+            onDismiss = { menuOpen = false }, onChange, onMarkAbove, onMarkBelow)
+    }
+}
+
+@Composable
+internal fun ArticleOptionsMenu(article: FeedArticle, state: FeedArticleState,
+    context: Context, expanded: Boolean, onDismiss: () -> Unit,
+    onChange: ((FeedArticleState) -> FeedArticleState) -> Unit,
+    onMarkAbove: () -> Unit, onMarkBelow: () -> Unit) {
+    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+        DropdownMenuItem(text = { Text(stringResource(
+            if (state.read) R.string.feed_mark_unread else R.string.feed_mark_read)) },
+            onClick = { onDismiss(); onChange { it.copy(read = !it.read) } })
+        DropdownMenuItem(text = { Text(stringResource(R.string.feed_read_later)) },
+            onClick = { onDismiss(); onChange { it.copy(readLater = !it.readLater) } })
+        DropdownMenuItem(text = { Text(stringResource(
+            if (state.starred) R.string.feed_unstar else R.string.feed_star)) },
+            onClick = { onDismiss(); onChange { it.copy(starred = !it.starred) } })
+        DropdownMenuItem(text = { Text(stringResource(
+            if (state.savedPage) R.string.feed_unsave_page else R.string.feed_saved_page)) },
+            onClick = { onDismiss(); onChange { it.copy(savedPage = !it.savedPage) } })
+        DropdownMenuItem(text = { Text(stringResource(R.string.feed_share_action)) },
+            onClick = { onDismiss(); context.shareFeedArticle(article) })
+        DropdownMenuItem(text = { Text(stringResource(R.string.feed_mark_above_read)) },
+            onClick = { onDismiss(); onMarkAbove() })
+        DropdownMenuItem(text = { Text(stringResource(R.string.feed_mark_below_read)) },
+            onClick = { onDismiss(); onMarkBelow() })
+    }
 }
 
 @Composable
@@ -706,36 +846,20 @@ internal fun ArticleMenuButton(article: FeedArticle, state: FeedArticleState, co
     onMarkAbove: () -> Unit, onMarkBelow: () -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
-        IconButton(onClick = { open = true }, modifier = Modifier.size(40.dp)
+        IconButton(onClick = { open = true }, modifier = Modifier.size(44.dp)
             .testTag("feed_article_menu:${article.id}")) {
-            Icon(painterResource(R.drawable.ms_more_vert), contentDescription = article.title)
+            Icon(painterResource(R.drawable.ms_more_vert),
+                contentDescription = stringResource(R.string.feed_article_options))
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            DropdownMenuItem(text = { Text(stringResource(
-                if (state.read) R.string.feed_mark_unread else R.string.feed_mark_read)) },
-                onClick = { open = false; onChange { it.copy(read = !it.read) } })
-            DropdownMenuItem(text = { Text(stringResource(R.string.feed_read_later)) },
-                onClick = { open = false; onChange { it.copy(readLater = !it.readLater) } })
-            DropdownMenuItem(text = { Text(stringResource(
-                if (state.starred) R.string.feed_unstar else R.string.feed_star)) },
-                onClick = { open = false; onChange { it.copy(starred = !it.starred) } })
-            DropdownMenuItem(text = { Text(stringResource(
-                if (state.savedPage) R.string.feed_unsave_page else R.string.feed_saved_page)) },
-                onClick = { open = false; onChange { it.copy(savedPage = !it.savedPage) } })
-            DropdownMenuItem(text = { Text(stringResource(R.string.feed_share_action)) },
-                onClick = { open = false; context.shareFeedArticle(article) })
-            DropdownMenuItem(text = { Text(stringResource(R.string.feed_mark_above_read)) },
-                onClick = { open = false; onMarkAbove() })
-            DropdownMenuItem(text = { Text(stringResource(R.string.feed_mark_below_read)) },
-                onClick = { open = false; onMarkBelow() })
-        }
+        ArticleOptionsMenu(article, state, context, open,
+            onDismiss = { open = false }, onChange, onMarkAbove, onMarkBelow)
     }
 }
 
 internal fun Context.shareFeedArticle(article: FeedArticle) {
     val share = Intent(Intent.ACTION_SEND).setType("text/plain")
         .putExtra(Intent.EXTRA_SUBJECT, article.title)
-        .putExtra(Intent.EXTRA_TEXT, article.link.ifBlank { article.title })
+        .putExtra(Intent.EXTRA_TEXT, cleanFeedLink(article.link).ifBlank { article.title })
     runCatching { startActivity(Intent.createChooser(share, null)) }
 }
 
@@ -805,22 +929,23 @@ private fun StateBadges(state: FeedArticleState) {
 @Composable
 private fun FeedListRow(article: FeedArticle, settings: FeedScreenSettings,
     state: FeedArticleState, interactive: Boolean, onOpen: () -> Unit,
-    onUpdateFeed: FeedUpdate, menu: @Composable () -> Unit) {
+    onUpdateFeed: FeedUpdate, menu: @Composable () -> Unit,
+    onLongPress: () -> Unit = {}) {
     val shown = rememberTranslated(article, settings, active = interactive)
     val context = LocalContext.current
     var bounds by remember { mutableStateOf(Rect.Zero) }
     var origin by remember(article.id, interactive) { mutableStateOf<Rect?>(null) }
-    val dim = if (state.read) 0.55f else 1f
-    Surface(onClick = {
+    val dim = if (state.read) 0.72f else 1f
+    Surface(modifier = Modifier.combinedClickable(enabled = interactive, onLongClick = onLongPress, onClick = {
         onOpen()
         if (settings.directOpenOriginal && article.sampleBody == null && article.link.isNotBlank()) {
-            if (context.openWebLink(article.link)) return@Surface
+            if (context.openWebLink(article.link)) return@combinedClickable
         }
         origin = bounds
-    }, enabled = interactive, shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        modifier = Modifier.fillMaxWidth().testTag("feed_card:${article.id}")
-            .onGloballyPositioned { bounds = it.boundsInWindow(clipBounds = false) }) {
+    }).fillMaxWidth().testTag("feed_card:${article.id}")
+            .onGloballyPositioned { bounds = it.boundsInWindow(clipBounds = false) },
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh) {
         Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             if (!settings.noImages && settings.showCover && article.image) {
                 Box {
@@ -840,25 +965,28 @@ private fun FeedListRow(article: FeedArticle, settings: FeedScreenSettings,
             Column(Modifier.weight(1f).alpha(dim), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (settings.sourceIcon) FeedImage(article,
+                        Modifier.size(16.dp).clip(CircleShape), interactive, icon = true)
+                    Text(article.source, style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false))
+                    if (article.published > 0) Text("· ${article.timestamp()}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                    StateBadges(state)
+                }
+                Row(verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     if (!state.read) Box(Modifier.size(8.dp).clip(CircleShape)
                         .background(MaterialTheme.colorScheme.primary))
                     FocusedText(shown.title, settings.library.focuses,
-                        settings.style(FeedText.Title, FontWeight.SemiBold, 1.25f), maxLines = 2)
+                        settings.style(FeedText.Title, FontWeight.SemiBold, 1.25f), maxLines = 3)
                 }
                 if (shown.summary.isNotBlank() && FeedText.Summary !in settings.hidden)
                     Text(shown.summary, style = settings.style(FeedText.Summary),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Row(verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(article.source, style = settings.style(FeedText.Source, FontWeight.Medium),
-                        color = MaterialTheme.colorScheme.primary, maxLines = 1,
-                        overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                    if (article.published > 0) Text("· ${article.timestamp()}",
-                        style = settings.style(FeedText.Time),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-                    StateBadges(state)
-                }
             }
             menu()
         }
@@ -870,26 +998,39 @@ private fun FeedListRow(article: FeedArticle, settings: FeedScreenSettings,
 @Composable
 private fun FeedMagazineCard(article: FeedArticle, settings: FeedScreenSettings,
     state: FeedArticleState, interactive: Boolean, onOpen: () -> Unit,
-    onUpdateFeed: FeedUpdate, menu: @Composable () -> Unit) {
+    onUpdateFeed: FeedUpdate, menu: @Composable () -> Unit,
+    onLongPress: () -> Unit = {}) {
     val shown = rememberTranslated(article, settings, active = interactive)
     val context = LocalContext.current
     var bounds by remember { mutableStateOf(Rect.Zero) }
     var origin by remember(article.id, interactive) { mutableStateOf<Rect?>(null) }
-    val dim = if (state.read) 0.55f else 1f
-    Surface(onClick = {
+    val dim = if (state.read) 0.72f else 1f
+    Surface(modifier = Modifier.combinedClickable(enabled = interactive, onLongClick = onLongPress, onClick = {
         onOpen()
         if (settings.directOpenOriginal && article.sampleBody == null && article.link.isNotBlank()) {
-            if (context.openWebLink(article.link)) return@Surface
+            if (context.openWebLink(article.link)) return@combinedClickable
         }
         origin = bounds
-    }, enabled = interactive, shape = RoundedCornerShape(22.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        modifier = Modifier.fillMaxWidth().testTag("feed_card:${article.id}")
-            .onGloballyPositioned { bounds = it.boundsInWindow(clipBounds = false) }) {
+    }).fillMaxWidth().testTag("feed_card:${article.id}")
+            .onGloballyPositioned { bounds = it.boundsInWindow(clipBounds = false) },
+        shape = RoundedCornerShape(22.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh) {
         Column {
             if (!settings.noImages && article.image) FeedImage(article,
                 Modifier.fillMaxWidth().height(190.dp), interactive)
             Column(Modifier.padding(16.dp).alpha(dim), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (settings.sourceIcon) FeedImage(article,
+                        Modifier.size(16.dp).clip(CircleShape), interactive, icon = true)
+                    Text(article.source, style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
+                        overflow = TextOverflow.Ellipsis)
+                    if (article.published > 0) Text("· ${article.timestamp()}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                    StateBadges(state)
+                }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     FocusedText(shown.title, settings.library.focuses,
                         settings.style(FeedText.Title, FontWeight.Bold, 1.25f),
@@ -901,15 +1042,6 @@ private fun FeedMagazineCard(article: FeedArticle, settings: FeedScreenSettings,
                     style = settings.style(FeedText.Summary),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 3, overflow = TextOverflow.Ellipsis)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Text(article.source, style = settings.style(FeedText.Source, FontWeight.Medium),
-                        color = MaterialTheme.colorScheme.primary, maxLines = 1)
-                    if (article.published > 0) Text("· ${article.timestamp()}",
-                        style = settings.style(FeedText.Time),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    StateBadges(state)
-                }
             }
         }
     }
@@ -970,13 +1102,40 @@ private fun FeedCategoryRow(label: String, selected: Boolean, onClick: () -> Uni
 
 @Composable
 private fun FeedManageSourcesDialog(settings: FeedScreenSettings, onDismiss: () -> Unit,
-    onAdd: () -> Unit, onDelete: (FeedSource) -> Unit) {
+    onAdd: () -> Unit, onSelectCategory: (String?) -> Unit,
+    onCreateCategory: (String) -> Unit, onDelete: (FeedSource) -> Unit) {
+    var newCategory by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.feed_manage)) },
         text = {
             Column(Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(stringResource(R.string.feed_categories),
+                    style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                FeedCategoryRow(stringResource(R.string.feed_category_all),
+                    settings.selectedCategory == null) { onSelectCategory(null) }
+                if (settings.sources.any { it.category.isBlank() }) FeedCategoryRow(
+                    stringResource(R.string.feed_category_none),
+                    settings.selectedCategory == "") { onSelectCategory("") }
+                settings.allCategories.forEach { category ->
+                    FeedCategoryRow(category, settings.selectedCategory == category) {
+                        onSelectCategory(category) }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(newCategory, { newCategory = it.take(60) },
+                        singleLine = true, modifier = Modifier.weight(1f)
+                            .testTag("feed_manage_category_new"),
+                        label = { Text(stringResource(R.string.feed_category_new)) })
+                    TextButton(onClick = {
+                        newCategory.trim().takeIf { it.isNotEmpty() }?.let(onCreateCategory) },
+                        enabled = newCategory.isNotBlank()) {
+                        Text(stringResource(R.string.feed_category_create)) }
+                }
+                HorizontalDivider(Modifier.padding(vertical = 6.dp))
+                Text(stringResource(R.string.feed_sources),
+                    style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                 if (settings.sources.isEmpty()) Text(stringResource(R.string.feed_sources_empty))
                 settings.sources.forEach { source ->
                     Row(verticalAlignment = Alignment.CenterVertically,
@@ -1098,7 +1257,8 @@ internal fun FeedImage(article: FeedArticle, modifier: Modifier, active: Boolean
 @Composable
 internal fun FeedCard(article: FeedArticle, settings: FeedScreenSettings, interactive: Boolean = true,
     index: Int = 0, count: Int = 1, state: FeedArticleState = FeedArticleState(),
-    onOpen: () -> Unit = {}, onUpdateFeed: FeedUpdate = {}) {
+    onOpen: () -> Unit = {}, onUpdateFeed: FeedUpdate = {},
+    onLongPress: () -> Unit = {}) {
     val context = LocalContext.current
     val colors = MaterialTheme.colorScheme
     val shownArticle = rememberTranslated(article, settings, active = interactive)
@@ -1109,18 +1269,19 @@ internal fun FeedCard(article: FeedArticle, settings: FeedScreenSettings, intera
     val source = FeedText.Source !in settings.hidden
     val time = FeedText.Time !in settings.hidden && (article.published > 0 || article.sampleBody != null)
     val cover = settings.showCover && article.image && !settings.noImages
-    Surface(onClick = {
+    Surface(modifier = Modifier.combinedClickable(enabled = interactive,
+        onLongClick = onLongPress, onClick = {
         onOpen()
         if (settings.directOpenOriginal && article.sampleBody == null && article.link.isNotBlank()) {
             val opened = context.openWebLink(article.link)
-            if (opened) return@Surface
+            if (opened) return@combinedClickable
         }
         origin = bounds
-    }, enabled = interactive, shape = ListItemDefaults.segmentedShapes(index, count).shape,
-        color = colors.surfaceContainerHigh, contentColor = colors.onSurface,
-        modifier = Modifier.fillMaxWidth().testTag("feed_card:${article.id}")
-            .onGloballyPositioned { bounds = it.boundsInWindow(clipBounds = false) }) {
-        Column(Modifier.padding(16.dp).alpha(if (state.read) 0.55f else 1f),
+    }).fillMaxWidth().testTag("feed_card:${article.id}")
+            .onGloballyPositioned { bounds = it.boundsInWindow(clipBounds = false) },
+        shape = ListItemDefaults.segmentedShapes(index, count).shape,
+        color = colors.surfaceContainerHigh, contentColor = colors.onSurface) {
+        Column(Modifier.padding(16.dp).alpha(if (state.read) 0.72f else 1f),
             verticalArrangement = Arrangement.spacedBy(6.dp)) {
             if (settings.sourceIcon || source || time) Row(verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1159,4 +1320,28 @@ private fun feedFailureText(failure: FeedSourceFailure): String {
         FeedFailureReason.Network -> R.string.feed_failure_network
     }, failure.httpCode)
     return "${failure.source}: $reason"
+}
+
+/** True only on an unmetered Wi-Fi connection (47: Wi-Fi-only refresh). */
+internal fun Context.onWifi(): Boolean = runCatching {
+    val manager = getSystemService(Context.CONNECTIVITY_SERVICE)
+        as android.net.ConnectivityManager
+    val network = manager.activeNetwork ?: return false
+    val caps = manager.getNetworkCapabilities(network) ?: return false
+    caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) &&
+        caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)
+}.getOrDefault(false)
+
+/** Share links without tracking parameters (49). */
+internal fun cleanFeedLink(link: String): String {
+    if (link.isBlank()) return link
+    return runCatching {
+        val uri = java.net.URI(link)
+        val query = uri.rawQuery?.split('&')?.filter { part ->
+            val key = part.substringBefore('=').lowercase()
+            !key.startsWith("utm_") && key !in setOf("fbclid", "gclid", "mc_cid",
+                "mc_eid", "igshid", "ref_src")
+        }?.joinToString("&")?.takeIf { it.isNotEmpty() }
+        java.net.URI(uri.scheme, uri.authority, uri.path, query, uri.fragment).toString()
+    }.getOrDefault(link)
 }
