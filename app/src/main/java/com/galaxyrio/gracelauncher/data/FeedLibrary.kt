@@ -14,13 +14,13 @@ import org.json.JSONObject
 internal fun FeedArticle.libraryKey(): String =
     link.trim().ifEmpty { "id:$id" }.take(2048)
 
-internal data class FeedAnnotation(
+data class FeedAnnotation(
     val quote: String = "",
     val note: String = "",
     val created: Long = 0L,
 )
 
-internal data class FeedArticleState(
+data class FeedArticleState(
     val read: Boolean = false,
     val readLater: Boolean = false,
     val starred: Boolean = false,
@@ -38,7 +38,7 @@ internal data class FeedArticleState(
 }
 
 /** Snapshot kept so library sections survive the 100-article cache rotation. */
-internal data class SavedFeedArticle(
+data class SavedFeedArticle(
     val key: String,
     val source: String,
     val title: String,
@@ -61,9 +61,9 @@ internal fun FeedArticle.snapshot(): SavedFeedArticle = SavedFeedArticle(
     imageUrl = imageUrl.take(2048), iconUrl = iconUrl.take(2048),
 )
 
-internal enum class FeedRuleAction { Tag, MarkRead, Star, Hide, Notify }
+enum class FeedRuleAction { Tag, MarkRead, Star, Hide, Notify }
 
-internal data class FeedRule(
+data class FeedRule(
     val id: String,
     /** Word/phrase matched in title+summary; empty matches every article. */
     val pattern: String = "",
@@ -84,7 +84,7 @@ internal data class FeedRule(
     }
 }
 
-internal data class FeedLibraryState(
+data class FeedLibraryState(
     val states: Map<String, FeedArticleState> = emptyMap(),
     val saved: Map<String, SavedFeedArticle> = emptyMap(),
     val rules: List<FeedRule> = emptyList(),

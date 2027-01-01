@@ -26,7 +26,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URI
 
-internal data class FeedArticle(
+data class FeedArticle(
     val id: Long,
     val source: String,
     val title: String,
@@ -260,7 +260,7 @@ internal suspend fun Context.readArticle(article: FeedArticle): ArticleContent? 
     runCatching { FeedCache(this@readArticle).use { it.content(article) } }.getOrNull()
 }
 
-internal data class InlineImage(val id: Long, val position: Int)
+data class InlineImage(val id: Long, val position: Int)
 
 internal fun Context.inlineImages(article: FeedArticle): Flow<List<InlineImage>> = flowOf(emptyList())
 

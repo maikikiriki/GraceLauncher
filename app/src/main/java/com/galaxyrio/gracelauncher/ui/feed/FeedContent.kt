@@ -916,21 +916,6 @@ private fun FeedMagazineCard(article: FeedArticle, settings: FeedScreenSettings,
     origin?.let { ArticleDialog(shown, settings, it, onUpdateFeed) { origin = null } }
 }
 
-        onDelete = { source ->
-            onUpdateFeed { copy(sources = sources.filterNot { it.url == source.url }) }
-        })
-    if (addingSource) FeedSourceDialog(
-        initial = null, categories = settings.allCategories, xInstances = settings.xInstances,
-        onDismiss = { addingSource = false },
-        onSave = { source ->
-            onUpdateFeed { copy(sources = (sources + source).distinctBy { it.url }.take(200),
-                categories = if (source.category.isBlank()) categories
-                    else (categories + source.category).distinct()) }
-            addingSource = false
-            retry++
-        })
-}
-
 @Composable
 private fun FeedCategoryDialog(settings: FeedScreenSettings, onDismiss: () -> Unit,
     onSelect: (String?) -> Unit, onCreate: (String) -> Unit) {
