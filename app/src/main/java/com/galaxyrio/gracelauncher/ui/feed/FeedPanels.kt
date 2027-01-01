@@ -2,6 +2,7 @@
 
 package com.galaxyrio.gracelauncher.ui.feed
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -57,6 +58,7 @@ internal fun FeedDrawer(
     }
     var libraryOpen by remember { mutableStateOf(true) }
     var feedsOpen by remember { mutableStateOf(true) }
+    var drawerQuery by rememberSaveable { mutableStateOf("") }
     val expanded = remember { mutableStateMapOf<String, Boolean>() }
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -116,6 +118,27 @@ internal fun FeedDrawer(
             }
             DrawerHeader(stringResource(R.string.feed_sources), feedsOpen) { feedsOpen = !feedsOpen }
             if (feedsOpen) {
+                OutlinedTextField(drawerQuery, { drawerQuery = it.take(80) },
+                    singleLine = true,
+                    placeholder = { Text(stringResource(R.string.feed_search_hint)) },
+                    leadingIcon = { Icon(painterResource(R.drawable.ms_search), null) },
+                    trailingIcon = if (drawerQuery.isEmpty()) null else ({
+                        IconButton(onClick = { drawerQuery = "" }) {
+                            Icon(painterResource(R.drawable.ms_close),
+                                stringResource(R.string.settings_cancel)) } }),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp)
+                        .testTag("feed_drawer_search"))
+                Row(Modifier.padding(horizontal = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(onClick = {
+                        settings.allCategories.forEach { expanded[it] = true }
+                        expanded[""] = true }) {
+                        Text(stringResource(R.string.feed_expand_all)) }
+                    TextButton(onClick = {
+                        settings.allCategories.forEach { expanded[it] = false }
+                        expanded[""] = false }) {
+                        Text(stringResource(R.string.feed_collapse_all)) }
+                }
                 val categories = settings.allCategories
                 val uncategorized = settings.sources.filter { it.category.isBlank() }
                 categories.forEach { category ->
@@ -134,21 +157,36 @@ internal fun FeedDrawer(
                         }) {
                         onSelectCategory(category); onSection(FeedSection.News)
                     }
-                    if (open) settings.sourcesIn(category).forEach { source ->
+                    if (open) settings.sourcesIn(category).filter { drawerQuery.isBlank() ||
+                            it.name.contains(drawerQuery, ignoreCase = true) }.forEach { source ->
                         DrawerSourceRow(source, settings, unreadOf(setOf(source.name))) {
                             onSelectSource(source)
                         }
                     }
                 }
                 if (uncategorized.isNotEmpty()) {
-                    if (categories.isNotEmpty()) DrawerRow(R.drawable.ms_category,
+                    val openNone = expanded[""] ?: true
+                    DrawerRow(R.drawable.ms_category,
                         stringResource(R.string.feed_category_none),
                         section == FeedSection.News && settings.selectedCategory == "",
                         counter = if (settings.showCounters)
-                            unreadOf(uncategorized.map { it.name }.toSet()) else null) {
+                            unreadOf(uncategorized.map { it.name }.toSet()) else null,
+                        trailing = {
+                            IconButton(onClick = { expanded[""] = !openNone },
+                                modifier = Modifier.size(44.dp)
+                                    .testTag("feed_category_none_toggle")) {
+                                Icon(painterResource(
+                                    if (openNone) R.drawable.ms_expand_more
+                                    else R.drawable.ms_chevron_forward),
+                                    contentDescription = stringResource(
+                                        R.string.feed_category_none))
+                            }
+                        }) {
                         onSelectCategory(""); onSection(FeedSection.News)
                     }
-                    uncategorized.forEach { source ->
+                    if (openNone) uncategorized.filter { drawerQuery.isBlank() ||
+                            it.name.contains(drawerQuery, ignoreCase = true) }
+                        .forEach { source ->
                         DrawerSourceRow(source, settings, unreadOf(setOf(source.name))) {
                             onSelectSource(source)
                         }
@@ -259,9 +297,12 @@ private fun DrawerSourceRow(source: FeedSource, settings: FeedScreenSettings,
 /** Full-screen local panel (Discover/Rules/Focuses/Config/Edit/Properties). */
 @Composable
 internal fun FeedPanel(title: String, onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    BackHandler { onClose() }
     Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxSize()
         .testTag("feed_panel")) {
-        Column(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize()
+            .windowInsetsPadding(WindowInsets.statusBars)
+            .windowInsetsPadding(WindowInsets.navigationBars)) {
             Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onClose) {
                     Icon(painterResource(R.drawable.ms_arrow_back), stringResource(R.string.settings_back))

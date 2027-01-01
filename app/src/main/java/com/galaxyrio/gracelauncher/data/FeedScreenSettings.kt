@@ -58,6 +58,17 @@ data class FeedScreenSettings(
     val library: FeedLibraryState = FeedLibraryState(),
     /** Public Nitter/RSSHub-style instances for X profiles; {user} allowed. */
     val xInstances: List<String> = DefaultXInstances,
+    // Vista corrections 18-55: all local, all off/neutral by default so old
+    // backups and current behaviour are unchanged until switched on.
+    val powerSave: Boolean = false,
+    val perSourceLimit: Int = 0,
+    val unreadFirst: Boolean = false,
+    val hideAddedDiscover: Boolean = false,
+    val discoverCountry: String = "España",
+    val discoverSection: String = "",
+    val wifiOnlyRefresh: Boolean = false,
+    val cleanupReadDays: Int = 0,
+    val whatsNewSeen: Boolean = false,
 ) {
     /** Declared categories plus any a source already carries, sorted. */
     val allCategories: List<String>
@@ -120,6 +131,15 @@ data class FeedScreenSettings(
         put("library", library.normalized().encode())
         put("xInstances", JSONArray(xInstances.map { it.trim().take(300) }
             .filter { it.isNotEmpty() }.distinct().take(10)))
+        put("powerSave", powerSave)
+        put("perSourceLimit", perSourceLimit.coerceIn(0, 50))
+        put("unreadFirst", unreadFirst)
+        put("hideAddedDiscover", hideAddedDiscover)
+        put("discoverCountry", discoverCountry.take(60))
+        put("discoverSection", discoverSection.take(60))
+        put("wifiOnlyRefresh", wifiOnlyRefresh)
+        put("cleanupReadDays", cleanupReadDays.coerceIn(0, 365))
+        put("whatsNewSeen", whatsNewSeen)
     }.toString()
 
     companion object {
@@ -215,6 +235,16 @@ data class FeedScreenSettings(
                     (0 until minOf(array.length(), 10)).map { array.optString(it).trim().take(300) }
                         .filter { it.isNotEmpty() }.distinct()
                 } ?: DefaultXInstances,
+                powerSave = data.optBoolean("powerSave", false),
+                perSourceLimit = data.optInt("perSourceLimit", 0).coerceIn(0, 50),
+                unreadFirst = data.optBoolean("unreadFirst", false),
+                hideAddedDiscover = data.optBoolean("hideAddedDiscover", false),
+                discoverCountry = data.optString("discoverCountry", "España")
+                    .trim().take(60).ifEmpty { "España" },
+                discoverSection = data.optString("discoverSection", "").trim().take(60),
+                wifiOnlyRefresh = data.optBoolean("wifiOnlyRefresh", false),
+                cleanupReadDays = data.optInt("cleanupReadDays", 0).coerceIn(0, 365),
+                whatsNewSeen = data.optBoolean("whatsNewSeen", false),
             )
         }.getOrDefault(FeedScreenSettings())
     }
