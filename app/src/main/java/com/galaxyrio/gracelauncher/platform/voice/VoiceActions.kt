@@ -236,7 +236,7 @@ fun parseLocalVoiceCommand(raw: String): VoiceAction {
         "ejecuta", "go to", "open", "show", "launch", "start")?.let { rest ->
         val freeformSuffixes = listOf(
             " en ventana emergente", " en ventana flotante", " en una ventana emergente",
-            " en una ventana flotante", " en pequeno", " en ventana libre",
+            " en una ventana flotante", " en pequeño", " en pequeno", " en ventana libre",
             " in a floating window", " in floating window", " in a popup window",
             " in popup", " in a small window", " in freeform",
         )
