@@ -881,7 +881,7 @@ internal fun rememberTranslated(
     }
     LaunchedEffect(article.id, article.title, article.summary,
         settings.translateToSpanish, active, owner) {
-        if (!active || !settings.translateToSpanish || article.sampleBody != null ||
+        if (!active || !settings.translateToSpanish || settings.powerSave || article.sampleBody != null ||
             translated != null) return@LaunchedEffect
         owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             delay(350)
@@ -947,7 +947,7 @@ private fun FeedListRow(article: FeedArticle, settings: FeedScreenSettings,
         shape = RoundedCornerShape(18.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHigh) {
         Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (!settings.noImages && settings.showCover && article.image) {
+            if (!(settings.noImages || settings.powerSave) && settings.showCover && article.image) {
                 Box {
                     FeedImage(article, Modifier.size(84.dp).clip(RoundedCornerShape(14.dp)), interactive)
                     if (youtubeVideoId(article.link) != null) Box(
@@ -1016,7 +1016,7 @@ private fun FeedMagazineCard(article: FeedArticle, settings: FeedScreenSettings,
         shape = RoundedCornerShape(22.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHigh) {
         Column {
-            if (!settings.noImages && article.image) FeedImage(article,
+            if (!(settings.noImages || settings.powerSave) && article.image) FeedImage(article,
                 Modifier.fillMaxWidth().height(190.dp), interactive)
             Column(Modifier.padding(16.dp).alpha(dim), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically,
@@ -1268,7 +1268,7 @@ internal fun FeedCard(article: FeedArticle, settings: FeedScreenSettings, intera
     val excerpt = FeedText.Summary !in settings.hidden && shownArticle.summary.isNotBlank()
     val source = FeedText.Source !in settings.hidden
     val time = FeedText.Time !in settings.hidden && (article.published > 0 || article.sampleBody != null)
-    val cover = settings.showCover && article.image && !settings.noImages
+    val cover = settings.showCover && article.image && !(settings.noImages || settings.powerSave)
     Surface(modifier = Modifier.combinedClickable(enabled = interactive,
         onLongClick = onLongPress, onClick = {
         onOpen()
