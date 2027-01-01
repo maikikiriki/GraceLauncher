@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="feed_article_options">Article options</string>
+    <string name="feed_updated_now">updated just now</string>
+    <string name="feed_updated_ago">updated %1$d min ago</string>
+    <string name="feed_back_top">Back to top</string>
+    <string name="feed_expand_all">Expand all</string>
+    <string name="feed_collapse_all">Collapse all</string>
+    <string name="feed_section_all">All sections</string>
+    <string name="feed_hide_added">Hide added</string>
+    <string name="feed_sort_az">A-Z</string>
+    <string name="feed_sort_popular">Suggested</string>
+    <string name="feed_show_original">Show original</string>
+    <string name="feed_show_translated">Show translation</string>
+    <string name="feed_translated_badge">Translated on device</string>
+    <string name="feed_power_save">Extreme saving</string>
+    <string name="feed_power_save_hint">No cloud translation, no images, manual refresh only</string>
+    <string name="feed_per_source_limit">Max articles per source in All: %1$d</string>
+    <string name="feed_unread_first">Unread first</string>
+    <string name="feed_wifi_only">Auto-refresh on Wi-Fi only</string>
+    <string name="feed_cleanup_days">Forget read state after %1$d days (0 = never)</string>
+    <string name="feed_diagnostics">Feed status</string>
+    <string name="feed_whats_new">What is new</string>
+    <string name="feed_whats_new_body">Header icons, source on top of each story, swipe right for options, Discover by section, full-article translation and a movable voice button. Long-press the voice button for its settings.</string>
+    <string name="voice_button_lock">Lock position</string>
+    <string name="voice_button_dock">Dock to the edge (half-hidden)</string>
+    <string name="voice_button_drag_hint">Drag the button anywhere; lock it here when it is in place. Tap a docked button to bring it back.</string>
+    <string name="voice_models_load">Load models for my key</string>
+    <string name="voice_models_loading">Loading models…</string>
+    <string name="voice_models_loaded">%1$d models loaded for your key</string>
+    <string name="voice_models_failed">Could not load models; check the key and connection</string>
+    <string name="voice_model_manual">Model ID (you can type a newer one)</string>
+    <string name="voice_model_free">free tier</string>
+    <string name="voice_model_paid">paid</string>
+    <string name="voice_model_recommended">recommended for translation</string>
+    <string name="voice_test">Test key and model</string>
+    <string name="voice_test_ok">Key and model work</string>
+    <string name="voice_test_failed">Test failed; check key, model and connection</string>
+    <string name="voice_cloud_notice">Only the command or article text you ask about is sent to the provider you configured.</string>
+    <string name="feed_daily_summary">Today in brief</string>
+</resources>

@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="feed_article_options">Opciones de la noticia</string>
+    <string name="feed_updated_now">actualizado ahora</string>
+    <string name="feed_updated_ago">actualizado hace %1$d min</string>
+    <string name="feed_back_top">Volver arriba</string>
+    <string name="feed_expand_all">Desplegar todo</string>
+    <string name="feed_collapse_all">Plegar todo</string>
+    <string name="feed_section_all">Todas las secciones</string>
+    <string name="feed_hide_added">Ocultar añadidas</string>
+    <string name="feed_sort_az">A-Z</string>
+    <string name="feed_sort_popular">Sugeridas</string>
+    <string name="feed_show_original">Ver original</string>
+    <string name="feed_show_translated">Ver traducción</string>
+    <string name="feed_translated_badge">Traducido en el móvil</string>
+    <string name="feed_power_save">Ahorro extremo</string>
+    <string name="feed_power_save_hint">Sin traducción en nube, sin imágenes, solo actualización manual</string>
+    <string name="feed_per_source_limit">Máx. artículos por fuente en Todos: %1$d</string>
+    <string name="feed_unread_first">No leídos primero</string>
+    <string name="feed_wifi_only">Actualizar solo con Wi-Fi</string>
+    <string name="feed_cleanup_days">Olvidar leídos tras %1$d días (0 = nunca)</string>
+    <string name="feed_diagnostics">Estado del Feed</string>
+    <string name="feed_whats_new">Novedades</string>
+    <string name="feed_whats_new_body">Iconos en la cabecera, fuente arriba de cada noticia, deslizar a la derecha para opciones, Descubrir por secciones, traducción del artículo completo y botón de voz movible. Deja pulsado el botón de voz para sus ajustes.</string>
+    <string name="voice_button_lock">Bloquear posición</string>
+    <string name="voice_button_dock">Esconder en el lateral (semiescondido)</string>
+    <string name="voice_button_drag_hint">Arrastra el botón a cualquier sitio; bloquéalo aquí cuando esté en su sitio. Toca un botón escondido para recuperarlo.</string>
+    <string name="voice_models_load">Cargar modelos de mi clave</string>
+    <string name="voice_models_loading">Cargando modelos…</string>
+    <string name="voice_models_loaded">%1$d modelos cargados para tu clave</string>
+    <string name="voice_models_failed">No se pudieron cargar; revisa clave y conexión</string>
+    <string name="voice_model_manual">ID de modelo (puedes escribir uno más nuevo)</string>
+    <string name="voice_model_free">cuota gratis</string>
+    <string name="voice_model_paid">de pago</string>
+    <string name="voice_model_recommended">recomendado para traducción</string>
+    <string name="voice_test">Probar clave y modelo</string>
+    <string name="voice_test_ok">La clave y el modelo funcionan</string>
+    <string name="voice_test_failed">La prueba falló; revisa clave, modelo y conexión</string>
+    <string name="voice_cloud_notice">Solo se envía al proveedor que configures el comando o el texto que pidas.</string>
+    <string name="feed_daily_summary">Resumen del día</string>
+</resources>
