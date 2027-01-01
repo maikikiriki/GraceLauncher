@@ -118,4 +118,76 @@ Interpret the INTENT, not the exact words: people say the same thing many ways a
                 .getJSONObject("message").getString("content")
         }.getOrNull()?.trim()?.takeIf { it.isNotEmpty() }?.take(4000)
     }
+
+    private fun open(baseUrl: String, path: String, apiKey: String,
+        method: String): HttpURLConnection =
+        (URL(baseUrl.trimEnd('/') + path).openConnection() as HttpURLConnection).apply {
+            requestMethod = method
+            connectTimeout = 10_000
+            readTimeout = 20_000
+            setRequestProperty("Authorization", "Bearer $apiKey")
+            // Claude's Models API also accepts its native headers.
+            if (baseUrl.contains("anthropic.com")) {
+                setRequestProperty("x-api-key", apiKey)
+                setRequestProperty("anthropic-version", "2023-06-01")
+            }
+        }
+
+    /**
+     * Models available to this key, loaded on demand only (GET /models on
+     * OpenAI, Gemini's OpenAI-compatibility endpoint and Claude's Models
+     * API). Non-chat models are filtered out; empty on any failure.
+     */
+    suspend fun listModels(config: VoicePrefs.AiConfig): List<String> {
+        if (config.baseUrl.isBlank() || config.apiKey.isBlank() ||
+            !isAllowedBaseUrl(config.baseUrl)) return emptyList()
+        val response = withContext(Dispatchers.IO) {
+            val connection = open(config.baseUrl, "/models", config.apiKey, "GET")
+            try {
+                val stream = if (connection.responseCode in 200..299)
+                    connection.inputStream else connection.errorStream
+                stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+            } finally {
+                connection.disconnect()
+            }
+        }
+        return runCatching {
+            val data = JSONObject(response).optJSONArray("data") ?: return emptyList()
+            (0 until data.length()).mapNotNull { index ->
+                data.optJSONObject(index)?.optString("id")?.trim()
+                    ?.removePrefix("models/")?.takeIf { it.isNotEmpty() }
+            }.filter { id ->
+                val lower = id.lowercase()
+                listOf("embedding", "image", "audio", "tts", "whisper",
+                    "moderation", "realtime", "transcribe", "dall-e", "sora",
+                    "veo", "imagen").none { it in lower }
+            }.distinct().sorted()
+        }.getOrDefault(emptyList())
+    }
+
+    /** One tiny completion to prove key + model work; user-triggered only. */
+    suspend fun testModel(config: VoicePrefs.AiConfig): Boolean {
+        if (!config.isUsable || !isAllowedBaseUrl(config.baseUrl)) return false
+        val body = JSONObject().apply {
+            put("model", config.model)
+            put("messages", JSONArray().apply {
+                put(JSONObject().put("role", "user").put("content", "Di OK"))
+            })
+        }.toString()
+        return withContext(Dispatchers.IO) {
+            val connection = open(config.baseUrl, "/chat/completions",
+                config.apiKey, "POST").apply {
+                doOutput = true
+                setRequestProperty("Content-Type", "application/json")
+            }
+            try {
+                connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+                connection.responseCode in 200..299
+            } catch (failure: Exception) {
+                false
+            } finally {
+                connection.disconnect()
+            }
+        }
+    }
 }

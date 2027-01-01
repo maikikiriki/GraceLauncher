@@ -23,6 +23,7 @@ import com.galaxyrio.gracelauncher.data.PopupAnimationStyle
 import com.galaxyrio.gracelauncher.platform.restartAfterRestore
 import com.galaxyrio.gracelauncher.platform.shizuku.ShizukuStatus
 import com.galaxyrio.gracelauncher.platform.shizuku.VistaShizuku
+import com.galaxyrio.gracelauncher.platform.voice.VoiceAiClient
 import com.galaxyrio.gracelauncher.platform.voice.VoicePrefs
 import com.galaxyrio.gracelauncher.platform.voice.VoiceProviders
 import com.galaxyrio.gracelauncher.platform.voice.voiceProviderForBaseUrl
@@ -39,6 +40,7 @@ import com.galaxyrio.gracelauncher.ui.components.labelRes
 import com.galaxyrio.gracelauncher.ui.components.LauncherIcon
 import com.galaxyrio.gracelauncher.ui.components.LauncherSymbol
 import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
 @Composable
 internal fun AdvancedSettings(onBack: () -> Unit,
@@ -188,18 +190,32 @@ internal fun AdvancedSettings(onBack: () -> Unit,
                             singleLine = true, modifier = Modifier.fillMaxWidth().testTag("voice_base_url"))
                         Spacer(Modifier.height(8.dp))
                         var modelMenu by remember { mutableStateOf(false) }
+                        val loadedModels = remember(baseUrl) {
+                            mutableStateOf<List<String>>(emptyList()) }
                         ExposedDropdownMenuBox(modelMenu, { modelMenu = it }) {
                             OutlinedTextField(model, { model = it },
-                                label = { Text(stringResource(R.string.voice_model)) },
+                                label = { Text(stringResource(R.string.voice_model_manual)) },
                                 trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(modelMenu) },
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryEditable)
                                     .testTag("voice_model"))
-                            if (provider != null) {
+                            val menuModels = (loadedModels.value + (provider?.models
+                                ?: emptyList())).distinct()
+                            if (menuModels.isNotEmpty()) {
                                 ExposedDropdownMenu(modelMenu, { modelMenu = false }) {
-                                    provider.models.forEach { option ->
+                                    menuModels.forEach { option ->
+                                        val info = provider?.info(option)
+                                        val badge = when {
+                                            info == null -> ""
+                                            info.free -> " · " + stringResource(
+                                                R.string.voice_model_free)
+                                            else -> " · " + stringResource(
+                                                R.string.voice_model_paid)
+                                        } + if (info?.recommended == true) " · " +
+                                            stringResource(R.string.voice_model_recommended)
+                                            else ""
                                         DropdownMenuItem(
-                                            text = { Text(option) },
+                                            text = { Text(option + badge) },
                                             onClick = { model = option; modelMenu = false },
                                             modifier = Modifier.testTag("voice_model_" + option))
                                     }
@@ -216,6 +232,50 @@ internal fun AdvancedSettings(onBack: () -> Unit,
                             visualTransformation = PasswordVisualTransformation(),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                             modifier = Modifier.fillMaxWidth().testTag("voice_api_key"))
+                        Spacer(Modifier.height(8.dp))
+                        var modelStatus by remember { mutableStateOf<String?>(null) }
+                        val scope = rememberCoroutineScope()
+                        val loadedText = stringResource(R.string.voice_models_loaded, 0)
+                        val failedText = stringResource(R.string.voice_models_failed)
+                        val testOkText = stringResource(R.string.voice_test_ok)
+                        val testFailedText = stringResource(R.string.voice_test_failed)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            TextButton(onClick = {
+                                val key = apiKey.ifBlank {
+                                    VoicePrefs.aiConfig(context).apiKey }
+                                modelStatus = null
+                                scope.launch {
+                                    val models = VoiceAiClient.listModels(
+                                        VoicePrefs.AiConfig(baseUrl, model, key))
+                                    if (models.isEmpty()) modelStatus = failedText
+                                    else {
+                                        loadedModels.value = models
+                                        modelStatus = loadedText.replace("0",
+                                            models.size.toString())
+                                    }
+                                }
+                            }, modifier = Modifier.testTag("voice_models_load")) {
+                                Text(stringResource(R.string.voice_models_load))
+                            }
+                            TextButton(onClick = {
+                                val key = apiKey.ifBlank {
+                                    VoicePrefs.aiConfig(context).apiKey }
+                                scope.launch {
+                                    modelStatus = if (VoiceAiClient.testModel(
+                                            VoicePrefs.AiConfig(baseUrl, model, key)))
+                                        testOkText else testFailedText
+                                }
+                            }, modifier = Modifier.testTag("voice_test")) {
+                                Text(stringResource(R.string.voice_test))
+                            }
+                        }
+                        modelStatus?.let { status ->
+                            Text(status, style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Text(stringResource(R.string.voice_cloud_notice),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Spacer(Modifier.height(8.dp))
                         Row {
                             Button(onClick = {
