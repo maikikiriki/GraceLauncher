@@ -647,7 +647,8 @@ internal fun ToggleRow(label: String, checked: Boolean, tag: String, onChange: (
 }
 
 @Composable
-internal fun ConfigPanel(settings: FeedScreenSettings, onUpdateFeed: FeedUpdate, onClose: () -> Unit) {
+internal fun ConfigPanel(settings: FeedScreenSettings, onUpdateFeed: FeedUpdate,
+    articles: List<FeedArticle> = emptyList(), onClose: () -> Unit) {
     FeedPanel(stringResource(R.string.feed_interface), onClose) {
         ChoiceRow(stringResource(R.string.feed_view), listOf(
             "list" to R.string.feed_view_list, "magazine" to R.string.feed_view_magazine,
@@ -707,6 +708,80 @@ internal fun ConfigPanel(settings: FeedScreenSettings, onUpdateFeed: FeedUpdate,
             onUpdateFeed { copy(library = library.copy(dedupe = it)) } }
         ToggleRow(stringResource(R.string.feed_reader_serif), settings.readerSerif, "feed_cfg_serif") {
             onUpdateFeed { copy(readerSerif = it) } }
+        HorizontalDivider()
+        ToggleRow(stringResource(R.string.feed_power_save), settings.powerSave,
+            "feed_cfg_power_save") { onUpdateFeed { copy(powerSave = it) } }
+        Text(stringResource(R.string.feed_power_save_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+        ToggleRow(stringResource(R.string.feed_unread_first), settings.unreadFirst,
+            "feed_cfg_unread_first") { onUpdateFeed { copy(unreadFirst = it) } }
+        ToggleRow(stringResource(R.string.feed_wifi_only), settings.wifiOnlyRefresh,
+            "feed_cfg_wifi_only") { onUpdateFeed { copy(wifiOnlyRefresh = it) } }
+        Text(stringResource(R.string.feed_per_source_limit, settings.perSourceLimit),
+            style = MaterialTheme.typography.labelLarge)
+        Slider(value = settings.perSourceLimit.toFloat(),
+            onValueChange = { value ->
+                onUpdateFeed { copy(perSourceLimit = value.toInt()) } },
+            valueRange = 0f..20f, steps = 19,
+            modifier = Modifier.testTag("feed_cfg_per_source"))
+        Text(stringResource(R.string.feed_cleanup_days, settings.cleanupReadDays),
+            style = MaterialTheme.typography.labelLarge)
+        Slider(value = settings.cleanupReadDays.toFloat(),
+            onValueChange = { value ->
+                onUpdateFeed { copy(cleanupReadDays = value.toInt()) } },
+            valueRange = 0f..90f, steps = 17,
+            modifier = Modifier.testTag("feed_cfg_cleanup"))
+        HorizontalDivider()
+        var showSummary by remember { mutableStateOf(false) }
+        TextButton(onClick = { showSummary = true },
+            modifier = Modifier.testTag("feed_daily_summary")) {
+            Text(stringResource(R.string.feed_daily_summary)) }
+        if (showSummary) {
+            val byCategory = articles.filter { !settings.library.stateOf(it).read }
+                .groupBy { article ->
+                    settings.sources.firstOrNull { it.name == article.source }
+                        ?.category?.ifBlank { null } ?: article.source }
+            AlertDialog(onDismissRequest = { showSummary = false },
+                title = { Text(stringResource(R.string.feed_daily_summary)) },
+                text = {
+                    Column(Modifier.heightIn(max = 440.dp)
+                        .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (byCategory.isEmpty())
+                            Text(stringResource(R.string.feed_empty_hint))
+                        byCategory.entries.take(8).forEach { (category, list) ->
+                            Text(category, style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold)
+                            list.take(3).forEach { article ->
+                                Text("• ${article.title}",
+                                    style = MaterialTheme.typography.bodyMedium) }
+                        }
+                    }
+                },
+                confirmButton = { TextButton(onClick = { showSummary = false }) {
+                    Text(stringResource(R.string.voice_help_close)) } })
+        }
+        Text(stringResource(R.string.feed_diagnostics),
+            style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+        Text("${settings.sources.size} · ${settings.allCategories.size} · " +
+            "${settings.library.states.size} · ${settings.library.saved.size} · " +
+            "${settings.library.rules.size}",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(R.string.feed_whats_new),
+            style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+        Text(stringResource(R.string.feed_whats_new_body),
+            style = MaterialTheme.typography.bodyMedium)
+        TextButton(onClick = {
+            onUpdateFeed {
+                FeedScreenSettings(enabled = enabled, sources = sources,
+                    categories = categories, selectedCategory = selectedCategory,
+                    library = library, xInstances = xInstances,
+                    discoverCountry = discoverCountry, whatsNewSeen = true)
+            }
+        }, modifier = Modifier.testTag("feed_cfg_reset")) {
+            Text(stringResource(R.string.voice_button_reset)) }
         Text("${stringResource(R.string.feed_reader_size)}: ${settings.readerFontPercent}%",
             style = MaterialTheme.typography.labelLarge)
         Slider(value = settings.readerFontPercent.toFloat(),
