@@ -72,6 +72,7 @@ import com.galaxyrio.gracelauncher.data.inlineImages
 import com.galaxyrio.gracelauncher.data.openOriginal
 import com.galaxyrio.gracelauncher.data.FeedArticleState
 import com.galaxyrio.gracelauncher.data.focusRanges
+import com.galaxyrio.gracelauncher.data.FeedTranslator
 import com.galaxyrio.gracelauncher.data.fullArticleText
 import com.galaxyrio.gracelauncher.data.youtubeVideoId
 import com.galaxyrio.gracelauncher.data.readArticle
@@ -217,6 +218,20 @@ internal fun ArticleDialog(article: FeedArticle, settings: FeedScreenSettings, o
                                 readerBody = it
                             }
                             ReaderControls(visible, top, article) { closing = true }
+                            val progressFraction by remember {
+                                derivedStateOf {
+                                    val info = scroll.layoutInfo
+                                    val total = info.totalItemsCount
+                                    if (total <= 1) 0f else
+                                        (info.visibleItemsInfo.lastOrNull()?.index ?: 0)
+                                            .toFloat() / (total - 1)
+                                }
+                            }
+                            if (progressFraction > 0f) LinearProgressIndicator(
+                                progress = { progressFraction.coerceIn(0f, 1f) },
+                                modifier = Modifier.align(Alignment.TopCenter)
+                                    .fillMaxWidth().padding(top = top)
+                                    .testTag("feed_reader_progress"))
                         }
                         ReaderBottomBar(article, settings.library.stateOf(article), readerBody,
                             onUpdateFeed, onTag = { showTags = true },
@@ -335,10 +350,22 @@ private fun ArticleBody(article: FeedArticle, settings: FeedScreenSettings, scro
     val feedBody = content?.body?.ifBlank { empty }
     val body = fullText ?: feedBody
     LaunchedEffect(body) { body?.let(onBodyReady) }
+    // Whole-article translation to Spanish, automatic on open (on device),
+    // with a small toggle back to the original. Power-save disables it.
+    var translatedBody by remember(article.id) { mutableStateOf<String?>(null) }
+    var showOriginal by remember(article.id) { mutableStateOf(false) }
+    LaunchedEffect(body, settings.translateToSpanish, settings.powerSave) {
+        translatedBody = if (body.isNullOrBlank() || !settings.translateToSpanish ||
+            settings.powerSave || article.sampleBody != null) null
+            else FeedTranslator.translateText(context, body)
+    }
+    val shownBody = if (showOriginal) body else translatedBody ?: body
+    val readingMinutes = remember(body) {
+        ((body?.split(Regex("\\s+"))?.size ?: 0) / 200).coerceAtLeast(1) }
     val state = settings.library.stateOf(article)
-    val paragraphs = remember(body) {
+    val paragraphs = remember(shownBody) {
         // Keep offsets across blank lines and CRLFs so links in later paragraphs still align.
-        Regex("[^\r\n]+").findAll(body.orEmpty()).filter { it.value.isNotBlank() }.map { it.range }.toList()
+        Regex("[^\r\n]+").findAll(shownBody.orEmpty()).filter { it.value.isNotBlank() }.map { it.range }.toList()
     }
     val inline = if (settings.readerImages && article.sampleBody == null) {
         article.inlineImages ?: remember(context, article.id) { context.inlineImages(article) }
@@ -388,7 +415,18 @@ private fun ArticleBody(article: FeedArticle, settings: FeedScreenSettings, scro
                     TextButton(onClick = { onUpdateFeed {
                         copy(readerFontPercent = (readerFontPercent + 10).coerceIn(70, 160)) } }) {
                         Text("A+") }
+                    Text("$readingMinutes min", style = caption, color = metadata)
+                    if (translatedBody != null) FilterChip(
+                        selected = !showOriginal,
+                        onClick = { showOriginal = !showOriginal },
+                        label = { Text(stringResource(
+                            if (showOriginal) R.string.feed_show_translated
+                            else R.string.feed_show_original)) },
+                        modifier = Modifier.testTag("feed_reader_translate_toggle"))
                 }
+                if (translatedBody != null && !showOriginal) Text(
+                    stringResource(R.string.feed_translated_badge),
+                    style = caption, color = MaterialTheme.colorScheme.primary)
                 if (state.tags.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     state.tags.forEach { tag ->
                         Text("#$tag", style = caption, color = MaterialTheme.colorScheme.primary)
@@ -412,8 +450,8 @@ private fun ArticleBody(article: FeedArticle, settings: FeedScreenSettings, scro
             items(next - start, key = { start + it }) { i ->
                 val range = paragraphs[start + i]
                 SelectionContainer {
-                    BodyParagraph(body.orEmpty().substring(range), settings, range.first,
-                        if (fullText == null) content?.links.orEmpty() else emptyList(), article, state)
+                    BodyParagraph(shownBody.orEmpty().substring(range), settings, range.first,
+                        if (fullText == null && shownBody == body) content?.links.orEmpty() else emptyList(), article, state)
                 }
             }
         }

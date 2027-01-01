@@ -95,6 +95,38 @@ internal object FeedTranslator {
         }
     }
 
+    /**
+     * Translate a whole article body on device, paragraph by paragraph so
+     * ML Kit never sees an unbounded input. Returns null when the text is
+     * already Spanish or translation is unavailable; the reader then keeps
+     * the original. Each chunk reuses the per-article cache above.
+     */
+    suspend fun translateText(context: Context, body: String): String? {
+        if (body.isBlank()) return null
+        val paragraphs = body.split(Regex("\\n{2,}")).map { it.trim() }
+            .filter { it.isNotEmpty() }
+        if (paragraphs.isEmpty()) return null
+        val out = mutableListOf<String>()
+        var changed = false
+        for (paragraph in paragraphs.take(80)) {
+            var rest = paragraph
+            val pieces = mutableListOf<String>()
+            while (rest.length > 1200) {
+                val cut = rest.lastIndexOf(' ', 1200).takeIf { it > 400 } ?: 1200
+                pieces += rest.substring(0, cut)
+                rest = rest.substring(cut).trimStart()
+            }
+            pieces += rest
+            val translatedPieces = pieces.map { piece ->
+                translate(context, "", piece)?.summary ?: piece
+            }
+            val joined = translatedPieces.joinToString(" ")
+            if (joined != paragraph) changed = true
+            out += joined
+        }
+        return if (changed) out.joinToString("\n\n") else null
+    }
+
     private fun remember(key: String, value: TranslatedFeedText) {
         synchronized(memory) {
             memory[key] = value
