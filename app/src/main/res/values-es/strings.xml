@@ -1698,6 +1698,8 @@
     <string name="voice_shizuku_needed">Eso necesita Shizuku activo (Ajustes › Avanzado › Shizuku), así que no ha cambiado nada.</string>
     <string name="feed_open_settings">Ajustes del feed</string>
     <string name="widget_screen_open_settings">Ajustes de la pantalla de widgets</string>
+    <string name="widget_screen_buttons_bottom">Botones abajo</string>
+    <string name="widget_screen_buttons_bottom_summary">Pone los botones de añadir y ajustes abajo a la derecha en vez de arriba a la derecha</string>
     <string name="feed_unread_count">%1$d no leídos</string>
     <string name="feed_menu">Menú del feed</string>
     <string name="feed_news">Fuente de noticias</string>

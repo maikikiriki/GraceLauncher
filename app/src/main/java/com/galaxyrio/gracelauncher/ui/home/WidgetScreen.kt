@@ -224,7 +224,10 @@ internal fun WidgetScreen(
         val scrollableTop = with(density) { visibleOffset.toPx() }
         val origin = with(density) { Offset(side.toPx(), defaultTop.toPx()) }
         val viewportPx = with(density) { maxHeight.toPx() }
-        val bottomPx = with(density) { bottomInset.toPx() + 12.dp.toPx() }
+        // With the corner buttons at the bottom, reserve their height in the
+        // scroll range so the last row can scroll clear of them.
+        val bottomPx = with(density) { bottomInset.toPx() + 12.dp.toPx() +
+            if (settings.buttonsAtBottom) 56.dp.toPx() else 0f }
         val widgetRevision = LocalWidgetHost.current?.revision
         val specs = remember(entries.map { Triple(it.key, it.widget?.widgetId, it.widget?.widgetProvider) }, columns, widthPx, heightPx, gapPx, widgetRevision) {
             val manager = AppWidgetManager.getInstance(context)
@@ -487,10 +490,15 @@ internal fun WidgetScreen(
         if (!editingLayout && !showControls) {
             // Same corner buttons as the feed: + adds through the existing
             // editor flow, the gear opens this screen's settings directly.
+            // Position is the user's choice (settings.buttonsAtBottom);
+            // top right stays the default. At the bottom they sit above the
+            // gesture inset, never on it.
             Row(
-                modifier = Modifier.align(Alignment.TopEnd)
+                modifier = Modifier.align(
+                        if (settings.buttonsAtBottom) Alignment.BottomEnd else Alignment.TopEnd)
                     .padding(end = contentPadding.calculateEndPadding(androidx.compose.ui.unit.LayoutDirection.Ltr) + 16.dp,
-                        top = topInset + 8.dp).zIndex(5f),
+                        top = if (settings.buttonsAtBottom) 0.dp else topInset + 8.dp,
+                        bottom = if (settings.buttonsAtBottom) bottomInset + 12.dp else 0.dp).zIndex(5f),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 FilledTonalIconButton(

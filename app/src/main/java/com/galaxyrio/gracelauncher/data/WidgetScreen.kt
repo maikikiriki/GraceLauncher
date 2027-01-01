@@ -39,6 +39,8 @@ data class WidgetScreenSettings(
     val defaultUpdatePolicy: String = WidgetUpdatePolicy.Auto,
     val widgetUpdatePolicies: Map<Int, String> = emptyMap(),
     val widgetLastUpdated: Map<Int, Long> = emptyMap(),
+    /** Corner add/settings buttons: false = top right (original), true = bottom right. */
+    val buttonsAtBottom: Boolean = false,
 ) {
     fun updatePolicyFor(appWidgetId: Int): String =
         WidgetUpdatePolicy.effective(widgetUpdatePolicies[appWidgetId], defaultUpdatePolicy)
@@ -53,6 +55,7 @@ data class WidgetScreenSettings(
                 put(id.toString(), WidgetUpdatePolicy.normalized(policy)) } })
         .put("widgetLastUpdated", JSONObject().apply {
             widgetLastUpdated.forEach { (id, at) -> put(id.toString(), at) } })
+        .put("buttonsAtBottom", buttonsAtBottom)
         .toString()
 
     companion object {
@@ -79,7 +82,9 @@ data class WidgetScreenSettings(
                 normalizedOffset(data.optDouble("topOffsetDp", 0.0).toFloat()), data.optBoolean("disableScrolling", false),
                 data.optBoolean("alignWithHome", false),
                 WidgetUpdatePolicy.normalized(data.optString("defaultUpdatePolicy", WidgetUpdatePolicy.Auto)),
-                policies("widgetUpdatePolicies"), stamps("widgetLastUpdated"))
+                policies("widgetUpdatePolicies"), stamps("widgetLastUpdated"),
+                // Absent in older backups: keep the original top-right buttons.
+                data.optBoolean("buttonsAtBottom", false))
         }.getOrDefault(WidgetScreenSettings())
     }
 }
