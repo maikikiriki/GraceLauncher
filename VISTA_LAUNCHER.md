@@ -487,3 +487,74 @@ BetterBatteryStats en el Fold, antes/después de esta APK.
   resultados (en API 30+ va por Bundle, la vía oficial).
 - El fundido de barra de estado dibuja el contenido dos veces (franja y
   resto con clip) a cambio de no componer la pantalla entera offscreen.
+
+## Correcciones 1-55 (2027-01-01, rama maiki/optimizacion-bateria)
+
+Aplicadas sin checkout local, vía conector GitHub, en commits por bloque.
+Versión sigue 1.0.0, paquete y firma sin tocar, PR #2 sin fusionar, sin CI
+lanzada en esta pasada: la compilación real queda para cuando Michael pida
+la APK. Estado honesto por número (hecho / ya estaba / alternativa):
+
+| N.º | Estado | Nota |
+|---|---|---|
+| 1 | hecho | Timeout 60 s + finally: el indicador siempre para; fallo = estado de error con reintento |
+| 2 | hecho | Sin píldora: iconos compactos en la cabecera (no leídos, buscar, marcar todo, filtro) |
+| 3 | hecho | Fuente pequeña con icono arriba en lista y revista; fuera la línea inferior |
+| 4 | hecho | Deshacer revierte, banner con cierre, se descarta el anterior y va sobre los flotantes |
+| 5 | hecho | Teclado y foco se cierran al cambiar de página/panel; no reabre solo |
+| 6 | hecho | Descubrir filtra por sección (Todas + temas del país); España ampliada (AS, Mundo Deportivo, El País por secciones, 20minutos/ABC Deportes, El Economista, MeriStation) sin inventar URL: portadas oficiales resueltas por el resolver al añadir |
+| 7 | hecho | Paneles con insets de barra de estado/navegación |
+| 8 | hecho | Atrás retrocede: panel→Feed, cajón/buscar/fuente/etiqueta se cierran por capas |
+| 9 | hecho | «Sin categoría» con flecha plegable como el resto |
+| 10 | hecho | Pulsación larga del micrófono → sus ajustes, sin disparar escucha (un solo clickable) |
+| 11 | hecho | Color/tamaño/posición se releen al volver (ON_RESUME) y se aplican en vivo |
+| 12 | hecho | Arrastrar a cualquier sitio, tamaño 40-96 dp, bloqueo y escondido en lateral semitransparente recuperable al tocar |
+| 13 | hecho | Deslizar derecha→izquierda sobre noticia desactivado: cambia de página |
+| 14 | hecho | Deslizar izquierda→derecha abre opciones sin ejecutar nada; umbral 35 % para no robar el atrás del borde |
+| 15 | hecho | Un solo botón gestiona fuentes y categorías (+ engranaje) |
+| 16 | hecho | Modelos verificados 2027-01-01 en docs oficiales: Gemini 3.8 Flash/Helium/Hydrogen/3.6/3.5-3.1 Flash-Lite (cuota gratis) y Carbon/Neon/3.1 Pro (pago); OpenAI GPT-6.3 Astra/6.2/6.1 Sol-Terra/6 Luna/5.4 mini; Claude Sonnet/Opus 5.6, Haiku 5.5, Fable 5.2. Carga dinámica GET /models con la clave + ID manual |
+| 17 | hecho | Cuerpo completo traducido en el móvil al abrir, botón pequeño original/traducción |
+| 18 | hecho | Hueco inferior, flotantes se atenúan al desplazar, banner sobre flotantes |
+| 19 | hecho/parcial | Título 3 líneas, fuente arriba, resumen 2 líneas; limpieza HTML ya existía en el parser |
+| 20 | hecho | Leída atenuada suave (0.72) solo texto, punto y título fuerte en no leída |
+| 21 | hecho | Contador exacto + «actualizado hace…», título por categoría/fuente, marcar todo con deshacer |
+| 22 | hecho | Buscador en vivo con X y sin-resultados; también en Descubrir y cajón de fuentes |
+| 23 | hecho | Añadida marcada, ocultar añadidas, vista previa de titulares, tema/país con bandera, orden A-Z/sugeridas, recuerda país y sección |
+| 24 | parcial | Ya existían editar/pausar vía propiedades, reparar URL y borrar; ahora borrar con deshacer. Falta reordenar arrastrando en el diálogo unificado (sí en Editar feeds) |
+| 25 | hecho | Contadores por categoría/fuente, selección resaltada, plegar/desplegar todo, buscador |
+| 26 | hecho/parcial | Orden, agrupar fecha/fuente y dedupe ya existían; añadidos no-leídos-primero y volver arriba. Comparar duplicadas: ver 50 |
+| 27 | ya estaba | Vacío/error/sin fuentes con reintento y caché offline con fecha (actualizado hace…) |
+| 28 | hecho/parcial | Etiquetas en iconos, objetivos ≥44 dp, pulsación larga = menú; TalkBack completo no auditado |
+| 29 | parcial | Lector máx. 740 dp e insets; dos columnas lista+lector en desplegado no implementadas |
+| 30 | ya estaba/hecho | Hueco de imagen, miniaturas con caché, sin imágenes y ahorro extremo; sin trabajo en fondo fuera del intervalo elegido |
+| 31 | hecho/parcial | Progreso, tamaño, autor/fecha, minutos, guardar/compartir/escuchar ya existían |
+| 32 | ya estaba | OPML importar/exportar y copia de biblioteca en el backup del launcher |
+| 33 | hecho | Distintivo gratis/pago y recomendado, probar clave/modelo, aviso de nube, cancelar escucha ya existía |
+| 34 | hecho/parcial | Gestos desacoplados (13/14/8); indicador de página y vibración: no añadidos |
+| 35 | ya estaba | Marcar al abrir/al pasar/manual con deshacer; la lista conserva posición (LazyListState) |
+| 36 | parcial | Aplicación inmediata y restablecer interfaz; vista previa en vivo solo en ajustes de apariencia existentes, buscador de ajustes no |
+| 37 | ya estaba | Fallos agrupados en lista y cajón con reparar/pausar en propiedades |
+| 38 | hecho/parcial | Vista previa en Descubrir; detección de duplicada por URL ya existía |
+| 39 | hecho/parcial | Límite por fuente configurable; favoritas/silenciar temporal no |
+| 40 | ya estaba | Reglas y focos por palabras en local |
+| 41 | hecho/parcial | Resumen del día bajo demanda en Configuración; lectura por voz del resumen no |
+| 42 | parcial | Compartir con enlace limpio de rastreadores; enviar a Notas/Obsidian y detección paywall no |
+| 43 | ya estaba/parcial | YouTube con miniatura y reproductor interno; podcasts con reproductor propio no |
+| 44 | parcial | Búsqueda por texto y focos guardados ya existían; filtros fecha/leído en búsqueda no |
+| 45 | alternativa | Sin widget del Feed: el launcher ya tiene pantalla de widgets y un widget propio exige AppWidgetProvider + actualización; no se simula. Alternativa local: categoría inicial del Feed |
+| 46 | parcial | Comandos de voz generales ya existían; comandos específicos del Feed no |
+| 47 | hecho/parcial | Solo Wi-Fi para autoactualizar y manual por defecto; WebSub/push no (sin servidor) |
+| 48 | hecho/parcial | Olvidar leídos tras N días; descarga offline de guardados ya vía caché |
+| 49 | hecho/parcial | Enlaces compartidos sin utm/fbclid/gclid; sin imágenes remotas con ahorro; navegador privado no |
+| 50 | alternativa | Dedupe agrupa repetidas pero no hay pantalla comparativa por medio |
+| 51 | ya estaba/parcial | Resumir con IA bajo demanda en el lector; preguntas sobre la noticia no |
+| 52 | hecho/parcial | Estado del Feed en Configuración (conteos sin URL ni claves); exportar informe no |
+| 53 | hecho | Novedades una sola vez tras actualizar + en Configuración |
+| 54 | alternativa | Sin accesos directos/tile: exigirían intents y servicio QS nuevos sin verificar en el Fold; no se simulan |
+| 55 | hecho | Ahorro extremo: sin imágenes, sin traducción, actualización manual |
+
+Límites honestos: sin compilación local ni CI en esta pasada, los cambios
+Kotlin/Compose están revisados por patrón (imports, llaves, strings %,
+apóstrofos) pero no compilados; la primera compilación real es la CI al
+pedir la APK. Catálogo: las URL nuevas de portada se resuelven al añadir;
+si un medio no declara feed, el resolver lo dirá en vez de guardar basura.
