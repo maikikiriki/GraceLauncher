@@ -96,7 +96,7 @@ private fun tryCandidate(url: String, sourceName: String, deadlineMs: Long = 45_
  */
 internal fun resolveFeedUrl(raw: String, sourceName: String = "",
     xInstances: List<String> = DefaultXInstances,
-    shouldContinue: () -> Boolean = { true }, deadlineMs: Long = 45_000): FeedResolution {
+    deadlineMs: Long = 45_000, shouldContinue: () -> Boolean = { true }): FeedResolution {
     val normalized = normalizeFeedInput(raw) ?: return FeedResolution.NotFound
     if (deadlineMs <= 0L) return FeedResolution.NotFound
     val deadline = monotonicFeedMillis() + deadlineMs
