@@ -17,6 +17,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -168,7 +169,7 @@ internal fun ReaderPreview(article: FeedArticle, settings: FeedScreenSettings) {
 
 @Composable
 internal fun ArticleDialog(article: FeedArticle, settings: FeedScreenSettings, origin: Rect,
-    onUpdateFeed: FeedUpdate = {}, onClosed: () -> Unit) {
+    onUpdateFeed: FeedUpdate = {}, readerScroll: LazyListState? = null, onClosed: () -> Unit) {
     var closing by remember { mutableStateOf(false) }
     val progress = remember { Animatable(0f) }
     val colors = MaterialTheme.colorScheme
@@ -206,48 +207,52 @@ internal fun ArticleDialog(article: FeedArticle, settings: FeedScreenSettings, o
             }
         }) {
             CompositionLocalProvider(LocalContentColor provides colors.onSurface) {
-                val scroll = rememberLazyListState()
-                val visible by remember { derivedStateOf { !scroll.canScrollBackward || !scroll.lastScrolledForward } }
+                val scroll = readerScroll ?: rememberLazyListState()
                 val top = WindowInsets.captionBar.union(WindowInsets.displayCutout).asPaddingValues().calculateTopPadding()
                 Box(Modifier.fillMaxSize().graphicsLayer {
                     alpha = ((progress.value - .18f) / .82f).coerceIn(0f, 1f)
                     translationY = origin.top * (1f - progress.value)
                 }.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
                     contentAlignment = Alignment.TopCenter) {
-                    var readerBody by remember(article.id) { mutableStateOf("") }
-                    var showTags by remember(article.id) { mutableStateOf(false) }
-                    var showAnnotate by remember(article.id) { mutableStateOf(false) }
-                    Column(Modifier.fillMaxSize()) {
-                        Box(Modifier.weight(1f)) {
-                            ArticleBody(article, settings, scroll, top + 80.dp, onUpdateFeed) {
-                                readerBody = it
-                            }
-                            ReaderControls(visible, top, article) { closing = true }
-                            val progressFraction by remember {
-                                derivedStateOf {
-                                    val info = scroll.layoutInfo
-                                    val total = info.totalItemsCount
-                                    if (total <= 1) 0f else
-                                        (info.visibleItemsInfo.lastOrNull()?.index ?: 0)
-                                            .toFloat() / (total - 1)
-                                }
-                            }
-                            if (progressFraction > 0f) LinearProgressIndicator(
-                                progress = { progressFraction.coerceIn(0f, 1f) },
-                                modifier = Modifier.align(Alignment.TopCenter)
-                                    .fillMaxWidth().padding(top = top)
-                                    .testTag("feed_reader_progress"))
-                        }
-                        ReaderBottomBar(article, settings.library.stateOf(article), readerBody,
-                            onUpdateFeed, onTag = { showTags = true },
-                            onAnnotate = { showAnnotate = true })
-                    }
-                    if (showTags) TagDialog(article, settings, onUpdateFeed) { showTags = false }
-                    if (showAnnotate) AnnotateDialog(article, settings, onUpdateFeed) {
-                        showAnnotate = false }
+                    FeedReaderPane(article, settings, scroll, top, onUpdateFeed = onUpdateFeed,
+                        onClosed = { closing = true })
                 }
             }
         }
+    }
+}
+
+/** Same reader in the compact dialog and the expanded two-pane desktop. */
+@Composable
+internal fun FeedReaderPane(article: FeedArticle, settings: FeedScreenSettings, scroll: LazyListState,
+    top: Dp, modifier: Modifier = Modifier, onUpdateFeed: FeedUpdate = {}, onClosed: () -> Unit) {
+    val visible by remember(scroll) { derivedStateOf { !scroll.canScrollBackward || !scroll.lastScrolledForward } }
+    var readerBody by remember(article.id) { mutableStateOf("") }
+    var showTags by remember(article.id) { mutableStateOf(false) }
+    var showAnnotate by remember(article.id) { mutableStateOf(false) }
+    Box(modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).testTag("feed_reader_pane")) {
+        Column(Modifier.fillMaxSize()) {
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                ArticleBody(article, settings, scroll, top + 80.dp, onUpdateFeed) { readerBody = it }
+                ReaderControls(visible, top, article, onClosed)
+                val progressFraction by remember(scroll) {
+                    derivedStateOf {
+                        val info = scroll.layoutInfo
+                        val total = info.totalItemsCount
+                        if (total <= 1) 0f else
+                            (info.visibleItemsInfo.lastOrNull()?.index ?: 0).toFloat() / (total - 1)
+                    }
+                }
+                if (progressFraction > 0f) LinearProgressIndicator(
+                    progress = { progressFraction.coerceIn(0f, 1f) },
+                    modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(top = top)
+                        .testTag("feed_reader_progress"))
+            }
+            ReaderBottomBar(article, settings.library.stateOf(article), readerBody,
+                onUpdateFeed, onTag = { showTags = true }, onAnnotate = { showAnnotate = true })
+        }
+        if (showTags) TagDialog(article, settings, onUpdateFeed) { showTags = false }
+        if (showAnnotate) AnnotateDialog(article, settings, onUpdateFeed) { showAnnotate = false }
     }
 }
 
