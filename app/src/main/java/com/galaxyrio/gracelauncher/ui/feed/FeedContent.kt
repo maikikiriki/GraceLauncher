@@ -1008,13 +1008,13 @@ private fun FeedListRow(article: FeedArticle, settings: FeedScreenSettings,
                     }
                 }
             } else if (settings.sourceIcon) {
-                FeedImage(article, Modifier.size(44.dp).clip(CircleShape), interactive, icon = true)
+                FeedImage(article, Modifier.size(44.dp).clip(CircleShape), interactive && !settings.powerSave && !settings.noImages, icon = true)
             }
             Column(Modifier.weight(1f).alpha(dim), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     if (settings.sourceIcon) FeedImage(article,
-                        Modifier.size(16.dp).clip(CircleShape), interactive, icon = true)
+                        Modifier.size(16.dp).clip(CircleShape), interactive && !settings.powerSave && !settings.noImages, icon = true)
                     Text(article.source, style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -1070,7 +1070,7 @@ private fun FeedMagazineCard(article: FeedArticle, settings: FeedScreenSettings,
                 Row(verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     if (settings.sourceIcon) FeedImage(article,
-                        Modifier.size(16.dp).clip(CircleShape), interactive, icon = true)
+                        Modifier.size(16.dp).clip(CircleShape), interactive && !settings.powerSave && !settings.noImages, icon = true)
                     Text(article.source, style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
                         overflow = TextOverflow.Ellipsis)
@@ -1333,7 +1333,7 @@ internal fun FeedCard(article: FeedArticle, settings: FeedScreenSettings, intera
             verticalArrangement = Arrangement.spacedBy(6.dp)) {
             if (settings.sourceIcon || source || time) Row(verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (settings.sourceIcon) FeedImage(article, Modifier.size(22.dp).clip(CircleShape), interactive, icon = true)
+                if (settings.sourceIcon) FeedImage(article, Modifier.size(22.dp).clip(CircleShape), interactive && !settings.powerSave && !settings.noImages, icon = true)
                 if (source) Text(article.source, Modifier.weight(1f), color = colors.primary,
                     style = settings.style(FeedText.Source, FontWeight.Medium), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 else Spacer(Modifier.weight(1f))
