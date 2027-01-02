@@ -78,4 +78,17 @@
     <string name="vista_page_home">Home</string>
     <string name="vista_page_widgets">Widgets</string>
     <string name="vista_page_selected">Current page</string>
+    <string name="vista_feed_favorites">Favorite sources</string>
+    <string name="vista_feed_muted">Muted source</string>
+    <string name="vista_feed_favorite_source">Toggle source favorite</string>
+    <string name="vista_feed_mute_source">Mute or unmute in news</string>
+    <string name="vista_feed_search_hint">Search news</string>
+    <string name="vista_feed_search_help">Examples: title:Android -rumor, source:\"Tech news\", tag:IA, is:unread</string>
+    <string name="vista_feed_related">Related news</string>
+    <string name="vista_feed_related_hint">Possible matches based on local headline similarity. Check the original sources.</string>
+    <string name="vista_feed_related_empty">No similar headlines in the local index.</string>
+    <string name="vista_feed_open_related">Read article</string>
+    <string name="vista_feed_export">Export Markdown</string>
+    <string name="vista_feed_export_success">Markdown document saved</string>
+    <string name="vista_feed_export_error">Could not save Markdown document</string>
 </resources>
