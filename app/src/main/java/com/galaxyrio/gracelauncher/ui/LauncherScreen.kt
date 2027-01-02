@@ -25,6 +25,14 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.foundation.layout.Box
@@ -698,6 +706,31 @@ fun LauncherRoute(
 private enum class DesktopPage { Feed, Home, Widgets }
 
 @Composable
+private fun VistaPageIndicator(pages: List<DesktopPage>, current: DesktopPage,
+    modifier: Modifier = Modifier, onSelect: (DesktopPage) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Row(modifier.background(colors.surfaceContainerHigh.copy(alpha = .94f), CircleShape)
+        .padding(horizontal = 4.dp).testTag("vista_page_indicator"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center) {
+        pages.forEach { page ->
+            val selected = page == current
+            val label = stringResource(when (page) {
+                DesktopPage.Feed -> R.string.vista_page_feed
+                DesktopPage.Home -> R.string.vista_page_home
+                DesktopPage.Widgets -> R.string.vista_page_widgets
+            })
+            Box(Modifier.size(48.dp).selectable(selected = selected, role = Role.Tab,
+                onClick = { onSelect(page) }).semantics { contentDescription = label }
+                .testTag("vista_page_${page.name}"), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(if (selected) 12.dp else 8.dp)
+                    .background(if (selected) colors.primary else colors.onSurfaceVariant, CircleShape))
+            }
+        }
+    }
+}
+
+@Composable
 internal fun LauncherScreen(
     uiState: LauncherUiState,
     returnHomeRequests: Flow<Unit> = emptyFlow(),
@@ -940,6 +973,14 @@ internal fun LauncherScreen(
         }
     }
     val haptics = rememberLauncherHaptics(uiState.settings.allowHapticFeedback)
+    var lastHapticPage by remember { mutableStateOf(settledPage) }
+    LaunchedEffect(settledPage) {
+        if (lastHapticPage != settledPage && uiState.settings.listAppearance.pageIndicatorHaptics &&
+            uiState.settings.allowHapticFeedback && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        }
+        lastHapticPage = settledPage
+    }
     val searching = overlay == LauncherOverlay.Search
     val searchAlpha by animateFloatAsState(if (searching) 1f else 0f,
         if (instantButtonEntrance || searchTransition != null) androidx.compose.animation.core.snap() else tween(210), label = "searchFade")
@@ -1706,6 +1747,12 @@ internal fun LauncherScreen(
             // Side pages hide the idle glyphs while keeping edge touches active.
             autoHide = if (listVisible) !alphabet.showInAppList else !showHomeAlphabet || homePager.currentPage != homeIndex,
         )
+        if (uiState.settings.listAppearance.showPageIndicator && pagingEnabled &&
+            !homePager.isScrollInProgress && !listVisible) {
+            VistaPageIndicator(pages, settledPage,
+                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = bottomInset + 4.dp),
+                onSelect = { page -> if (page != settledPage) requestedPage = page })
+        }
         // Vista button visibility is per page (home only by default). Split
         // desktop layouts show two surfaces at once, so either one counts.
         val vistaButtonPage = when {
