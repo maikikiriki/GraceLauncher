@@ -19,7 +19,7 @@ import kotlinx.coroutines.delay
  * no background wakeups, so manual/auto widgets cost nothing and interval
  * widgets refresh when due on next use. Manual means Vista never asks;
  * the provider app may still update itself, which Android does not let a
- * launcher prevent. Only Vista's own placed widget IDs are considered;
+ * launcher prevent. Only visible, interactive hosted copies are considered;
  * installed providers are never enumerated.
  */
 @Composable
@@ -29,8 +29,7 @@ internal fun WidgetUpdateEngine(
     val context = LocalContext.current
     val current by rememberUpdatedState(settings)
     val currentIds by rememberUpdatedState(widgetIds)
-    val hasInterval = WidgetUpdatePolicy.intervalMinutes(settings.defaultUpdatePolicy) != null ||
-        settings.widgetUpdatePolicies.values.any { WidgetUpdatePolicy.intervalMinutes(it) != null }
+    val hasInterval = widgetIds.any { WidgetUpdatePolicy.intervalMinutes(settings.updatePolicyFor(it)) != null }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(hasInterval, lifecycle, settings.defaultUpdatePolicy,
         settings.widgetUpdatePolicies, widgetIds) {
