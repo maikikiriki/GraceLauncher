@@ -16,7 +16,7 @@
     <string name="feed_translation_partial">Partial translation · Remaining text in original language</string>
     <string name="feed_request_full_text">Load full article</string>
     <string name="feed_power_save">Extreme saving</string>
-    <string name="feed_power_save_hint">No cloud translation, no images, manual refresh only</string>
+    <string name="feed_power_save_hint">Manual refresh only; no automatic article preloads, translation or image downloads.</string>
     <string name="feed_per_source_limit">Max articles per source in All: %1$d</string>
     <string name="feed_unread_first">Unread first</string>
     <string name="feed_wifi_only">Auto-refresh on Wi-Fi only</string>
