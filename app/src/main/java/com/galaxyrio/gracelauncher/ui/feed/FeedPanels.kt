@@ -53,8 +53,13 @@ internal fun FeedDrawer(
     onClose: () -> Unit,
 ) {
     val library = settings.library
-    fun unreadOf(sourceNames: Set<String>): Int = articles.count {
-        it.source in sourceNames && !library.stateOf(it).read && library.passesFilters(it)
+    val uniqueNames = settings.sources.groupingBy { it.name }.eachCount()
+    fun unreadOf(urls: Set<String>): Int {
+        val names = settings.sources.filter { it.url in urls && uniqueNames[it.name] == 1 }.map { it.name }.toSet()
+        return articles.count {
+            (if (it.sourceUrl.isNotBlank()) it.sourceUrl in urls else it.source in names) &&
+                !library.stateOf(it).read && library.passesFilters(it)
+        }
     }
     var libraryOpen by remember { mutableStateOf(true) }
     var feedsOpen by remember { mutableStateOf(true) }
@@ -81,7 +86,7 @@ internal fun FeedDrawer(
             DrawerRow(R.drawable.ms_format_list_bulleted, stringResource(R.string.feed_news),
                 section == FeedSection.News && settings.selectedCategory == null,
                 counter = if (settings.showCounters)
-                    unreadOf(settings.sources.map { it.name }.toSet()) else null) {
+                    unreadOf(settings.sources.filterNot { it.url in settings.mutedSourceUrls }.map { it.url }.toSet()) else null) {
                 onSelectCategory(null); onSection(FeedSection.News)
             }
             DrawerRow(R.drawable.ms_schedule, stringResource(R.string.feed_read_later),
@@ -146,7 +151,7 @@ internal fun FeedDrawer(
                     DrawerRow(R.drawable.ms_category, category,
                         section == FeedSection.News && settings.selectedCategory == category,
                         counter = if (settings.showCounters)
-                            unreadOf(settings.sourcesIn(category).map { it.name }.toSet()) else null,
+                            unreadOf(settings.sourcesIn(category).filterNot { it.url in settings.mutedSourceUrls }.map { it.url }.toSet()) else null,
                         trailing = {
                             IconButton(onClick = { expanded[category] = !open },
                                 modifier = Modifier.size(36.dp)) {
@@ -159,7 +164,7 @@ internal fun FeedDrawer(
                     }
                     if (open) settings.sourcesIn(category).filter { drawerQuery.isBlank() ||
                             it.name.contains(drawerQuery, ignoreCase = true) }.forEach { source ->
-                        DrawerSourceRow(source, settings, unreadOf(setOf(source.name))) {
+                        DrawerSourceRow(source, settings, unreadOf(setOf(source.url))) {
                             onSelectSource(source)
                         }
                     }
@@ -170,7 +175,7 @@ internal fun FeedDrawer(
                         stringResource(R.string.feed_category_none),
                         section == FeedSection.News && settings.selectedCategory == "",
                         counter = if (settings.showCounters)
-                            unreadOf(uncategorized.map { it.name }.toSet()) else null,
+                            unreadOf(uncategorized.filterNot { it.url in settings.mutedSourceUrls }.map { it.url }.toSet()) else null,
                         trailing = {
                             IconButton(onClick = { expanded[""] = !openNone },
                                 modifier = Modifier.size(44.dp)
@@ -187,7 +192,7 @@ internal fun FeedDrawer(
                     if (openNone) uncategorized.filter { drawerQuery.isBlank() ||
                             it.name.contains(drawerQuery, ignoreCase = true) }
                         .forEach { source ->
-                        DrawerSourceRow(source, settings, unreadOf(setOf(source.name))) {
+                        DrawerSourceRow(source, settings, unreadOf(setOf(source.url))) {
                             onSelectSource(source)
                         }
                     }
@@ -285,6 +290,10 @@ private fun DrawerSourceRow(source: FeedSource, settings: FeedScreenSettings,
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onTertiaryContainer)
             }
+            if (source.url in settings.favoriteSourceUrls) Icon(painterResource(R.drawable.ms_star),
+                stringResource(R.string.vista_feed_favorites), Modifier.size(16.dp))
+            if (source.url in settings.mutedSourceUrls) Icon(painterResource(R.drawable.ms_visibility_off),
+                stringResource(R.string.vista_feed_muted), Modifier.size(16.dp))
             Text(source.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (settings.showCounters && unread > 0) Text(unread.toString(),
@@ -811,6 +820,7 @@ internal fun EditFeedsPanel(settings: FeedScreenSettings, onUpdateFeed: FeedUpda
         Text(stringResource(R.string.feed_drag_hint), style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
         settings.sources.forEachIndexed { index, source ->
+            key(source.url) {
             var dragOffset by remember(source.url) { mutableFloatStateOf(0f) }
             Surface(shape = RoundedCornerShape(16.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -840,6 +850,22 @@ internal fun EditFeedsPanel(settings: FeedScreenSettings, onUpdateFeed: FeedUpda
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     IconButton(onClick = {
+                        onUpdateFeed { copy(favoriteSourceUrls = if (source.url in favoriteSourceUrls)
+                            favoriteSourceUrls - source.url else favoriteSourceUrls + source.url) }
+                    }) {
+                        Icon(painterResource(R.drawable.ms_star), stringResource(R.string.vista_feed_favorite_source),
+                            tint = if (source.url in settings.favoriteSourceUrls) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    IconButton(onClick = {
+                        onUpdateFeed { copy(mutedSourceUrls = if (source.url in mutedSourceUrls)
+                            mutedSourceUrls - source.url else mutedSourceUrls + source.url) }
+                    }) {
+                        Icon(painterResource(R.drawable.ms_visibility_off), stringResource(R.string.vista_feed_mute_source),
+                            tint = if (source.url in settings.mutedSourceUrls) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    IconButton(onClick = {
                         if (index > 0) onUpdateFeed {
                             val moved = sources.toMutableList()
                             val item = moved.removeAt(index); moved.add(index - 1, item)
@@ -865,6 +891,7 @@ internal fun EditFeedsPanel(settings: FeedScreenSettings, onUpdateFeed: FeedUpda
                     }
                 }
             }
+        }
         }
         Button(onClick = onAdd, modifier = Modifier.testTag("feed_edit_add")) {
             Icon(painterResource(R.drawable.ms_add), contentDescription = null)
