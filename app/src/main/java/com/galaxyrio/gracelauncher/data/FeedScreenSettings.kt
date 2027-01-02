@@ -69,6 +69,7 @@ data class FeedScreenSettings(
     val wifiOnlyRefresh: Boolean = false,
     val cleanupReadDays: Int = 0,
     val whatsNewSeen: Boolean = false,
+    val adaptiveReader: Boolean = true,
 ) {
     /** Declared categories plus any a source already carries, sorted. */
     val allCategories: List<String>
@@ -140,6 +141,7 @@ data class FeedScreenSettings(
         put("wifiOnlyRefresh", wifiOnlyRefresh)
         put("cleanupReadDays", cleanupReadDays.coerceIn(0, 365))
         put("whatsNewSeen", whatsNewSeen)
+        put("adaptiveReader", adaptiveReader)
     }.toString()
 
     companion object {
@@ -245,6 +247,7 @@ data class FeedScreenSettings(
                 wifiOnlyRefresh = data.optBoolean("wifiOnlyRefresh", false),
                 cleanupReadDays = data.optInt("cleanupReadDays", 0).coerceIn(0, 365),
                 whatsNewSeen = data.optBoolean("whatsNewSeen", false),
+                adaptiveReader = data.optBoolean("adaptiveReader", true),
             )
         }.getOrDefault(FeedScreenSettings())
     }
