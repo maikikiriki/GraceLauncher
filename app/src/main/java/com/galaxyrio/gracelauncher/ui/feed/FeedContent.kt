@@ -154,11 +154,10 @@ private fun FeedContentInner(
         }
     }
     val index by produceState<Index?>(null, owner, enabled, editingLayout, settings.enabled,
-        settings.syncIntervalMinutes, settings.sources, settings.wifiOnlyRefresh, retry) {
-        if (!settings.enabled || editingLayout) return@produceState
-        if (value == null) context.cachedFeed()?.let { value = Index(it.articles, it.updated) }
-        if (!enabled) return@produceState
+        settings.syncIntervalMinutes, settings.sources, settings.wifiOnlyRefresh, settings.powerSave, retry) {
+        if (!settings.enabled || editingLayout || !enabled) return@produceState
         owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            if (value == null) context.cachedFeed()?.let { value = Index(it.articles, it.updated) }
             if (settings.sources.isEmpty()) {
                 if (value?.articles?.isNotEmpty() == true) context.refreshBuiltInFeed(emptyList())
                 value = Index(emptyList(), 0L)
@@ -168,6 +167,10 @@ private fun FeedContentInner(
             val stale = intervalMs > 0 && System.currentTimeMillis() - (value?.updated ?: 0L) >= intervalMs
             val firstLoad = !firstLoadDone.value && value?.articles.isNullOrEmpty()
             val manual = retry != handledRetry
+            if (!manual && settings.powerSave) {
+                if (value == null) value = Index(emptyList(), 0L)
+                return@repeatOnLifecycle
+            }
             if (!manual && !stale && !firstLoad) {
                 if (value?.articles == null) value = Index(emptyList(), 0L)
                 return@repeatOnLifecycle
@@ -925,7 +928,7 @@ internal fun rememberTranslated(
         mutableStateOf<TranslatedFeedText?>(null)
     }
     LaunchedEffect(article.id, article.title, article.summary,
-        settings.translateToSpanish, active, owner) {
+        settings.translateToSpanish, settings.powerSave, active, owner) {
         if (!active || !settings.translateToSpanish || settings.powerSave || article.sampleBody != null ||
             translated != null) return@LaunchedEffect
         owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
