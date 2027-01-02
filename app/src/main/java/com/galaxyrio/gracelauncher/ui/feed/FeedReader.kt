@@ -26,6 +26,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -167,9 +170,40 @@ internal fun ReaderPreview(article: FeedArticle, settings: FeedScreenSettings) {
     }
 }
 
+/** One in-memory reading session shared across window-size changes.
+ * Only small restoration flags enter saved instance state; article bodies,
+ * translations and images stay in memory or the existing local disk cache.
+ */
+internal class FeedReaderSession {
+    var content by mutableStateOf<ArticleContent?>(null)
+    var fullText by mutableStateOf<String?>(null)
+    var fullFailed by mutableStateOf(false)
+    var fullLoading by mutableStateOf(false)
+    var fullRequested by mutableIntStateOf(0)
+    var restoreFull by mutableStateOf(false)
+    var translatedBody by mutableStateOf<TranslatedFeedBody?>(null)
+    var translatedSource by mutableStateOf<String?>(null)
+    var showOriginal by mutableStateOf(false)
+
+    companion object {
+        val Saver: Saver<FeedReaderSession, Any> = listSaver(
+            save = { listOf(it.fullRequested, it.showOriginal, it.fullText != null || it.restoreFull) },
+            restore = { saved ->
+                FeedReaderSession().apply {
+                    fullRequested = saved[0] as Int
+                    showOriginal = saved[1] as Boolean
+                    restoreFull = saved[2] as Boolean
+                    if (restoreFull && fullRequested == 0) fullRequested = 1
+                }
+            },
+        )
+    }
+}
+
 @Composable
 internal fun ArticleDialog(article: FeedArticle, settings: FeedScreenSettings, origin: Rect,
-    onUpdateFeed: FeedUpdate = {}, readerScroll: LazyListState? = null, onClosed: () -> Unit) {
+    onUpdateFeed: FeedUpdate = {}, readerScroll: LazyListState? = null,
+    readerSession: FeedReaderSession? = null, onClosed: () -> Unit) {
     var closing by remember { mutableStateOf(false) }
     val progress = remember { Animatable(0f) }
     val colors = MaterialTheme.colorScheme
@@ -208,13 +242,14 @@ internal fun ArticleDialog(article: FeedArticle, settings: FeedScreenSettings, o
         }) {
             CompositionLocalProvider(LocalContentColor provides colors.onSurface) {
                 val scroll = readerScroll ?: rememberLazyListState()
+                val session = readerSession ?: rememberSaveable(article.id, saver = FeedReaderSession.Saver) { FeedReaderSession() }
                 val top = WindowInsets.captionBar.union(WindowInsets.displayCutout).asPaddingValues().calculateTopPadding()
                 Box(Modifier.fillMaxSize().graphicsLayer {
                     alpha = ((progress.value - .18f) / .82f).coerceIn(0f, 1f)
                     translationY = origin.top * (1f - progress.value)
                 }.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
                     contentAlignment = Alignment.TopCenter) {
-                    FeedReaderPane(article, settings, scroll, top, onUpdateFeed = onUpdateFeed,
+                    FeedReaderPane(article, settings, scroll, session, top, onUpdateFeed = onUpdateFeed,
                         onClosed = { closing = true })
                 }
             }
@@ -225,7 +260,7 @@ internal fun ArticleDialog(article: FeedArticle, settings: FeedScreenSettings, o
 /** Same reader in the compact dialog and the expanded two-pane desktop. */
 @Composable
 internal fun FeedReaderPane(article: FeedArticle, settings: FeedScreenSettings, scroll: LazyListState,
-    top: Dp, modifier: Modifier = Modifier, onUpdateFeed: FeedUpdate = {}, onClosed: () -> Unit) {
+    session: FeedReaderSession, top: Dp, modifier: Modifier = Modifier, onUpdateFeed: FeedUpdate = {}, onClosed: () -> Unit) {
     val visible by remember(scroll) { derivedStateOf { !scroll.canScrollBackward || !scroll.lastScrolledForward } }
     var readerBody by remember(article.id) { mutableStateOf("") }
     var showTags by remember(article.id) { mutableStateOf(false) }
@@ -233,7 +268,7 @@ internal fun FeedReaderPane(article: FeedArticle, settings: FeedScreenSettings, 
     Box(modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).testTag("feed_reader_pane")) {
         Column(Modifier.fillMaxSize()) {
             Box(Modifier.weight(1f).fillMaxWidth()) {
-                ArticleBody(article, settings, scroll, top + 80.dp, onUpdateFeed) { readerBody = it }
+                ArticleBody(article, settings, scroll, session, top + 80.dp, onUpdateFeed) { readerBody = it }
                 ReaderControls(visible, top, article, onClosed)
                 val progressFraction by remember(scroll) {
                     derivedStateOf {
@@ -331,36 +366,42 @@ private fun Context.shareArticle(article: FeedArticle) {
 
 @Composable
 private fun ArticleBody(article: FeedArticle, settings: FeedScreenSettings, scroll: LazyListState,
-    top: Dp, onUpdateFeed: FeedUpdate = {}, onBodyReady: (String) -> Unit = {}) {
+    session: FeedReaderSession, top: Dp, onUpdateFeed: FeedUpdate = {}, onBodyReady: (String) -> Unit = {}) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
     val failed = stringResource(R.string.feed_body_error)
     val empty = stringResource(R.string.feed_no_body)
-    val content by produceState(article.sampleBody?.let { ArticleContent(it) }, article.id) {
-        if (article.sampleBody == null) value = context.readArticle(article) ?: ArticleContent(failed)
+    LaunchedEffect(article.id, session) {
+        if (session.content == null) {
+            session.content = article.sampleBody?.let { ArticleContent(it) }
+                ?: context.readArticle(article)
+                ?: ArticleContent(article.summary.ifBlank { failed })
+        }
     }
+    val content = session.content
     // Full text extracted locally from the article page; feed text shows
     // until it arrives, and stays if extraction fails.
-    var fullText by remember(article.id) { mutableStateOf<String?>(null) }
-    var fullFailed by remember(article.id) { mutableStateOf(false) }
-    var fullLoading by remember(article.id) { mutableStateOf(false) }
-    var fullRequested by remember(article.id) { mutableIntStateOf(0) }
-    LaunchedEffect(article.id, article.link, fullRequested, content?.body, owner, settings.powerSave) {
+    val fullText = session.fullText
+    val fullFailed = session.fullFailed
+    val fullLoading = session.fullLoading
+    LaunchedEffect(article.id, article.link, session.fullRequested, content?.body, owner, settings.powerSave) {
         // On demand: auto-extract only when the feed body is a stub; with a
         // substantial body the reader waits for the user's tap (no network
         // burst for every article opened).
         val stub = content != null && (content?.body?.length ?: 0) < 600
         owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             if (article.sampleBody == null && article.link.isNotBlank() &&
-                (fullRequested > 0 || (stub && !settings.powerSave)) && fullText == null && !fullFailed) {
-                fullLoading = true
+                (session.fullRequested > 0 || (stub && !settings.powerSave)) &&
+                session.fullText == null && !session.fullFailed) {
+                session.fullLoading = true
                 try {
-                    fullText = withTimeoutOrNull(22_000L) { context.fullArticleText(article) }
-                    fullFailed = fullText == null
+                    session.fullText = withTimeoutOrNull(22_000L) { context.fullArticleText(article) }
+                    session.fullFailed = session.fullText == null
+                    session.restoreFull = false
                 } finally {
-                    fullLoading = false
+                    session.fullLoading = false
                 }
-            }
+            } else if (article.link.isBlank()) session.restoreFull = false
         }
     }
     val feedBody = content?.body?.ifBlank { empty }
@@ -368,14 +409,20 @@ private fun ArticleBody(article: FeedArticle, settings: FeedScreenSettings, scro
     LaunchedEffect(body) { body?.let(onBodyReady) }
     // Whole-article translation to Spanish, automatic on open (on device),
     // with a small toggle back to the original. Power-save disables it.
-    var translatedBody by remember(article.id) { mutableStateOf<TranslatedFeedBody?>(null) }
-    var showOriginal by remember(article.id) { mutableStateOf(false) }
-    LaunchedEffect(body, settings.translateToSpanish, settings.powerSave, owner) {
-        translatedBody = null
-        if (!body.isNullOrBlank() && settings.translateToSpanish &&
-            !settings.powerSave && article.sampleBody == null) {
+    val showOriginal = session.showOriginal
+    val translationEnabled = settings.translateToSpanish && !settings.powerSave && article.sampleBody == null
+    val translatedBody = session.translatedBody.takeIf { translationEnabled && session.translatedSource == body }
+    LaunchedEffect(body, translationEnabled, owner) {
+        if (session.translatedSource != body || !translationEnabled) {
+            session.translatedBody = null
+            session.translatedSource = null
+        }
+        if (!body.isNullOrBlank() && translationEnabled && session.translatedSource != body) {
             owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-                if (translatedBody == null) translatedBody = FeedTranslator.translateBody(context, body)
+                if (session.translatedSource != body) {
+                    session.translatedBody = FeedTranslator.translateBody(context, body)
+                    session.translatedSource = body
+                }
             }
         }
     }
@@ -394,7 +441,7 @@ private fun ArticleBody(article: FeedArticle, settings: FeedScreenSettings, scro
     val bottom = WindowInsets.safeDrawing.asPaddingValues().calculateBottomPadding()
     // Do not measure a one-row placeholder against the retained list state:
     // that would clamp a restored paragraph index to zero during reload.
-    if (body == null) {
+    if (body == null || session.restoreFull) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             CircularProgressIndicator()
         }
@@ -432,7 +479,7 @@ private fun ArticleBody(article: FeedArticle, settings: FeedScreenSettings, scro
                     }
                 }
                 if (article.sampleBody == null && article.link.isNotBlank() && fullText == null && !fullLoading) {
-                    TextButton(onClick = { fullFailed = false; fullRequested++ }) {
+                    TextButton(onClick = { session.fullFailed = false; session.fullRequested++ }) {
                         Text(stringResource(R.string.feed_request_full_text))
                     }
                 }
@@ -451,7 +498,7 @@ private fun ArticleBody(article: FeedArticle, settings: FeedScreenSettings, scro
                     Text("$readingMinutes min", style = caption, color = metadata)
                     if (translatedBody != null) FilterChip(
                         selected = !showOriginal,
-                        onClick = { showOriginal = !showOriginal },
+                        onClick = { session.showOriginal = !showOriginal },
                         label = { Text(stringResource(
                             if (showOriginal) R.string.feed_show_translated
                             else R.string.feed_show_original)) },
