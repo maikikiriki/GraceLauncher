@@ -1130,6 +1130,9 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                 _uiState.update { it.copy(weather = WeatherState()) }
             return
         }
+        // External provider events can arrive while another app is open.
+        // Refresh on resume instead of starting I/O in the background.
+        if (!foreground) return
         val connection = state.settings.weatherConnection
         val gadgetbridge = connection.mode == WeatherConnectionMode.Gadgetbridge
         val locationId = if (gadgetbridge) connection.gadgetbridgeLocationId else state.settings.weatherLocationId
@@ -1187,7 +1190,12 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     fun setCalendarForeground(active: Boolean) {
         foreground = active
+        if (!active && weatherLoadJob?.isActive == true) {
+            weatherLoadJob?.cancel()
+            lastWeatherRequest = null
+        }
         if (active && catalogDirty) refreshOnResume()
+        else if (active) refreshWeather(force = false)
         if (calendarForeground == active) return
         calendarForeground = active
         updateCalendarRefreshPolicy()
