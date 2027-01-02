@@ -71,6 +71,11 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
+// Library identity is shared across syndicated copies, but lazy-list keys
+// must identify the individual row even when duplicate filtering is disabled.
+private fun articleRowKey(article: FeedArticle): String =
+    "article:${article.id}:${article.libraryKey()}"
+
 private data class Index(val articles: List<FeedArticle>?, val updated: Long, val failed: Boolean = false,
     val failures: List<FeedSourceFailure> = emptyList(), val totalSources: Int = 0,
     val corrections: List<Pair<String, String>> = emptyList())
@@ -319,16 +324,37 @@ private fun FeedContentInner(
             }
         }
     }
+    val groups = remember(visibleArticles, settings.groupBy, zone) {
+        when (settings.groupBy) {
+            "feed" -> visibleArticles.groupBy { it.source }.entries.map { it.key to it.value }
+            "date" -> visibleArticles.groupBy { article ->
+                article.published.takeIf { it > 0 }?.let {
+                    Instant.ofEpochMilli(it).atZone(zone).toLocalDate().toString()
+                }
+            }.entries.map { it.key to it.value }
+            else -> listOf(null to visibleArticles)
+        }
+    }
+    val orderedArticles = remember(groups) { groups.flatMap { it.second } }
+    val articlePositions = remember(orderedArticles) {
+        orderedArticles.mapIndexed { index, article -> articleRowKey(article) to index }.toMap()
+    }
+    val currentLibrary by rememberUpdatedState(library)
     val listState = rememberLazyListState()
-    // Mark read while scrolling: everything above the first visible article.
-    LaunchedEffect(settings.markReadOnScroll, visibleArticles.map { it.libraryKey() }, section) {
-        if (!settings.markReadOnScroll || section != FeedSection.News) return@LaunchedEffect
-        snapshotFlow { listState.firstVisibleItemIndex }.collect { first ->
-            val articleItems = visibleArticles
-            val passed = articleItems.take((first - 2).coerceAtLeast(0))
-                .filter { !settings.library.stateOf(it).read }
-            if (passed.isNotEmpty()) onUpdateFeed {
-                copy(library = library.withStates(passed) { it.copy(read = true) })
+    // Group headings, error notices and filtered articles are not article rows.
+    LaunchedEffect(enabled, owner, settings.markReadOnScroll, articlePositions, section) {
+        if (!enabled || !settings.markReadOnScroll || section != FeedSection.News) return@LaunchedEffect
+        owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            snapshotFlow {
+                if (!listState.isScrollInProgress) null else listState.layoutInfo.visibleItemsInfo
+                    .firstNotNullOfOrNull { item -> articlePositions[item.key.toString()] }
+            }.collect { first ->
+                if (first != null) {
+                    val passed = orderedArticles.take(first).filter { !currentLibrary.stateOf(it).read }
+                    if (passed.isNotEmpty()) onUpdateFeed {
+                        copy(library = library.withStates(passed) { it.copy(read = true) })
+                    }
+                }
             }
         }
     }
@@ -542,15 +568,6 @@ private fun FeedContentInner(
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.error)
                                 }
-                            val groups: List<Pair<String?, List<FeedArticle>>> = when (settings.groupBy) {
-                                "feed" -> visibleArticles.groupBy { it.source }
-                                    .entries.map { it.key to it.value }
-                                "date" -> visibleArticles.groupBy { article ->
-                                    article.published.takeIf { it > 0 }?.let {
-                                        Instant.ofEpochMilli(it).atZone(zone).toLocalDate().toString() }
-                                }.entries.map { it.key to it.value }
-                                else -> listOf(null to visibleArticles)
-                            }
                             groups.forEach { (groupKey, articles) ->
                                 if (groupKey != null) item(key = "group:$groupKey") {
                                     if (settings.groupBy == "date") {
@@ -563,19 +580,19 @@ private fun FeedContentInner(
                                         modifier = Modifier.padding(top = 10.dp, bottom = 2.dp)
                                             .semantics { heading() })
                                 }
-                                itemsIndexed(articles, key = { _, article -> article.libraryKey() }) { _, article ->
+                                itemsIndexed(articles, key = { _, article -> articleRowKey(article) }) { _, article ->
                                     val state = library.stateOf(article)
-                                    val position = visibleArticles.indexOf(article)
+                                    val position = orderedArticles.indexOf(article)
                                     SwipeableArticle(article, state, enabled,
                                         onChange = { change ->
                                             changeArticle(article, null, change) },
                                         onMarkAbove = {
                                             changeLibrary(null) { lib -> lib.withStates(
-                                                visibleArticles.take(position)) {
+                                                orderedArticles.take(position)) {
                                                 it.copy(read = true) } } },
                                         onMarkBelow = {
                                             changeLibrary(null) { lib -> lib.withStates(
-                                                visibleArticles.drop(position + 1)) {
+                                                orderedArticles.drop(position + 1)) {
                                                 it.copy(read = true) } } }) { onLongPress ->
                                         when (settings.viewMode) {
                                             "magazine" -> FeedMagazineCard(article, settings, state,
@@ -588,11 +605,11 @@ private fun FeedContentInner(
                                                     onChange = { change -> changeArticle(article, null, change) },
                                                     onMarkAbove = {
                                                         changeLibrary(null) { lib -> lib.withStates(
-                                                            visibleArticles.take(position)) {
+                                                            orderedArticles.take(position)) {
                                                             it.copy(read = true) } } },
                                                     onMarkBelow = {
                                                         changeLibrary(null) { lib -> lib.withStates(
-                                                            visibleArticles.drop(position + 1)) {
+                                                            orderedArticles.drop(position + 1)) {
                                                             it.copy(read = true) } } }) }, onLongPress = onLongPress)
                                             "card" -> FeedCard(article, settings, enabled,
                                                 state = state, onOpen = {
@@ -610,11 +627,11 @@ private fun FeedContentInner(
                                                     onChange = { change -> changeArticle(article, null, change) },
                                                     onMarkAbove = {
                                                         changeLibrary(null) { lib -> lib.withStates(
-                                                            visibleArticles.take(position)) {
+                                                            orderedArticles.take(position)) {
                                                             it.copy(read = true) } } },
                                                     onMarkBelow = {
                                                         changeLibrary(null) { lib -> lib.withStates(
-                                                            visibleArticles.drop(position + 1)) {
+                                                            orderedArticles.drop(position + 1)) {
                                                             it.copy(read = true) } } }) }, onLongPress = onLongPress)
                                         }
                                     }
