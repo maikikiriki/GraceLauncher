@@ -104,4 +104,15 @@
     <string name="vista_models_delete">Eliminar</string>
     <string name="vista_models_download">Descargar</string>
     <string name="vista_models_delete_confirm">¿Eliminar el modelo descargado de %1$s?</string>
+    <string name="vista_podcast_title">Podcast</string>
+    <string name="vista_podcast_hint">Reproducción solo mientras esté abierto este reproductor. Al pausar o salir se libera la conexión de audio.</string>
+    <string name="vista_podcast_error">No se pudo reproducir el audio u obtener el control de sonido</string>
+    <string name="vista_podcast_play">Reproducir</string>
+    <string name="vista_podcast_pause">Pausar</string>
+    <string name="vista_podcast_stop">Detener</string>
+    <string name="vista_comparison_explanation">Fragmentos locales de los resúmenes disponibles, no respuestas verificadas. No se envían artículos a una IA.</string>
+    <string name="vista_comparison_summary">Comparar resúmenes</string>
+    <string name="vista_comparison_question">Pregunta sobre estos artículos</string>
+    <string name="vista_comparison_find">Buscar fragmentos relevantes</string>
+    <string name="vista_comparison_no_evidence">No hay fragmentos coincidentes en los resúmenes disponibles.</string>
 </resources>
