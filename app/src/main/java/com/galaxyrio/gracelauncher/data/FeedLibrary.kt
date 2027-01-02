@@ -47,18 +47,20 @@ data class SavedFeedArticle(
     val link: String,
     val imageUrl: String = "",
     val iconUrl: String = "",
+    val sourceUrl: String = "",
+    val articleId: Long? = null,
 ) {
     fun toArticle(): FeedArticle = FeedArticle(
-        id = key.hashCode().toLong(), source = source, title = title, summary = summary,
+        id = articleId ?: key.removePrefix("id:").toLongOrNull() ?: key.hashCode().toLong(), source = source, title = title, summary = summary,
         published = published, link = link, icon = iconUrl.isNotEmpty(),
-        image = imageUrl.isNotEmpty(), imageUrl = imageUrl, iconUrl = iconUrl,
+        image = imageUrl.isNotEmpty(), imageUrl = imageUrl, iconUrl = iconUrl, sourceUrl = sourceUrl,
     )
 }
 
 internal fun FeedArticle.snapshot(): SavedFeedArticle = SavedFeedArticle(
     key = libraryKey(), source = source.take(256), title = title.take(1024),
     summary = summary.take(1024), published = published, link = link.take(2048),
-    imageUrl = imageUrl.take(2048), iconUrl = iconUrl.take(2048),
+    imageUrl = imageUrl.take(2048), iconUrl = iconUrl.take(2048), sourceUrl = sourceUrl.take(4096), articleId = id,
 )
 
 enum class FeedRuleAction { Tag, MarkRead, Star, Hide, Notify }
@@ -110,14 +112,9 @@ data class FeedLibraryState(
         val keepSnapshot = next.readLater || next.starred || next.savedPage ||
             next.tags.isNotEmpty() || next.annotations.isNotEmpty() ||
             next.highlights.isNotEmpty() || next.readAt > 0L
-        return copy(
-            states = (states + (key to next)).entries
-                .filterNot { it.value.isDefault }.takeLast(MaxStates)
-                .associate { it.key to it.value },
-            saved = if (keepSnapshot) (saved + (key to article.snapshot())).entries
-                .toList().takeLast(MaxSaved).associate { it.key to it.value }
-                else saved - key,
-        )
+        val updatedStates = (states - key) + (key to next)
+        val updatedSaved = if (keepSnapshot) (saved - key) + (key to article.snapshot()) else saved - key
+        return copy(states = updatedStates, saved = updatedSaved).normalized()
     }
 
     fun withStates(articles: List<FeedArticle>, change: (FeedArticleState) -> FeedArticleState): FeedLibraryState =
@@ -126,10 +123,23 @@ data class FeedLibraryState(
     val allTags: List<String>
         get() = states.values.flatMap { it.tags }.distinct().sorted()
 
+    private fun protected(key: String): Boolean = states[key]?.let {
+        it.readLater || it.starred || it.savedPage || it.tags.isNotEmpty() ||
+            it.annotations.isNotEmpty() || it.highlights.isNotEmpty()
+    } == true
+
+    private fun <T> retain(entries: Map<String, T>, limit: Int): Map<String, T> {
+        val pinned = entries.filterKeys(::protected)
+        val ordinary = entries.filterKeys { !protected(it) }.entries.toList()
+            .takeLast((limit - pinned.size).coerceAtLeast(0))
+        // Explicit user saves are not silently evicted by ordinary reading history.
+        return (ordinary + pinned.entries).associate { it.key to it.value }
+    }
+
     fun normalized(): FeedLibraryState = copy(
-        states = states.entries.filterNot { it.value.isDefault }.takeLast(MaxStates)
-            .associate { it.key.take(2048) to it.value.normalized() },
-        saved = saved.entries.toList().takeLast(MaxSaved).associate { it.key.take(2048) to it.value },
+        states = retain(states.filterValues { !it.isDefault }, MaxStates)
+            .mapValues { it.value.normalized() },
+        saved = retain(saved.filterKeys { it in states }, MaxSaved),
         rules = rules.take(MaxRules).map { it.copy(
             pattern = it.pattern.take(120), sourcePattern = it.sourcePattern.take(120),
             tag = it.tag.trim().take(40)) },
@@ -147,6 +157,7 @@ data class FeedLibraryState(
                 put("key", item.key); put("source", item.source); put("title", item.title)
                 put("summary", item.summary); put("published", item.published)
                 put("link", item.link); put("imageUrl", item.imageUrl); put("iconUrl", item.iconUrl)
+                put("sourceUrl", item.sourceUrl); item.articleId?.let { put("articleId", it) }
             }) }
         })
         put("rules", JSONArray().apply {
@@ -182,7 +193,7 @@ data class FeedLibraryState(
                 }
                 val savedArray = data.optJSONArray("saved")
                 val saved = buildMap {
-                    if (savedArray != null) for (i in 0 until minOf(savedArray.length(), MaxSaved)) {
+                    if (savedArray != null) for (i in 0 until savedArray.length()) {
                         val item = savedArray.optJSONObject(i) ?: continue
                         val key = item.optString("key").take(2048)
                         if (key.isEmpty()) continue
@@ -194,6 +205,8 @@ data class FeedLibraryState(
                             link = item.optString("link").take(2048),
                             imageUrl = item.optString("imageUrl").take(2048),
                             iconUrl = item.optString("iconUrl").take(2048),
+                            sourceUrl = item.optString("sourceUrl").take(4096),
+                            articleId = if (item.has("articleId")) item.optLong("articleId") else null,
                         ))
                     }
                 }
