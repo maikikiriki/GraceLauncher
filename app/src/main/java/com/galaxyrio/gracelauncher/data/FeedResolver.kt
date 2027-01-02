@@ -96,14 +96,15 @@ private fun tryCandidate(url: String, sourceName: String, deadlineMs: Long = 45_
  */
 internal fun resolveFeedUrl(raw: String, sourceName: String = "",
     xInstances: List<String> = DefaultXInstances,
-    shouldContinue: () -> Boolean = { true }): FeedResolution {
+    shouldContinue: () -> Boolean = { true }, deadlineMs: Long = 45_000): FeedResolution {
     val normalized = normalizeFeedInput(raw) ?: return FeedResolution.NotFound
-    val deadline = System.currentTimeMillis() + 45_000
+    if (deadlineMs <= 0L) return FeedResolution.NotFound
+    val deadline = monotonicFeedMillis() + deadlineMs
     // Social/video profiles first: YouTube official RSS, Reddit, Mastodon,
     // Bluesky, GitHub, and X through the configured public instances.
     for (candidate in socialFeedCandidates(normalized, xInstances)) {
-        if (!shouldContinue() || System.currentTimeMillis() > deadline) break
-        tryCandidate(candidate, sourceName, deadline - System.currentTimeMillis())?.let { found ->
+        if (!shouldContinue() || monotonicFeedMillis() >= deadline) break
+        tryCandidate(candidate, sourceName, deadline - monotonicFeedMillis())?.let { found ->
             return FeedResolution.Found(found.url, found.title, found.rows, corrected = true)
         }
     }
@@ -111,26 +112,26 @@ internal fun resolveFeedUrl(raw: String, sourceName: String = "",
     if (isYouTubeHandleUrl(normalized) && shouldContinue()) {
         val page = downloadBytesResult(normalized, "text/html,application/xhtml+xml",
             maxBytes = 1536 * 1024, connectMs = 5_000, readMs = 8_000,
-            deadlineMs = deadline - System.currentTimeMillis())
+            deadlineMs = deadline - monotonicFeedMillis())
         val channelId = page.bytes?.let {
             youtubeChannelIdFromHtml(String(it, Charsets.UTF_8)) }
         if (channelId != null) {
             tryCandidate("https://www.youtube.com/feeds/videos.xml?channel_id=$channelId",
-                sourceName, deadline - System.currentTimeMillis())?.let { found ->
+                sourceName, deadline - monotonicFeedMillis())?.let { found ->
                 return FeedResolution.Found(found.url, found.title, found.rows, corrected = true)
             }
         }
     }
     if (!shouldContinue()) return FeedResolution.NotFound
-    tryCandidate(normalized, sourceName, deadline - System.currentTimeMillis())?.let { candidate ->
+    tryCandidate(normalized, sourceName, deadline - monotonicFeedMillis())?.let { candidate ->
         return FeedResolution.Found(candidate.url, candidate.title, candidate.rows,
             corrected = candidate.url != normalized)
     }
-    if (!shouldContinue() || System.currentTimeMillis() > deadline) return FeedResolution.NotFound
+    if (!shouldContinue() || monotonicFeedMillis() >= deadline) return FeedResolution.NotFound
     // Not a feed itself: read the page (bounded) for declared feeds.
     val page = downloadBytesResult(normalized, "text/html,application/xhtml+xml",
         maxBytes = 1024 * 1024, connectMs = 5_000, readMs = 8_000,
-        deadlineMs = deadline - System.currentTimeMillis())
+        deadlineMs = deadline - monotonicFeedMillis())
     val pageUrl = page.finalUrl.ifBlank { normalized }
     val declared = page.bytes?.let {
         declaredFeedLinks(String(it, Charsets.UTF_8), pageUrl)
@@ -139,8 +140,8 @@ internal fun resolveFeedUrl(raw: String, sourceName: String = "",
     for (url in (declared + commonFeedPaths(pageUrl)).distinct().take(16)) {
         // Cancellation is honoured between candidates; one in-flight
         // download is bounded by its own timeouts/deadline.
-        if (!shouldContinue() || System.currentTimeMillis() > deadline) break
-        tryCandidate(url, sourceName, deadline - System.currentTimeMillis())?.let { valid.add(it) }
+        if (!shouldContinue() || monotonicFeedMillis() >= deadline) break
+        tryCandidate(url, sourceName, deadline - monotonicFeedMillis())?.let { valid.add(it) }
         // A declared feed that validates is the site's own answer; stop there.
         if (valid.isNotEmpty() && url in declared) break
         if (valid.size >= 3) break
