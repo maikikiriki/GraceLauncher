@@ -3,6 +3,7 @@ package com.galaxyrio.gracelauncher
 import com.galaxyrio.gracelauncher.data.ThemeMode
 import com.galaxyrio.gracelauncher.platform.shizuku.ShizukuAppAction
 import com.galaxyrio.gracelauncher.platform.voice.VoiceAction
+import com.galaxyrio.gracelauncher.platform.voice.VoiceAiClient
 import com.galaxyrio.gracelauncher.platform.voice.parseLocalVoiceCommand
 import com.galaxyrio.gracelauncher.platform.voice.parseVoiceActionJson
 import com.galaxyrio.gracelauncher.platform.voice.VoiceProviders
@@ -10,6 +11,7 @@ import com.galaxyrio.gracelauncher.platform.voice.bestVoiceAlternative
 import com.galaxyrio.gracelauncher.platform.voice.voiceProviderForBaseUrl
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.Test
 
 class VoiceActionsTest {
@@ -91,6 +93,19 @@ class VoiceActionsTest {
             assertEquals(provider, voiceProviderForBaseUrl(provider.baseUrl + "/"))
         }
         assertEquals(null, voiceProviderForBaseUrl("https://example.com/v1"))
+    }
+
+    @Test fun aiEndpointRejectsPublicCleartextAndMalformedUrls() {
+        listOf("https://api.openai.com/v1", "http://192.168.2.10:8080/v1",
+            "http://10.0.0.1/v1", "http://172.16.0.1/v1", "http://172.31.0.1/v1",
+            "http://localhost:8080", "http://127.0.0.1:8080", "http://[::1]:8080")
+            .forEach { assertTrue(it, VoiceAiClient.isAllowedBaseUrl(it)) }
+        listOf("http://10.example.com", "http://192.168.example.com",
+            "http://172.15.0.1", "http://172.32.0.1", "http://8.8.8.8",
+            "http://10.0.0.999", "http://10.00.0.1", "https://user@example.com",
+            "https://example.com/v1?key=x", "https://example.com/#fragment",
+            "https://example.com:99999", "file:///tmp/test", "https:///v1")
+            .forEach { assertFalse(it, VoiceAiClient.isAllowedBaseUrl(it)) }
     }
 
     @Test fun destructiveActionsNeedConfirmation() {
