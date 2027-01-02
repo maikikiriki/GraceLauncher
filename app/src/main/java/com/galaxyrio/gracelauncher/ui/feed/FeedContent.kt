@@ -11,6 +11,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -48,6 +49,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -57,6 +59,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -412,6 +415,12 @@ private fun FeedContentInner(
     val direction = LocalLayoutDirection.current
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
+    LaunchedEffect(readerKey) {
+        if (readerKey != null) {
+            keyboard?.hide()
+            focusManager.clearFocus()
+        }
+    }
     // The keyboard belongs to the search field only: leaving the page or
     // opening a panel closes it and drops focus, so it never stays stuck.
     LaunchedEffect(enabled, section, drawerOpen) {
@@ -437,10 +446,13 @@ private fun FeedContentInner(
     var showManage by remember { mutableStateOf(false) }
     var addingSource by remember { mutableStateOf(false) }
     BoxWithConstraints(modifier.background(MaterialTheme.colorScheme.surface)) {
-      val split = settings.adaptiveReader && !editingLayout &&
+      val readingSection = section in setOf(FeedSection.News, FeedSection.Later, FeedSection.History, FeedSection.Saved) ||
+          (section == FeedSection.Tags && selectedTag != null)
+      val split = readingSection && settings.adaptiveReader && !editingLayout &&
           useAdaptiveFeedReader(maxWidth.value - contentPadding.calculateStartPadding(direction).value -
               contentPadding.calculateEndPadding(direction).value, LocalDensity.current.fontScale)
-      BackHandler(enabled = enabled && split && readerArticle != null && !drawerOpen && !searchOpen) {
+      BackHandler(enabled = enabled && split && readerArticle != null && !drawerOpen && !searchOpen &&
+          !showManage && !showCategories && !addingSource) {
           closeReader()
       }
       Row(Modifier.fillMaxSize()) {
@@ -650,6 +662,7 @@ private fun FeedContentInner(
                                     val state = library.stateOf(article)
                                     val position = orderedArticles.indexOf(article)
                                     SwipeableArticle(article, state, enabled,
+                                        selectedReader = split && articleRowKey(article) == readerKey,
                                         onChange = { change ->
                                             changeArticle(article, null, change) },
                                         onMarkAbove = {
@@ -815,7 +828,7 @@ private fun FeedContentInner(
            }
        }
       }
-      if (!split && enabled && readerArticle != null) {
+      if (readingSection && !split && enabled && readerArticle != null && !drawerOpen && !showManage && !showCategories && !addingSource) {
           key(readerKey) {
               ArticleDialog(readerArticle, settings, readerOrigin, onUpdateFeed,
                   readerScroll = readerScroll, readerSession = readerSession, onClosed = ::closeReader)
@@ -925,23 +938,29 @@ private fun FeedEmptyCard(message: String, failures: List<FeedSourceFailure> = e
 private fun SwipeableArticle(article: FeedArticle, state: FeedArticleState, enabled: Boolean,
     onChange: ((FeedArticleState) -> FeedArticleState) -> Unit,
     onMarkAbove: () -> Unit, onMarkBelow: () -> Unit,
+    selectedReader: Boolean = false,
     content: @Composable (onLongPress: () -> Unit) -> Unit) {
     val context = LocalContext.current
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val menuDirection = if (rtl) SwipeToDismissBoxValue.EndToStart else SwipeToDismissBoxValue.StartToEnd
     var menuOpen by remember(article.id) { mutableStateOf(false) }
     val dismissState = rememberSwipeToDismissBoxState(
         positionalThreshold = { total -> total * 0.35f },
         confirmValueChange = { value ->
-            if (value == SwipeToDismissBoxValue.StartToEnd) menuOpen = true
+            if (value == menuDirection) menuOpen = true
             false // snap back; the article stays in the list
         })
-    Box {
+    val selectedModifier = if (selectedReader) Modifier
+        .border(1.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(18.dp))
+        .semantics { selected = true } else Modifier
+    Box(selectedModifier) {
         SwipeToDismissBox(state = dismissState,
-            enableDismissFromStartToEnd = enabled, enableDismissFromEndToStart = false,
+            enableDismissFromStartToEnd = enabled && !rtl, enableDismissFromEndToStart = enabled && rtl,
             backgroundContent = {
                 Box(Modifier.fillMaxSize().clip(RoundedCornerShape(18.dp))
                     .background(MaterialTheme.colorScheme.secondaryContainer)
                     .padding(horizontal = 20.dp),
-                    contentAlignment = Alignment.CenterStart) {
+                    contentAlignment = if (rtl) Alignment.CenterEnd else Alignment.CenterStart) {
                     Text(stringResource(R.string.feed_article_options),
                         style = MaterialTheme.typography.labelLarge)
                 }
