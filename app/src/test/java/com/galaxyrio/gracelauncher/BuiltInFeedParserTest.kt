@@ -25,6 +25,23 @@ class BuiltInFeedParserTest {
         assertTrue(rows[0].article.id > 0)
     }
 
+    @Test fun extractsOnlyHttpsAudioEnclosures() {
+        val rss = """<rss><channel>
+            <item><title>Episode</title><guid>ep1</guid><enclosure url="/episode.mp3" type="audio/mpeg"/></item>
+            <item><title>Image</title><enclosure url="/image.jpg" type="image/jpeg"/></item>
+            <item><title>Cleartext</title><enclosure url="http://example.com/audio.mp3" type="audio/mpeg"/></item>
+            <item><title>Credentials</title><enclosure url="https://user:pass@example.com/secret.mp3" type="audio/mpeg"/></item>
+            </channel></rss>"""
+        val rows = FeedParser.parseFeed(rss.toByteArray(), source)
+        assertEquals("https://example.com/episode.mp3", rows[0].article.audioUrl)
+        assertTrue(rows.drop(1).all { it.article.audioUrl.isEmpty() })
+        val atom = """<feed xmlns="http://www.w3.org/2005/Atom"><entry>
+            <title>Audio</title><id>ep2</id><link rel="enclosure" href="/episode.m4a" type="audio/mp4"/>
+            </entry></feed>"""
+        assertEquals("https://example.com/episode.m4a",
+            FeedParser.parseFeed(atom.toByteArray(), source).single().article.audioUrl)
+    }
+
     @Test fun parsesAtom() {
         val xml = """<?xml version="1.0"?><feed xmlns="http://www.w3.org/2005/Atom"><title>Example</title>
             <entry><title>Atom post</title><link rel="alternate" href="https://example.com/b"/>
