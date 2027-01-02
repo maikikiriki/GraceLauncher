@@ -8,6 +8,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import android.util.LruCache
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -22,6 +23,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.runInterruptible
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URI
@@ -274,8 +276,10 @@ private object FeedImageMemory {
         override fun sizeOf(key: String, value: ImageBitmap): Int =
             (value.width.toLong() * value.height * 4 / 1024).toInt().coerceAtLeast(1)
     }
-    val inFlight = mutableMapOf<String, Deferred<ImageBitmap?>>()
+    data class Flight(val task: Deferred<ImageBitmap?>, var consumers: Int = 0)
+    val inFlight = mutableMapOf<String, Flight>()
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    val gate = Semaphore(2)
 }
 
 /**
@@ -292,22 +296,31 @@ internal suspend fun Context.readFeedImage(
     val key = java.security.MessageDigest.getInstance("SHA-256")
         .digest(url.toByteArray(Charsets.UTF_8))
         .joinToString("") { "%02x".format(it) }
-    val cacheKey = "$key|$limit"
+    val cacheKey = "$key|$limit|$icon"
     FeedImageMemory.bitmaps.get(cacheKey)?.let { return it }
     val app = applicationContext
-    val deferred = synchronized(FeedImageMemory.inFlight) {
-        FeedImageMemory.inFlight[cacheKey] ?: FeedImageMemory.scope.async {
-            loadFeedImage(app, url, key, icon, limit)?.also {
-                FeedImageMemory.bitmaps.put(cacheKey, it)
-            }
-        }.also { FeedImageMemory.inFlight[cacheKey] = it }
+    val flight = synchronized(FeedImageMemory.inFlight) {
+        FeedImageMemory.inFlight.getOrPut(cacheKey) {
+            FeedImageMemory.Flight(FeedImageMemory.scope.async(start = CoroutineStart.LAZY) {
+                FeedImageMemory.gate.withPermit {
+                    val bitmap = runInterruptible {
+                        loadFeedImage(app, url, key, icon, limit)
+                    }
+                    currentCoroutineContext().ensureActive()
+                    bitmap?.also { FeedImageMemory.bitmaps.put(cacheKey, it) }
+                }
+            })
+        }.also { it.consumers++ }
     }
     return try {
-        deferred.await()
+        flight.task.await()
     } finally {
         synchronized(FeedImageMemory.inFlight) {
-            if (FeedImageMemory.inFlight[cacheKey] === deferred)
+            flight.consumers--
+            if (flight.consumers == 0 && FeedImageMemory.inFlight[cacheKey] === flight) {
                 FeedImageMemory.inFlight.remove(cacheKey)
+                flight.task.cancel()
+            }
         }
     }
 }
@@ -321,8 +334,10 @@ private fun loadFeedImage(
     val bytes = when {
         file.isFile && file.length() > 0 -> runCatching { file.readBytes() }.getOrNull()
         failed.isFile && System.currentTimeMillis() - failed.lastModified() < 24 * 60 * 60_000L -> null
-        else -> downloadBytes(url, "image/*", if (icon) 512 * 1024 else 2 * 1024 * 1024)
+        else -> downloadBytes(url, "image/*", if (icon) 512 * 1024 else 2 * 1024 * 1024,
+            connectMs = 5_000, readMs = 5_000, deadlineMs = 15_000)
             .also { downloaded ->
+                if (Thread.currentThread().isInterrupted) return null
                 if (downloaded == null) runCatching { failed.writeText("") }
                 else runCatching {
                     file.writeBytes(downloaded); failed.delete()
