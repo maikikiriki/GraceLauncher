@@ -10,6 +10,23 @@ class FeedAdvancedTest {
         FeedArticle(id, source, title, summary, id, link, false, false,
             sourceUrl = "https://example.com/feed")
 
+    @Test fun evidenceIsSourceLabelledAndDoesNotInventAnswers() {
+        val a = article(1, "Pantalla", summary = "La batería dura ocho horas. La pantalla mide siete pulgadas.")
+        val b = article(2, "Audio", summary = "El altavoz reproduce sonido estéreo.")
+        val items = listOf(a, b)
+        assertEquals(listOf(a, b), compareFeedSnippets(items).map { it.article })
+        val evidence = questionFeedSnippets(items, "¿Qué batería?")
+        assertEquals(listOf(a), evidence.map { it.article })
+        assertTrue(a.summary.contains(evidence.single().excerpt))
+        assertTrue(questionFeedSnippets(items, "¿Qué temperatura?").isEmpty())
+    }
+
+    @Test fun episodeUrlSurvivesSavedSnapshot() {
+        val episode = article(3, "Podcast", link = "").copy(audioUrl = "https://example.com/ep.mp3")
+        val library = FeedLibraryState().withState(episode) { it.copy(starred = true) }
+        assertEquals(episode.audioUrl, library.saved.getValue(episode.libraryKey()).toArticle().audioUrl)
+    }
+
     @Test fun advancedSearchSupportsPhrasesExclusionsAndAccentInsensitiveFields() {
         val a = article(1, "Innovación Android", summary = "Nueva pantalla")
         val b = article(2, "Innovación Android", summary = "Rumor de pantalla")
