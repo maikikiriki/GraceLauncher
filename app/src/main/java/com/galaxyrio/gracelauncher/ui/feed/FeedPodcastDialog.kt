@@ -1,6 +1,10 @@
 package com.galaxyrio.gracelauncher.ui.feed
 
 import android.content.Context
+import android.content.BroadcastReceiver
+import android.content.Intent
+import android.content.IntentFilter
+import androidx.core.content.ContextCompat
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
@@ -66,7 +70,7 @@ internal fun FeedPodcastDialog(article: FeedArticle, onClose: () -> Unit) {
             .setOnAudioFocusChangeListener({ change ->
                 if (session == generation && change < 0) release()
             }, main).build()
-        if (audio.requestAudioFocus(request) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
+        if (runCatching { audio.requestAudioFocus(request) }.getOrNull() != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
             failed = true
             return
         }
@@ -112,6 +116,20 @@ internal fun FeedPodcastDialog(article: FeedArticle, onClose: () -> Unit) {
             owner.lifecycle.removeObserver(observer)
             release()
         }
+    }
+    val active = playing || preparing
+    DisposableEffect(context, active) {
+        val receiver = if (active) object : BroadcastReceiver() {
+            override fun onReceive(context: Context?, intent: Intent?) {
+                if (intent?.action == AudioManager.ACTION_AUDIO_BECOMING_NOISY) release()
+            }
+        } else null
+        val registered = receiver != null && runCatching {
+            ContextCompat.registerReceiver(context, receiver,
+                IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY), ContextCompat.RECEIVER_NOT_EXPORTED)
+            true
+        }.getOrDefault(false)
+        onDispose { if (registered && receiver != null) runCatching { context.unregisterReceiver(receiver) } }
     }
     LaunchedEffect(preparing, generation) {
         if (preparing) {
