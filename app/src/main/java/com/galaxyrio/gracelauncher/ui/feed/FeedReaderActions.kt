@@ -2,6 +2,8 @@
 
 package com.galaxyrio.gracelauncher.ui.feed
 
+import android.os.Handler
+import android.os.Looper
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.widget.Toast
@@ -23,6 +25,10 @@ import androidx.compose.ui.unit.dp
 import com.galaxyrio.gracelauncher.R
 import com.galaxyrio.gracelauncher.data.*
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Job
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import java.util.Locale
 
 /** Inoreader reader bottom bar: Share / Unread / Summarize / Later / Tag / Listen. */
@@ -37,28 +43,65 @@ internal fun ReaderBottomBar(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val owner = LocalLifecycleOwner.current
+    val main = remember { Handler(Looper.getMainLooper()) }
     var summary by remember(article.id) { mutableStateOf<FeedSummary?>(null) }
     var summarizing by remember(article.id) { mutableStateOf(false) }
     var speaking by remember(article.id) { mutableStateOf(false) }
     var currentSentence by remember(article.id) { mutableIntStateOf(-1) }
     val sentences = remember(body) { splitSentences(body) }
+    var spokenSentences by remember(article.id) { mutableStateOf<List<String>>(emptyList()) }
     var tts by remember(article.id) { mutableStateOf<TextToSpeech?>(null) }
-    DisposableEffect(article.id) {
+    var speechGeneration by remember(article.id) { mutableLongStateOf(0L) }
+    var summaryJob by remember(article.id) { mutableStateOf<Job?>(null) }
+
+    fun stopSpeech() {
+        speechGeneration++
+        speaking = false
+        currentSentence = -1
+        tts?.stop()
+        tts?.shutdown()
+        tts = null
+    }
+
+    fun speakSentence(generation: Long, index: Int) {
+        if (generation != speechGeneration || !speaking) return
+        val sentence = spokenSentences.getOrNull(index)
+        if (sentence == null) {
+            stopSpeech()
+            return
+        }
+        val engine = tts
+        if (engine == null || engine.speak(sentence, TextToSpeech.QUEUE_FLUSH, null,
+                "$generation:$index") == TextToSpeech.ERROR) {
+            stopSpeech()
+            Toast.makeText(context, R.string.feed_tts_unavailable, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    DisposableEffect(article.id, owner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_PAUSE) {
+                stopSpeech()
+                summaryJob?.cancel()
+            }
+        }
+        owner.lifecycle.addObserver(observer)
         onDispose {
-            tts?.stop()
-            tts?.shutdown()
-            tts = null
+            owner.lifecycle.removeObserver(observer)
+            stopSpeech()
+            summaryJob?.cancel()
         }
     }
     fun change(change: (FeedArticleState) -> FeedArticleState) =
         onUpdateFeed { copy(library = library.withState(article, change)) }
     Column {
-        if (speaking && currentSentence in sentences.indices) {
+        if (speaking && currentSentence in spokenSentences.indices) {
             Surface(color = MaterialTheme.colorScheme.tertiaryContainer,
                 shape = RoundedCornerShape(16.dp),
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)
                     .testTag("feed_tts_sentence")) {
-                Text("🔊 ${currentSentence + 1}/${sentences.size} · ${sentences[currentSentence]}",
+                Text("🔊 ${currentSentence + 1}/${spokenSentences.size} · ${spokenSentences[currentSentence]}",
                     style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onTertiaryContainer,
                     maxLines = 3, overflow = TextOverflow.Ellipsis,
@@ -80,9 +123,12 @@ internal fun ReaderBottomBar(
                     "feed_bar_summarize") {
                     if (!summarizing && body.isNotBlank()) {
                         summarizing = true
-                        scope.launch {
-                            summary = context.summarizeArticle(article.title, body)
-                            summarizing = false
+                        summaryJob = scope.launch {
+                            try {
+                                summary = context.summarizeArticle(article.title, body)
+                            } finally {
+                                summarizing = false
+                            }
                         }
                     }
                 }
@@ -97,54 +143,62 @@ internal fun ReaderBottomBar(
                     if (speaking) R.string.feed_stop_listening else R.string.feed_listen,
                     "feed_bar_listen", selected = speaking) {
                     if (speaking) {
-                        tts?.stop()
-                        speaking = false
-                        currentSentence = -1
+                        stopSpeech()
                     } else if (sentences.isNotEmpty()) {
+                        val generation = ++speechGeneration
+                        spokenSentences = sentences
                         speaking = true
-                        val engine = tts ?: TextToSpeech(context) { status ->
-                            if (status != TextToSpeech.SUCCESS) {
-                                speaking = false
-                                Toast.makeText(context, R.string.feed_tts_unavailable,
-                                    Toast.LENGTH_SHORT).show()
-                            }
-                        }.also { created ->
-                            created.language = Locale("es", "ES")
-                            created.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                                override fun onStart(utteranceId: String?) {
-                                    currentSentence = utteranceId?.toIntOrNull() ?: -1
+                        tts = TextToSpeech(context) { status ->
+                            main.post {
+                                if (generation != speechGeneration || !speaking) return@post
+                                val engine = tts
+                                if (status != TextToSpeech.SUCCESS || engine == null ||
+                                    engine.setLanguage(Locale("es", "ES")) < TextToSpeech.LANG_AVAILABLE) {
+                                    stopSpeech()
+                                    Toast.makeText(context, R.string.feed_tts_unavailable, Toast.LENGTH_SHORT).show()
+                                    return@post
                                 }
-                                override fun onDone(utteranceId: String?) {
-                                    val index = utteranceId?.toIntOrNull() ?: -1
-                                    if (index >= sentences.lastIndex) {
-                                        speaking = false
-                                        currentSentence = -1
+                                engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                                    private fun indexOf(id: String?): Int? = id
+                                        ?.takeIf { it.substringBefore(':') == generation.toString() }
+                                        ?.substringAfter(':')?.toIntOrNull()
+
+                                    override fun onStart(utteranceId: String?) {
+                                        main.post {
+                                            if (generation == speechGeneration && speaking)
+                                                indexOf(utteranceId)?.let { currentSentence = it }
+                                        }
                                     }
-                                }
-                                @Deprecated("Deprecated in Java")
-                                override fun onError(utteranceId: String?) {
-                                    speaking = false
-                                    currentSentence = -1
-                                }
-                            })
-                            tts = created
-                        }
-                        // Queue sentence by sentence: the banner highlights the
-                        // current phrase and advances on its own.
-                        sentences.forEachIndexed { index, sentence ->
-                            engine.speak(sentence,
-                                if (index == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD,
-                                null, index.toString())
+
+                                    override fun onDone(utteranceId: String?) {
+                                        main.post {
+                                            indexOf(utteranceId)?.let { speakSentence(generation, it + 1) }
+                                        }
+                                    }
+
+                                    @Deprecated("Deprecated in Java")
+                                    override fun onError(utteranceId: String?) {
+                                        main.post {
+                                            if (generation == speechGeneration && speaking) stopSpeech()
+                                        }
+                                    }
+                                })
+                                speakSentence(generation, 0)
+                            }
                         }
                     }
                 }
             }
         }
     }
-    if (summarizing) AlertDialog(onDismissRequest = {},
+    if (summarizing) AlertDialog(onDismissRequest = { summaryJob?.cancel() },
         title = { Text(stringResource(R.string.feed_summarize)) },
         text = { LinearProgressIndicator(Modifier.fillMaxWidth()) },
-        confirmButton = {})
+        confirmButton = {
+            TextButton(onClick = { summaryJob?.cancel() }) {
+                Text(stringResource(R.string.settings_cancel))
+            }
+        })
     summary?.let { result ->
         AlertDialog(onDismissRequest = { summary = null },
             title = { Text(stringResource(R.string.feed_summarize)) },
