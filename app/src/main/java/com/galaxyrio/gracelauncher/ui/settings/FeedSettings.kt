@@ -108,6 +108,13 @@ internal fun FeedSettings(uiState: LauncherUiState, actions: LauncherActions, ba
                     choosingInterval = true
                 }
             }
+            item {
+                SettingsToggleItem(stringResource(R.string.feed_adaptive_reader),
+                    stringResource(R.string.feed_adaptive_reader_hint), feed.adaptiveReader,
+                    0, 1, "feed_adaptive_reader") { value ->
+                    actions.updateFeed { copy(adaptiveReader = value) }
+                }
+            }
             item { SettingsHeading(stringResource(R.string.feed_icons_position)) }
             item { FeedIconsPreview(feed) }
             item {
