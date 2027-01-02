@@ -317,6 +317,7 @@ private fun FeedContentInner(
             FeedSection.History -> libraryArticles.filter { library.stateOf(it).readAt > 0 }
                 .sortedByDescending { library.stateOf(it).readAt }
             FeedSection.Saved -> libraryArticles.filter { library.stateOf(it).savedPage }
+            FeedSection.Starred -> libraryArticles.filter { library.stateOf(it).starred }
             FeedSection.Tags -> selectedTag?.let { tag ->
                 libraryArticles.filter { tag in library.stateOf(it).tags } }.orEmpty()
             else -> emptyList()
@@ -325,7 +326,7 @@ private fun FeedContentInner(
     val visibleArticles = remember(baseArticles, settings.onlyUnread, settings.listFilter,
         settings.sortOrder, settings.unreadFirst, settings.perSourceLimit, query, section, library) {
         var list = baseArticles
-        if (section != FeedSection.History) {
+        if (section == FeedSection.News) {
             list = when (settings.listFilter) {
                 "unread" -> list.filter { !library.stateOf(it).read }
                 "starred" -> list.filter { library.stateOf(it).starred }
@@ -345,6 +346,7 @@ private fun FeedContentInner(
                 }
             }
         }
+        if (section != FeedSection.News && section != FeedSection.History) list = sortArticles(list, settings.sortOrder == "oldest")
         advancedFeedSearch(list, query, library)
     }
     val unreadCount = remember(baseArticles, library) {
@@ -456,7 +458,7 @@ private fun FeedContentInner(
     var showManage by remember { mutableStateOf(false) }
     var addingSource by remember { mutableStateOf(false) }
     BoxWithConstraints(modifier.background(MaterialTheme.colorScheme.surface)) {
-      val readingSection = section in setOf(FeedSection.News, FeedSection.Later, FeedSection.History, FeedSection.Saved) ||
+      val readingSection = section in setOf(FeedSection.News, FeedSection.Later, FeedSection.History, FeedSection.Saved, FeedSection.Starred) ||
           (section == FeedSection.Tags && selectedTag != null)
       val split = readingSection && settings.adaptiveReader && !editingLayout &&
           useAdaptiveFeedReader(maxWidth.value - contentPadding.calculateStartPadding(direction).value -
@@ -918,6 +920,7 @@ private fun sectionTitle(section: FeedSection): Int = when (section) {
     FeedSection.Annotations -> R.string.feed_annotations
     FeedSection.History -> R.string.feed_recently_read
     FeedSection.Saved -> R.string.feed_saved_pages
+    FeedSection.Starred -> R.string.vista_feed_starred_articles
     FeedSection.Tags -> R.string.feed_tags
     FeedSection.Rules -> R.string.feed_rules
     FeedSection.Focuses -> R.string.feed_focuses
