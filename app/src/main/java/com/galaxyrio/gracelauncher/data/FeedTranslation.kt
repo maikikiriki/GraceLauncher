@@ -3,6 +3,8 @@ package com.galaxyrio.gracelauncher.data
 import android.content.Context
 import com.google.android.gms.tasks.Task
 import com.google.mlkit.common.model.DownloadConditions
+import com.google.mlkit.common.model.RemoteModelManager
+import com.google.mlkit.nl.translate.TranslateRemoteModel
 import com.google.mlkit.nl.languageid.LanguageIdentification
 import com.google.mlkit.nl.translate.TranslateLanguage
 import com.google.mlkit.nl.translate.Translation
@@ -191,6 +193,39 @@ internal object FeedTranslator {
             // managed by ML Kit may still finish independently.
             synchronized(translators) { translators.remove(language)?.close() }
             throw cancelled
+        }
+    }
+
+    // Share the translation gate so deletion cannot close a client during use.
+    suspend fun downloadedLanguages(): Set<String> = withContext(Dispatchers.IO) {
+        RemoteModelManager.getInstance().getDownloadedModels(TranslateRemoteModel::class.java)
+            .awaitTask().map { it.language }.toSet()
+    }
+
+    suspend fun downloadLanguage(language: String) = withContext(Dispatchers.IO) {
+        require(language != TranslateLanguage.ENGLISH && TranslateLanguage.fromLanguageTag(language) == language)
+        gate.withPermit {
+            RemoteModelManager.getInstance().download(
+                TranslateRemoteModel.Builder(language).build(),
+                DownloadConditions.Builder().requireWifi().build()
+            ).awaitTask()
+            failedUntil.remove(language)
+            Unit
+        }
+    }
+
+    suspend fun deleteLanguage(language: String) = withContext(Dispatchers.IO) {
+        require(language != TranslateLanguage.ENGLISH && TranslateLanguage.fromLanguageTag(language) == language)
+        gate.withPermit {
+            // Spanish is the target of every translator; release all clients.
+            synchronized(translators) {
+                translators.values.forEach { it.close() }
+                translators.clear()
+            }
+            RemoteModelManager.getInstance().deleteDownloadedModel(
+                TranslateRemoteModel.Builder(language).build()).awaitTask()
+            failedUntil.remove(language)
+            Unit
         }
     }
 
