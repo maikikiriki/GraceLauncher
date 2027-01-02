@@ -51,7 +51,9 @@ internal class LauncherAppCache(context: Context) {
         onPreview: suspend (List<LauncherApp>) -> Unit = {},
     ): List<LauncherApp>? = withContext(Dispatchers.IO) {
         val bytes = mutex.withLock {
-            bestEffort<ByteArray?>(null) { if (file.baseFile.exists()) file.readFully() else null }
+            bestEffort<ByteArray?>(null) {
+                if (file.baseFile.exists() && file.baseFile.length() in 1..MAX_CACHE_BYTES) file.readFully() else null
+            }
         } ?: return@withContext null
         val root = bestEffort<JSONObject?>(null) { JSONObject(bytes.toString(Charsets.UTF_8)) }
             ?: return@withContext null
@@ -97,7 +99,12 @@ internal class LauncherAppCache(context: Context) {
         decodeRows(foreignHome, allowed)
         if (decoded.size != previousSize) publish()
 
-        decodeRows(personal)
+        // Publish bounded batches rather than waiting for the entire catalogue.
+        for (batch in personal.filterNot { it.key in attempted }.chunked(PREVIEW_BATCH_SIZE)) {
+            coroutine.ensureActive()
+            decodeRows(batch)
+            publish()
+        }
         decodeRows(foreign, allowed)
         decoded.values.toList()
     }
@@ -127,7 +134,7 @@ internal class LauncherAppCache(context: Context) {
                 // re-encode every icon as PNG/base64 and rewrite the file.
                 // The signature covers every encoded field plus the icon
                 // pixels, so an unchanged preview costs one hash pass.
-                val signature = signature(key, cacheableApps, entryKeys)
+                val signature = signature(key, cacheableApps, entryKeys) { coroutine.ensureActive() }
                 if (signature == lastSavedSignature && file.baseFile.exists()) return@bestEffort
                 val entries = JSONArray()
                 cacheableApps.forEach { app ->
@@ -137,6 +144,7 @@ internal class LauncherAppCache(context: Context) {
                 }
                 val root = JSONObject().put("version", VERSION).put("key", key).put("apps", entries)
                 val bytes = root.toString().toByteArray(Charsets.UTF_8)
+                if (bytes.size.toLong() > MAX_CACHE_BYTES) return@bestEffort
                 // Encoding never holds the file lock; an older Activity cannot overwrite
                 // a newer snapshot merely because its PNG encoding finished later.
                 mutex.withLock {
@@ -158,7 +166,7 @@ internal class LauncherAppCache(context: Context) {
     }
 
     /** FNV-1a over everything [encode] writes, including icon pixels. */
-    private fun signature(key: String, apps: List<LauncherApp>, entryKeys: Map<String, String>): Long {
+    private fun signature(key: String, apps: List<LauncherApp>, entryKeys: Map<String, String>, checkActive: () -> Unit): Long {
         var hash = -3750763034362895579L // FNV offset basis
         fun mix(value: Long) { hash = (hash xor value) * 1099511628211L }
         fun mixText(value: String?) { value?.forEach { mix(it.code.toLong()) }; mix(-1) }
@@ -166,20 +174,26 @@ internal class LauncherAppCache(context: Context) {
             if (bitmap == null) { mix(-2); return }
             mix(bitmap.width.toLong()); mix(bitmap.height.toLong())
             val android = runCatching { bitmap.asAndroidBitmap() }.getOrNull()
-            val pixels = android?.let {
-                runCatching {
-                    val buffer = IntArray(it.width * it.height)
-                    it.getPixels(buffer, 0, it.width, 0, 0, it.width, it.height)
-                    buffer
-                }.getOrNull()
+            // Reuse a single scanline instead of allocating width × height
+            // pixels for each icon. Cancellation must propagate, not be hashed.
+            val readable = if (android == null) false else try {
+                val row = IntArray(android.width)
+                for (y in 0 until android.height) {
+                    checkActive()
+                    android.getPixels(row, 0, android.width, 0, y, android.width, 1)
+                    row.forEach { mix(it.toLong()) }
+                }
+                true
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                false
             }
-            // Hardware bitmaps cannot be read back; identity still changes
-            // whenever the artwork object is replaced.
-            if (pixels == null) mix(System.identityHashCode(bitmap).toLong())
-            else pixels.forEach { mix(it.toLong()) }
+            if (!readable) mix(System.identityHashCode(bitmap).toLong())
         }
         mixText(key)
         apps.forEach { app ->
+            checkActive()
             mixText(app.key); mixText(app.label); mixText(app.originalLabel)
             mixBitmap(app.icon); mixBitmap(app.monochromeIcon)
             mix(app.monochromeScale.toBits().toLong())
@@ -316,7 +330,11 @@ internal class LauncherAppCache(context: Context) {
     }.orEmpty()
 
     private fun decodeIcon(encoded: String): ImageBitmap? = if (encoded.isEmpty()) null else {
+        require(encoded.length <= MAX_ICON_BASE64)
         val bytes = Base64.decode(encoded, Base64.NO_WRAP)
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        require(bounds.outWidth in 1..2048 && bounds.outHeight in 1..2048)
         requireNotNull(BitmapFactory.decodeByteArray(bytes, 0, bytes.size)).asImageBitmap()
     }
 
@@ -330,6 +348,9 @@ internal class LauncherAppCache(context: Context) {
     companion object {
         private const val VERSION = 4
         private const val INITIAL_BATCH_SIZE = 12
+        private const val PREVIEW_BATCH_SIZE = 48
+        private const val MAX_CACHE_BYTES = 64L * 1024 * 1024
+        private const val MAX_ICON_BASE64 = 6 * 1024 * 1024
         private val mutex = Mutex()
         private val saveSequence = AtomicLong()
         @Volatile private var lastSavedSignature: Long? = null
