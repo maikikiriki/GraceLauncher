@@ -4,6 +4,7 @@ import android.content.Context
 import com.galaxyrio.gracelauncher.platform.voice.VoiceAiClient
 import com.galaxyrio.gracelauncher.platform.voice.VoicePrefs
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.runInterruptible
 import java.io.File
@@ -52,9 +53,13 @@ internal suspend fun Context.summarizeArticle(title: String, body: String): Feed
     val local = extractiveSummary(body)
     val config = VoicePrefs.aiConfig(this)
     if (!config.isUsable) return FeedSummary(local, fromAi = false)
-    val ai = runCatching {
+    val ai = try {
         VoiceAiClient.summarize(config, title, body.take(12_000))
-    }.getOrNull()
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        null
+    }
     return if (ai.isNullOrBlank()) FeedSummary(local, fromAi = false, aiFailed = true)
         else FeedSummary(ai.trim(), fromAi = true)
 }
