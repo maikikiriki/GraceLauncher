@@ -95,4 +95,13 @@
     <string name="vista_feed_move_down">Move source down</string>
     <string name="vista_feed_drag_source">Drag to reorder source</string>
     <string name="vista_feed_starred_articles">Starred articles</string>
+    <string name="vista_models_title">Translation models</string>
+    <string name="vista_models_hint">Manage downloaded languages</string>
+    <string name="vista_models_explanation">Downloads use Wi-Fi. English is built in. Automatic translation may download a deleted model again; disable it to prevent that. An SDK download may continue after closing this dialog.</string>
+    <string name="vista_models_error">Could not complete the model operation</string>
+    <string name="vista_models_refresh">Refresh list</string>
+    <string name="vista_models_search">Search languages</string>
+    <string name="vista_models_delete">Delete</string>
+    <string name="vista_models_download">Download</string>
+    <string name="vista_models_delete_confirm">Delete the downloaded model for %1$s?</string>
 </resources>
