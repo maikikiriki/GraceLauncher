@@ -70,4 +70,12 @@
     <string name="feed_adaptive_reader_hint">Mantiene la lista y el artículo uno al lado del otro cuando hay espacio suficiente.</string>
     <string name="feed_select_article">Selecciona un artículo para leerlo aquí</string>
     <string name="feed_selected_article">Artículo seleccionado</string>
+    <string name="vista_page_indicator">Indicador de páginas</string>
+    <string name="vista_page_indicator_hint">Muestra la página actual del escritorio y permite cambiar de página con un toque.</string>
+    <string name="vista_page_indicator_haptics">Vibración al cambiar de página</string>
+    <string name="vista_page_indicator_haptics_hint">Una vibración suave al completar un cambio de página, si la vibración del launcher está activada.</string>
+    <string name="vista_page_feed">Noticias</string>
+    <string name="vista_page_home">Inicio</string>
+    <string name="vista_page_widgets">Widgets</string>
+    <string name="vista_page_selected">Página actual</string>
 </resources>
