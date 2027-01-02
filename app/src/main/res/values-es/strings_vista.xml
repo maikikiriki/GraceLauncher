@@ -61,7 +61,7 @@
     <string name="vista_health_pss">Memoria del proceso Vista (PSS)</string>
     <string name="vista_health_heap">Memoria Java utilizada</string>
     <string name="vista_health_cpu_total">Tiempo CPU del proceso desde el inicio</string>
-    <string name="vista_health_cpu_delta">CPU entre muestras (un núcleo = 100%%)</string>
+    <string name="vista_health_cpu_delta" formatted="false">CPU entre muestras (un núcleo = 100%)</string>
     <string name="vista_health_capture">Tomar nueva muestra</string>
     <string name="vista_health_share">Compartir informe local</string>
     <string name="vista_health_explanation">Solo muestras puntuales: sin monitorización en segundo plano. La batería y la temperatura corresponden al dispositivo, no solo a Vista. La CPU se mide entre dos muestras; no equivale al consumo de batería.</string>
