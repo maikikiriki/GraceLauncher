@@ -821,77 +821,63 @@ internal fun EditFeedsPanel(settings: FeedScreenSettings, onUpdateFeed: FeedUpda
             color = MaterialTheme.colorScheme.onSurfaceVariant)
         settings.sources.forEachIndexed { index, source ->
             key(source.url) {
-            var dragOffset by remember(source.url) { mutableFloatStateOf(0f) }
+            fun move(steps: Int) = onUpdateFeed {
+                val current = sources.indexOfFirst { it.url == source.url }
+                if (current < 0) this else {
+                    val moved = sources.toMutableList()
+                    val item = moved.removeAt(current)
+                    moved.add((current + steps).coerceIn(0, moved.size), item)
+                    copy(sources = moved)
+                }
+            }
             Surface(shape = RoundedCornerShape(16.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                modifier = Modifier.fillMaxWidth().height(64.dp)
-                    .offset(y = dragOffset.dp)
-                    .draggable(orientation = Orientation.Vertical,
-                        state = rememberDraggableState { delta -> dragOffset += delta / 2.5f },
-                        onDragStopped = {
-                            val steps = (dragOffset / 64f).toInt()
-                            dragOffset = 0f
-                            if (steps != 0) onUpdateFeed {
-                                val moved = sources.toMutableList()
-                                val item = moved.removeAt(index)
-                                moved.add((index + steps).coerceIn(0, moved.size), item)
-                                copy(sources = moved)
-                            }
-                        })) {
-                Row(Modifier.padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Icon(painterResource(R.drawable.ms_drag_indicator), contentDescription = null)
-                    Column(Modifier.weight(1f)) {
-                        Text(source.name, style = MaterialTheme.typography.bodyLarge,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(source.category.ifBlank { source.url },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                    IconButton(onClick = {
-                        onUpdateFeed { copy(favoriteSourceUrls = if (source.url in favoriteSourceUrls)
-                            favoriteSourceUrls - source.url else favoriteSourceUrls + source.url) }
-                    }) {
-                        Icon(painterResource(R.drawable.ms_star), stringResource(R.string.vista_feed_favorite_source),
-                            tint = if (source.url in settings.favoriteSourceUrls) MaterialTheme.colorScheme.primary
-                            else MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    IconButton(onClick = {
-                        onUpdateFeed { copy(mutedSourceUrls = if (source.url in mutedSourceUrls)
-                            mutedSourceUrls - source.url else mutedSourceUrls + source.url) }
-                    }) {
-                        Icon(painterResource(R.drawable.ms_visibility_off), stringResource(R.string.vista_feed_mute_source),
-                            tint = if (source.url in settings.mutedSourceUrls) MaterialTheme.colorScheme.primary
-                            else MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    IconButton(onClick = {
-                        if (index > 0) onUpdateFeed {
-                            val moved = sources.toMutableList()
-                            val item = moved.removeAt(index); moved.add(index - 1, item)
-                            copy(sources = moved)
+                modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(12.dp)) {
+                    Text(source.name, style = MaterialTheme.typography.bodyLarge,
+                        maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(source.category.ifBlank { source.url },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = {
+                            onUpdateFeed { copy(favoriteSourceUrls = if (source.url in favoriteSourceUrls)
+                                favoriteSourceUrls - source.url else favoriteSourceUrls + source.url) }
+                        }) {
+                            Icon(painterResource(R.drawable.ms_star), stringResource(R.string.vista_feed_favorite_source),
+                                tint = if (source.url in settings.favoriteSourceUrls) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                    }, enabled = index > 0) {
-                        Text("↑", style = MaterialTheme.typography.titleMedium)
-                    }
-                    IconButton(onClick = {
-                        if (index < settings.sources.lastIndex) onUpdateFeed {
-                            val moved = sources.toMutableList()
-                            val item = moved.removeAt(index); moved.add(index + 1, item)
-                            copy(sources = moved)
+                        IconButton(onClick = {
+                            onUpdateFeed { copy(mutedSourceUrls = if (source.url in mutedSourceUrls)
+                                mutedSourceUrls - source.url else mutedSourceUrls + source.url) }
+                        }) {
+                            Icon(painterResource(R.drawable.ms_visibility_off), stringResource(R.string.vista_feed_mute_source),
+                                tint = if (source.url in settings.mutedSourceUrls) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                    }, enabled = index < settings.sources.lastIndex) {
-                        Text("↓", style = MaterialTheme.typography.titleMedium)
-                    }
-                    IconButton(onClick = {
-                        onUpdateFeed { copy(sources = sources.filterNot { it.url == source.url }) }
-                    }) {
-                        Icon(painterResource(R.drawable.ms_delete),
-                            stringResource(R.string.feed_source_delete, source.name))
+                        IconButton(onClick = { move(-1) }, enabled = index > 0) {
+                            Text("↑", style = MaterialTheme.typography.titleMedium,
+                                modifier = Modifier.semantics { contentDescription = contextMoveUp })
+                        }
+                        IconButton(onClick = { move(1) }, enabled = index < settings.sources.lastIndex) {
+                            Text("↓", style = MaterialTheme.typography.titleMedium,
+                                modifier = Modifier.semantics { contentDescription = contextMoveDown })
+                        }
+                        IconButton(onClick = {
+                            onUpdateFeed { copy(sources = sources.filterNot { it.url == source.url },
+                                favoriteSourceUrls = favoriteSourceUrls - source.url,
+                                mutedSourceUrls = mutedSourceUrls - source.url) }
+                        }) {
+                            Icon(painterResource(R.drawable.ms_delete),
+                                stringResource(R.string.feed_source_delete, source.name))
+                        }
                     }
                 }
             }
-        }
+            }
         }
         Button(onClick = onAdd, modifier = Modifier.testTag("feed_edit_add")) {
             Icon(painterResource(R.drawable.ms_add), contentDescription = null)
