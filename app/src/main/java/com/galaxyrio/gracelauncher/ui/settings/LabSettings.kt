@@ -52,6 +52,7 @@ internal fun AdvancedSettings(onBack: () -> Unit,
                 SettingsActionItem(stringResource(R.string.lab_accessibility), null, 0, 1, "lab_open_accessibility",
                     leading = { LauncherIcon(LauncherSymbol.Settings) }) { navigate(SettingsPage.LabAccessibility) }
             }
+            item { VistaHealthEntry() }
             item { SettingsHeading(stringResource(R.string.shizuku_title)) }
             item {
                 val context = LocalContext.current
