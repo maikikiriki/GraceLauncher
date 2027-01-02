@@ -23,7 +23,6 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.runInterruptible
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URI
@@ -130,8 +129,9 @@ internal class FeedRefreshStateStore(context: Context) {
     }
 }
 
-internal fun Context.feedLastFailureAt(): Long =
+internal suspend fun Context.feedLastFailureAt(): Long = withContext(Dispatchers.IO) {
     FeedRefreshStateStore(applicationContext).lastFailureAt
+}
 
 /**
  * Downloads every configured source (at most 4 at once) and replaces the local
@@ -181,7 +181,7 @@ internal suspend fun Context.refreshBuiltInFeed(
                     }
                     state.lastAttempted[source.url] = System.currentTimeMillis()
                     val known = state.validators[source.url]
-                    var download = runInterruptible {
+                    var download = ForegroundNetwork.run {
                         downloadFeed(source.url,
                             etag = known?.etag.orEmpty(), lastModified = known?.lastModified.orEmpty(),
                             connectMs = 5_000, readMs = 5_000, deadlineMs = minOf(budget, 15_000L))
@@ -193,7 +193,7 @@ internal suspend fun Context.refreshBuiltInFeed(
                         }
                         // Nothing cached to reuse (cleared cache, renamed
                         // source): ask again without validators.
-                        download = runInterruptible {
+                        download = ForegroundNetwork.run {
                             downloadFeed(source.url, connectMs = 5_000, readMs = 5_000,
                                 deadlineMs = minOf(remaining(), 15_000L))
                         }
@@ -242,7 +242,7 @@ internal suspend fun Context.refreshBuiltInFeed(
         if (!feedRepairDue(state.repairs[source.url] ?: 0L, now, manual)) continue
         state.repairs[source.url] = now
         val resolution = try {
-            runInterruptible {
+            ForegroundNetwork.run {
                 resolveFeedUrl(source.url, source.name, deadlineMs = remaining(), shouldContinue = { job?.isActive != false &&
                     !Thread.currentThread().isInterrupted && remaining() > 0L })
             }
@@ -357,7 +357,7 @@ internal suspend fun Context.readFeedImage(
         FeedImageMemory.inFlight.getOrPut(cacheKey) {
             FeedImageMemory.Flight(FeedImageMemory.scope.async(start = CoroutineStart.LAZY) {
                 FeedImageMemory.gate.withPermit {
-                    val bitmap = runInterruptible {
+                    val bitmap = ForegroundNetwork.run {
                         loadFeedImage(app, url, key, icon, limit)
                     }
                     currentCoroutineContext().ensureActive()
