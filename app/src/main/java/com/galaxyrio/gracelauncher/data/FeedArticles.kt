@@ -42,6 +42,7 @@ data class FeedArticle(
     val inlineImages: List<InlineImage>? = null,
     val imageUrl: String = "",
     val iconUrl: String = "",
+    val sourceUrl: String = "",
 )
 
 /** The built-in feed opens originals in the browser; no extension app is needed. */
