@@ -6,6 +6,7 @@ import com.galaxyrio.gracelauncher.data.notifications.stripSenderFromTitle
 import com.galaxyrio.gracelauncher.data.notifications.AppNotification
 import com.galaxyrio.gracelauncher.data.notifications.forDisplay
 import com.galaxyrio.gracelauncher.data.notifications.formatNotificationMessages
+import com.galaxyrio.gracelauncher.data.notifications.sameNotificationProjection
 import com.galaxyrio.gracelauncher.ui.notificationDismissNeedsConfirmation
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -30,6 +31,16 @@ class NotificationTitleTest {
         assertFalse(notificationDismissNeedsConfirmation(listOf(first, first.copy(key = "two"))))
         assertTrue(notificationDismissNeedsConfirmation(listOf(first, first.copy(key = "two", packageName = "second"))))
         assertFalse(notificationDismissNeedsConfirmation(listOf(first, first.copy(packageName = "second", canDismiss = false))))
+    }
+
+    @Test fun heartbeatRepostsKeepTheSameProjection() {
+        val first = AppNotification("key", "fixture.chat", "Ana", "Hola", 1, 7, true, true)
+        val repost = first.copy(revision = 8)
+        assertTrue(sameNotificationProjection(mapOf("fixture.chat" to listOf(first)),
+            mapOf("fixture.chat" to listOf(repost))))
+        assertFalse(sameNotificationProjection(mapOf("fixture.chat" to listOf(first)),
+            mapOf("fixture.chat" to listOf(repost.copy(text = "Otro")))))
+        assertFalse(sameNotificationProjection(mapOf("fixture.chat" to listOf(first)), emptyMap()))
     }
 
     @Test fun titleRepeatingTheMessageSenderIsRedundant() {

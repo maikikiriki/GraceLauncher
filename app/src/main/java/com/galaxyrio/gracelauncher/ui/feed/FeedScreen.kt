@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.galaxyrio.gracelauncher.R
 import com.galaxyrio.gracelauncher.data.FeedScreenSettings
+import com.galaxyrio.gracelauncher.data.GraceButtonPage
 import com.galaxyrio.gracelauncher.ui.LauncherActions
 import com.galaxyrio.gracelauncher.ui.LauncherUiState
 import com.galaxyrio.gracelauncher.ui.components.statusBarContentFade
@@ -26,7 +27,7 @@ import com.galaxyrio.gracelauncher.ui.widgets.HomeEditHandle
 internal fun FeedScreen(
     uiState: LauncherUiState, actions: LauncherActions, topInset: Dp, bottomInset: Dp, homeContentTop: Dp,
     editingLayout: Boolean, enabled: Boolean, modifier: Modifier = Modifier,
-    startMargin: Dp = 0.dp, endMargin: Dp = 0.dp,
+    startMargin: Dp = 0.dp, endMargin: Dp = 0.dp, onOpenSettings: () -> Unit = {},
 ) {
     val settings = uiState.settings.feedScreen
     var offset by remember(settings.topOffsetDp) { mutableFloatStateOf(settings.topOffsetDp) }
@@ -39,7 +40,7 @@ internal fun FeedScreen(
         val visibleOffset = offset.coerceIn(0f, maxOffset).dp
         val top = if (settings.alignWithHome) homeContentTop else defaultTop + visibleOffset
         val button = uiState.settings.graceButton
-        val bottom = if (button.isVisible(appList = false)) {
+        val bottom = if (button.isVisible(GraceButtonPage.Feed)) {
             maxHeight - button.layout.bounds(maxWidth.value, maxHeight.value, topInset.value, bottomInset.value).top.dp
         } else bottomInset
         FeedContent(
@@ -48,6 +49,8 @@ internal fun FeedScreen(
             settings = settings,
             enabled = enabled && !editingLayout && !uiState.isLoadingSettings && !uiState.settingsLoadFailed,
             editingLayout = editingLayout,
+            onUpdateFeed = { change -> actions.updateSettings { it.copy(feedScreen = it.feedScreen.change()) } },
+            onOpenSettings = onOpenSettings,
         )
         if (editingLayout && !settings.alignWithHome) HomeEditHandle(
             label = stringResource(R.string.homepage_adjust_height), changed = offset != 0f,

@@ -19,6 +19,8 @@ data class AlphabetAppearance(
     val showOnHome: Boolean? = null,
     val showInAppList: Boolean = true,
     val rightTouchWidth: Int = 36,
+    /** Percent of the viewport height the edge touch strips span; 100 is the original full height. */
+    val touchHeightPercent: Int = 100,
 ) {
     fun showsOnHome(legacyHideAlphabet: Boolean): Boolean = showOnHome ?: !legacyHideAlphabet
 
@@ -27,6 +29,7 @@ data class AlphabetAppearance(
         return copy(fontSize = fontSize.coerceIn(10, 28), topPercent = top,
             bottomPercent = bottomPercent.coerceIn((top ?: 0) + 1, 100),
             rightTouchWidth = rightTouchWidth.coerceIn(28, 56),
+            touchHeightPercent = touchHeightPercent.coerceIn(30, 100),
             pebbleRoundness = pebbleRoundness.coerceIn(0, 100),
             squareCornerRadius = squareCornerRadius.coerceIn(0, 100),
             cookieSides = cookieSides.takeIf { it in IconDesign.CookieSides } ?: 4)
@@ -43,6 +46,14 @@ data class AlphabetAppearance(
         return AlphabetRailLayout(bottom - height, height)
     }
 
+    /** Touch strips shrink around the rail's centre, so the letters stay reachable. */
+    internal fun touchLayout(viewportHeightDp: Float, rail: AlphabetRailLayout): AlphabetRailLayout {
+        if (!viewportHeightDp.isFinite() || viewportHeightDp <= 0f) return AlphabetRailLayout(0f, 0f)
+        val height = viewportHeightDp * normalized().touchHeightPercent / 100f
+        val top = (rail.topDp + rail.heightDp / 2f - height / 2f).coerceIn(0f, viewportHeightDp - height)
+        return AlphabetRailLayout(top, height)
+    }
+
     internal fun json(): JSONObject = normalized().let { value -> JSONObject().apply {
         put("fontId", value.fontId ?: JSONObject.NULL); put("fontColor", value.fontColor?.json())
         put("fontSize", value.fontSize); put("indicatorShape", value.indicatorShape.name)
@@ -50,7 +61,7 @@ data class AlphabetAppearance(
         put("cookieSides", value.cookieSides); put("topPercent", value.topPercent ?: JSONObject.NULL)
         put("bottomPercent", value.bottomPercent); put("freeMovement", value.freeMovement)
         put("showOnHome", value.showOnHome ?: JSONObject.NULL); put("showInAppList", value.showInAppList)
-        put("rightTouchWidth", value.rightTouchWidth)
+        put("rightTouchWidth", value.rightTouchWidth); put("touchHeightPercent", value.touchHeightPercent)
     } }
 
     companion object {
@@ -76,6 +87,7 @@ data class AlphabetAppearance(
                     showOnHome = if (it.isNull("showOnHome")) null else it.optBoolean("showOnHome", true),
                     showInAppList = it.optBoolean("showInAppList", defaults.showInAppList),
                     rightTouchWidth = it.optInt("rightTouchWidth", defaults.rightTouchWidth),
+                    touchHeightPercent = it.optInt("touchHeightPercent", defaults.touchHeightPercent),
                 ).normalized()
             } ?: defaults
         }

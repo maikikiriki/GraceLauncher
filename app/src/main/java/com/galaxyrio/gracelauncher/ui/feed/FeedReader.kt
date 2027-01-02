@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+
 package com.galaxyrio.gracelauncher.ui.feed
 
 import android.content.Context
@@ -15,6 +17,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -23,6 +26,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -46,10 +52,12 @@ import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
@@ -58,6 +66,10 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.withTimeoutOrNull
 import com.galaxyrio.gracelauncher.R
 import com.galaxyrio.gracelauncher.data.ArticleContent
 import com.galaxyrio.gracelauncher.data.ArticleLink
@@ -66,6 +78,12 @@ import com.galaxyrio.gracelauncher.data.FeedScreenSettings
 import com.galaxyrio.gracelauncher.data.FeedText
 import com.galaxyrio.gracelauncher.data.inlineImages
 import com.galaxyrio.gracelauncher.data.openOriginal
+import com.galaxyrio.gracelauncher.data.FeedArticleState
+import com.galaxyrio.gracelauncher.data.focusRanges
+import com.galaxyrio.gracelauncher.data.FeedTranslator
+import com.galaxyrio.gracelauncher.data.TranslatedFeedBody
+import com.galaxyrio.gracelauncher.data.fullArticleText
+import com.galaxyrio.gracelauncher.data.youtubeVideoId
 import com.galaxyrio.gracelauncher.data.readArticle
 import com.galaxyrio.gracelauncher.platform.SearchLauncher
 
@@ -90,13 +108,33 @@ internal fun emphasizeWords(text: String, count: Int): AnnotatedString = buildAn
 
 @Composable
 private fun BodyParagraph(text: String, settings: FeedScreenSettings, offset: Int = 0,
-    links: List<ArticleLink> = emptyList(), article: FeedArticle? = null) {
+    links: List<ArticleLink> = emptyList(), article: FeedArticle? = null,
+    state: FeedArticleState = FeedArticleState()) {
     val colors = MaterialTheme.colorScheme
     val context = LocalContext.current
-    val styled = remember(text, settings.emphasizeWords, settings.prefixLength, offset, links, article, colors.primary, context) {
+    val styled = remember(text, settings.emphasizeWords, settings.prefixLength, offset, links,
+        article, state, settings.library.focuses, colors.primary, context) {
         val base = if (settings.emphasizeWords) emphasizeWords(text, settings.prefixLength) else AnnotatedString(text)
-        if (links.isEmpty()) base else buildAnnotatedString {
+        val highlighted = buildAnnotatedString {
             append(base)
+            focusRanges(text, settings.library.focuses).forEach { range ->
+                addStyle(SpanStyle(background = colors.tertiaryContainer,
+                    color = colors.onTertiaryContainer, fontWeight = FontWeight.Bold),
+                    range.first, range.last + 1)
+            }
+            state.highlights.forEach { quote ->
+                var from = 0
+                while (quote.isNotBlank()) {
+                    val index = text.indexOf(quote, from)
+                    if (index < 0) break
+                    addStyle(SpanStyle(background = colors.secondaryContainer,
+                        color = colors.onSecondaryContainer), index, index + quote.length)
+                    from = index + quote.length
+                }
+            }
+        }
+        if (links.isEmpty()) highlighted else buildAnnotatedString {
+            append(highlighted)
             val style = TextLinkStyles(SpanStyle(color = colors.primary, textDecoration = TextDecoration.Underline,
                 fontWeight = FontWeight.SemiBold))
             for (link in links) {
@@ -109,7 +147,12 @@ private fun BodyParagraph(text: String, settings: FeedScreenSettings, offset: In
             }
         }
     }
-    Text(styled, color = colors.onSurface, style = settings.style(FeedText.Body, spacing = settings.lineHeight / 100f))
+    val baseStyle = settings.style(FeedText.Body, spacing = settings.lineHeight / 100f)
+    Text(styled, color = colors.onSurface, style = baseStyle.copy(
+        fontFamily = if (settings.readerSerif) FontFamily.Serif else baseStyle.fontFamily,
+        fontSize = (settings.text(FeedText.Body).size * settings.readerFontPercent / 100f).sp,
+        lineHeight = (settings.text(FeedText.Body).size * settings.readerFontPercent / 100f *
+            settings.lineHeight / 100f).sp))
 }
 
 @Composable
@@ -120,15 +163,47 @@ internal fun ReaderPreview(article: FeedArticle, settings: FeedScreenSettings) {
             if (FeedText.ReaderTitle !in settings.hidden)
                 Text(article.title, style = settings.style(FeedText.ReaderTitle, FontWeight.Bold, 1.25f))
             BodyParagraph(article.summary, settings)
-            if (settings.readerImages) FeedImage(article,
+            if (settings.readerImages && !settings.powerSave && !settings.noImages) FeedImage(article,
                 Modifier.fillMaxWidth()
                     .height(100.dp).clip(RoundedCornerShape(16.dp)), active = true, full = true)
         }
     }
 }
 
+/** One in-memory reading session shared across window-size changes.
+ * Only small restoration flags enter saved instance state; article bodies,
+ * translations and images stay in memory or the existing local disk cache.
+ */
+internal class FeedReaderSession {
+    var content by mutableStateOf<ArticleContent?>(null)
+    var fullText by mutableStateOf<String?>(null)
+    var fullFailed by mutableStateOf(false)
+    var fullLoading by mutableStateOf(false)
+    var fullRequested by mutableIntStateOf(0)
+    var restoreFull by mutableStateOf(false)
+    var translatedBody by mutableStateOf<TranslatedFeedBody?>(null)
+    var translatedSource by mutableStateOf<String?>(null)
+    var showOriginal by mutableStateOf(false)
+
+    companion object {
+        val Saver: Saver<FeedReaderSession, Any> = listSaver(
+            save = { listOf(it.fullRequested, it.showOriginal, it.fullText != null || it.restoreFull) },
+            restore = { saved ->
+                FeedReaderSession().apply {
+                    fullRequested = saved[0] as Int
+                    showOriginal = saved[1] as Boolean
+                    restoreFull = saved[2] as Boolean
+                    if (restoreFull && fullRequested == 0) fullRequested = 1
+                }
+            },
+        )
+    }
+}
+
 @Composable
-internal fun ArticleDialog(article: FeedArticle, settings: FeedScreenSettings, origin: Rect, onClosed: () -> Unit) {
+internal fun ArticleDialog(article: FeedArticle, settings: FeedScreenSettings, origin: Rect,
+    onUpdateFeed: FeedUpdate = {}, readerScroll: LazyListState? = null,
+    readerSession: FeedReaderSession? = null, onRelated: (() -> Unit)? = null, onClosed: () -> Unit) {
     var closing by remember { mutableStateOf(false) }
     val progress = remember { Animatable(0f) }
     val colors = MaterialTheme.colorScheme
@@ -166,19 +241,54 @@ internal fun ArticleDialog(article: FeedArticle, settings: FeedScreenSettings, o
             }
         }) {
             CompositionLocalProvider(LocalContentColor provides colors.onSurface) {
-                val scroll = rememberLazyListState()
-                val visible by remember { derivedStateOf { !scroll.canScrollBackward || !scroll.lastScrolledForward } }
+                val scroll = readerScroll ?: rememberLazyListState()
+                val session = readerSession ?: rememberSaveable(article.id, saver = FeedReaderSession.Saver) { FeedReaderSession() }
                 val top = WindowInsets.captionBar.union(WindowInsets.displayCutout).asPaddingValues().calculateTopPadding()
                 Box(Modifier.fillMaxSize().graphicsLayer {
                     alpha = ((progress.value - .18f) / .82f).coerceIn(0f, 1f)
                     translationY = origin.top * (1f - progress.value)
                 }.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
                     contentAlignment = Alignment.TopCenter) {
-                    ArticleBody(article, settings, scroll, top + 80.dp)
-                    ReaderControls(visible, top, article) { closing = true }
+                    FeedReaderPane(article, settings, scroll, session, top, onUpdateFeed = onUpdateFeed,
+                        onRelated = onRelated, onClosed = { closing = true })
                 }
             }
         }
+    }
+}
+
+/** Same reader in the compact dialog and the expanded two-pane desktop. */
+@Composable
+internal fun FeedReaderPane(article: FeedArticle, settings: FeedScreenSettings, scroll: LazyListState,
+    session: FeedReaderSession, top: Dp, modifier: Modifier = Modifier, onUpdateFeed: FeedUpdate = {},
+    onRelated: (() -> Unit)? = null, onClosed: () -> Unit) {
+    val visible by remember(scroll) { derivedStateOf { !scroll.canScrollBackward || !scroll.lastScrolledForward } }
+    var readerBody by remember(article.id) { mutableStateOf("") }
+    var showTags by remember(article.id) { mutableStateOf(false) }
+    var showAnnotate by remember(article.id) { mutableStateOf(false) }
+    Box(modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).testTag("feed_reader_pane")) {
+        Column(Modifier.fillMaxSize()) {
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                ArticleBody(article, settings, scroll, session, top + 80.dp, onUpdateFeed) { readerBody = it }
+                ReaderControls(visible, top, article, onClosed)
+                val progressFraction by remember(scroll) {
+                    derivedStateOf {
+                        val info = scroll.layoutInfo
+                        val total = info.totalItemsCount
+                        if (total <= 1) 0f else
+                            (info.visibleItemsInfo.lastOrNull()?.index ?: 0).toFloat() / (total - 1)
+                    }
+                }
+                if (progressFraction > 0f) LinearProgressIndicator(
+                    progress = { progressFraction.coerceIn(0f, 1f) },
+                    modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(top = top)
+                        .testTag("feed_reader_progress"))
+            }
+            ReaderBottomBar(article, settings.library.stateOf(article), readerBody,
+                onUpdateFeed, onTag = { showTags = true }, onAnnotate = { showAnnotate = true }, onRelated = onRelated)
+        }
+        if (showTags) TagDialog(article, settings, onUpdateFeed) { showTags = false }
+        if (showAnnotate) AnnotateDialog(article, settings, onUpdateFeed) { showAnnotate = false }
     }
 }
 
@@ -255,24 +365,90 @@ private fun Context.shareArticle(article: FeedArticle) {
         .onFailure { Toast.makeText(this, R.string.feed_link_error, Toast.LENGTH_SHORT).show() }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ArticleBody(article: FeedArticle, settings: FeedScreenSettings, scroll: LazyListState, top: Dp) {
+private fun ArticleBody(article: FeedArticle, settings: FeedScreenSettings, scroll: LazyListState,
+    session: FeedReaderSession, top: Dp, onUpdateFeed: FeedUpdate = {}, onBodyReady: (String) -> Unit = {}) {
     val context = LocalContext.current
+    val owner = LocalLifecycleOwner.current
     val failed = stringResource(R.string.feed_body_error)
     val empty = stringResource(R.string.feed_no_body)
-    val content by produceState(article.sampleBody?.let { ArticleContent(it) }, article.id) {
-        if (article.sampleBody == null) value = context.readArticle(article) ?: ArticleContent(failed)
+    LaunchedEffect(article.id, session) {
+        if (session.content == null) {
+            session.content = article.sampleBody?.let { ArticleContent(it) }
+                ?: context.readArticle(article)
+                ?: ArticleContent(article.summary.ifBlank { failed })
+        }
     }
-    val body = content?.body?.ifBlank { empty }
-    val paragraphs = remember(body) {
+    val content = session.content
+    // Full text extracted locally from the article page; feed text shows
+    // until it arrives, and stays if extraction fails.
+    val fullText = session.fullText
+    val fullFailed = session.fullFailed
+    val fullLoading = session.fullLoading
+    LaunchedEffect(article.id, article.link, session.fullRequested, content?.body, owner, settings.powerSave) {
+        // On demand: auto-extract only when the feed body is a stub; with a
+        // substantial body the reader waits for the user's tap (no network
+        // burst for every article opened).
+        val stub = content != null && (content?.body?.length ?: 0) < 600
+        owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            if (content != null && article.sampleBody == null && article.link.isNotBlank() &&
+                (session.fullRequested > 0 || (stub && !settings.powerSave)) &&
+                session.fullText == null && !session.fullFailed) {
+                session.fullLoading = true
+                try {
+                    session.fullText = withTimeoutOrNull(22_000L) { context.fullArticleText(article) }
+                    session.fullFailed = session.fullText == null
+                    session.restoreFull = false
+                } finally {
+                    session.fullLoading = false
+                }
+            } else if (article.link.isBlank()) session.restoreFull = false
+        }
+    }
+    val feedBody = content?.body?.ifBlank { empty }
+    val body = fullText ?: feedBody
+    LaunchedEffect(body) { body?.let(onBodyReady) }
+    // Whole-article translation to Spanish, automatic on open (on device),
+    // with a small toggle back to the original. Power-save disables it.
+    val showOriginal = session.showOriginal
+    val translationEnabled = settings.translateToSpanish && !settings.powerSave && article.sampleBody == null
+    val translatedBody = session.translatedBody.takeIf { translationEnabled && session.translatedSource == body }
+    LaunchedEffect(body, translationEnabled, owner) {
+        if (session.translatedSource != body || !translationEnabled) {
+            session.translatedBody = null
+            session.translatedSource = null
+        }
+        if (!body.isNullOrBlank() && translationEnabled && session.translatedSource != body) {
+            owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                if (session.translatedSource != body) {
+                    session.translatedBody = FeedTranslator.translateBody(context, body)
+                    session.translatedSource = body
+                }
+            }
+        }
+    }
+    val shownBody = if (showOriginal) body else translatedBody?.text ?: body
+    val readingMinutes = remember(body) {
+        ((body?.split(Regex("\\s+"))?.size ?: 0) / 200).coerceAtLeast(1) }
+    val state = settings.library.stateOf(article)
+    val paragraphs = remember(shownBody) {
         // Keep offsets across blank lines and CRLFs so links in later paragraphs still align.
-        Regex("[^\r\n]+").findAll(body.orEmpty()).filter { it.value.isNotBlank() }.map { it.range }.toList()
+        Regex("[^\r\n]+").findAll(shownBody.orEmpty()).filter { it.value.isNotBlank() }.map { it.range }.toList()
     }
-    val inline = if (settings.readerImages && article.sampleBody == null) {
+    val inline = if (settings.readerImages && !settings.powerSave && !settings.noImages && article.sampleBody == null) {
         article.inlineImages ?: remember(context, article.id) { context.inlineImages(article) }
             .collectAsStateWithLifecycle(emptyList()).value
     } else emptyList()
     val bottom = WindowInsets.safeDrawing.asPaddingValues().calculateBottomPadding()
+    // Do not measure a one-row placeholder against the retained list state:
+    // that would clamp a restored paragraph index to zero during reload.
+    if (body == null || session.restoreFull) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator()
+        }
+        return
+    }
     LazyColumn(Modifier.widthIn(max = 740.dp).fillMaxSize().testTag("feed_reader_content"), state = scroll,
         contentPadding = PaddingValues(start = 22.dp, end = 22.dp, top = top, bottom = bottom + 36.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -286,8 +462,59 @@ private fun ArticleBody(article: FeedArticle, settings: FeedScreenSettings, scro
                     Text(article.title, color = MaterialTheme.colorScheme.onSurface,
                         style = settings.style(FeedText.ReaderTitle, FontWeight.Bold, 1.25f))
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    content?.author?.takeIf { it.isNotBlank() }?.let { Text(it, color = metadata, style = caption) }
+                    content?.author?.takeIf { it.isNotBlank() }?.let {
+                        Text(stringResource(R.string.feed_by, it), color = metadata, style = caption) }
                     Text(article.source, color = metadata, style = caption)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    when {
+                        fullLoading -> {
+                            CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                            Text(stringResource(R.string.feed_full_text_loading),
+                                style = caption, color = metadata)
+                        }
+                        fullText != null -> Text(stringResource(R.string.feed_full_text),
+                            style = caption, color = MaterialTheme.colorScheme.primary)
+                        fullFailed -> Text(stringResource(R.string.feed_full_text_failed),
+                            style = caption, color = metadata)
+                    }
+                }
+                if (article.sampleBody == null && article.link.isNotBlank() && fullText == null && !fullLoading) {
+                    TextButton(onClick = { session.fullFailed = false; session.fullRequested++ }) {
+                        Text(stringResource(R.string.feed_request_full_text))
+                    }
+                }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    FilterChip(selected = settings.readerSerif, onClick = {
+                        onUpdateFeed { copy(readerSerif = !readerSerif) } },
+                        label = { Text(stringResource(R.string.feed_reader_serif)) })
+                    TextButton(onClick = { onUpdateFeed {
+                        copy(readerFontPercent = (readerFontPercent - 10).coerceIn(70, 160)) } }) {
+                        Text("A\u2212") }
+                    Text("${settings.readerFontPercent}%", style = caption, color = metadata)
+                    TextButton(onClick = { onUpdateFeed {
+                        copy(readerFontPercent = (readerFontPercent + 10).coerceIn(70, 160)) } }) {
+                        Text("A+") }
+                    Text("$readingMinutes min", style = caption, color = metadata)
+                    if (translatedBody != null) FilterChip(
+                        selected = !showOriginal,
+                        onClick = { session.showOriginal = !showOriginal },
+                        label = { Text(stringResource(
+                            if (showOriginal) R.string.feed_show_translated
+                            else R.string.feed_show_original)) },
+                        modifier = Modifier.testTag("feed_reader_translate_toggle"))
+                }
+                if (translatedBody != null && !showOriginal) Text(
+                    stringResource(if (translatedBody?.partial == true) R.string.feed_translation_partial
+                        else R.string.feed_translated_badge),
+                    style = caption, color = MaterialTheme.colorScheme.primary)
+                if (state.tags.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    state.tags.forEach { tag ->
+                        Text("#$tag", style = caption, color = MaterialTheme.colorScheme.primary)
+                    }
                 }
             }
         }
@@ -298,8 +525,7 @@ private fun ArticleBody(article: FeedArticle, settings: FeedScreenSettings, scro
                     .clip(RoundedCornerShape(20.dp)).testTag("feed_picture:$id"), active = true, full = true, inlineId = id)
             }
         }
-        if (settings.readerImages && article.image) picture(null)
-        if (body == null) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+        if (settings.readerImages && !settings.noImages && !settings.powerSave && article.image) picture(null)
         var next = 0
         fun textUntil(end: Int) {
             val start = next
@@ -307,7 +533,8 @@ private fun ArticleBody(article: FeedArticle, settings: FeedScreenSettings, scro
             items(next - start, key = { start + it }) { i ->
                 val range = paragraphs[start + i]
                 SelectionContainer {
-                    BodyParagraph(body.orEmpty().substring(range), settings, range.first, content?.links.orEmpty(), article)
+                    BodyParagraph(shownBody.orEmpty().substring(range), settings, range.first,
+                        if (fullText == null && shownBody == body) content?.links.orEmpty() else emptyList(), article, state)
                 }
             }
         }
@@ -316,5 +543,24 @@ private fun ArticleBody(article: FeedArticle, settings: FeedScreenSettings, scro
             picture(image.id)
         }
         textUntil(paragraphs.size)
+        if (state.annotations.isNotEmpty() || state.highlights.isNotEmpty()) {
+            item(key = "annotations") {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.padding(top = 12.dp)) {
+                    Text(stringResource(R.string.feed_annotations),
+                        style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    state.annotations.forEach { annotation ->
+                        if (annotation.quote.isNotBlank()) Text("«${annotation.quote}»",
+                            style = MaterialTheme.typography.bodyMedium)
+                        if (annotation.note.isNotBlank()) Text(annotation.note,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    state.highlights.forEach { highlight ->
+                        Text("🖍 $highlight", style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
+        }
     }
 }

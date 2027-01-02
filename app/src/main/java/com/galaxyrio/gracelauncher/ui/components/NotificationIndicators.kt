@@ -1,8 +1,6 @@
 package com.galaxyrio.gracelauncher.ui.components
 
-import android.graphics.Paint
 import android.os.Build
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -22,7 +20,6 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asComposePath
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalContext
@@ -33,6 +30,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.galaxyrio.gracelauncher.R
 import com.galaxyrio.gracelauncher.data.AppStackInset
 import com.galaxyrio.gracelauncher.data.IconDisplaySettings
@@ -46,6 +44,7 @@ import com.galaxyrio.gracelauncher.data.icons.iconShapePath
 import com.galaxyrio.gracelauncher.ui.theme.LocalLauncherAppearance
 import com.galaxyrio.gracelauncher.ui.theme.LocalLauncherPaletteMode
 import com.galaxyrio.gracelauncher.ui.theme.LocalWallpaperIsDark
+import com.galaxyrio.gracelauncher.ui.theme.rememberAppFontFamily
 import kotlin.math.roundToInt
 
 @Composable
@@ -83,7 +82,9 @@ internal fun List<AppNotification>.notificationBadgeCount(showCount: Boolean): I
 }
 
 @Composable
-internal fun NotificationDot(app: LauncherApp, iconSize: Dp, count: Int, modifier: Modifier, showCount: Boolean) {
+internal fun NotificationDot(app: LauncherApp, iconSize: Dp, count: Int, modifier: Modifier, showCount: Boolean,
+    badgeFontId: String? = null, badgeTextSizePercent: Int = 100, badgeTextWeight: Int = 400,
+    badgeTextColor: Color? = null) {
     val appColors = indicatorAppColors(app)
     val fill = appColors?.let { Color(it.first) } ?: themeNotificationDotColor()
     val badge = modifier.testTag("notification_dot:${app.key}")
@@ -98,22 +99,20 @@ internal fun NotificationDot(app: LauncherApp, iconSize: Dp, count: Int, modifie
     // Launcher3 BadgeRenderer sizes the pill and the platform's regular digits relative to the icon.
     val height = iconSize * .38f
     val width = height + iconSize * (.12f * (label.length - 1))
-    val textSizePx = with(LocalDensity.current) { (iconSize * .26f).toPx() }
-    val ink = appColors?.let { Color(it.second) } ?: MaterialTheme.colorScheme.onTertiaryFixed
-    val paint = remember(textSizePx, ink) {
-        Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            textAlign = Paint.Align.CENTER
-            textSize = textSizePx
-            color = ink.toArgb()
-        }
-    }
-    val digitHeight = remember(paint) { android.graphics.Rect().also { paint.getTextBounds("0", 0, 1, it) }.height() }
+    val ink = badgeTextColor ?: appColors?.let { Color(it.second) }
+        ?: MaterialTheme.colorScheme.onTertiaryFixed
     // DotRenderer anchors the center on the icon's 45-degree contour. A wider count grows on both sides.
     val anchorInset = iconSize * .1464466f
-    Canvas(modifier.wrapContentSize(Alignment.TopEnd, unbounded = true)
+    val fontSize = (iconSize.value * .26f * badgeTextSizePercent.coerceIn(50, 200) / 100f).sp
+    Box(modifier.wrapContentSize(Alignment.TopEnd, unbounded = true)
         .offset(x = width / 2 - anchorInset, y = anchorInset - height / 2)
-        .size(width, height).testTag("notification_dot:${app.key}").background(fill, CircleShape)) {
-        drawContext.canvas.nativeCanvas.drawText(label, size.width / 2, (size.height + digitHeight) / 2, paint)
+        .size(width, height).testTag("notification_dot:${app.key}").background(fill, CircleShape),
+        contentAlignment = Alignment.Center) {
+        androidx.compose.material3.Text(label, color = ink, fontSize = fontSize,
+            lineHeight = fontSize, fontFamily = rememberAppFontFamily(badgeFontId),
+            fontWeight = androidx.compose.ui.text.font.FontWeight(
+                (badgeTextWeight.coerceIn(100, 900) / 100) * 100),
+            maxLines = 1)
     }
 }
 

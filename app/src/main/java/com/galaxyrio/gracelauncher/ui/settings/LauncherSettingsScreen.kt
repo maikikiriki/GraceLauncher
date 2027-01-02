@@ -464,7 +464,7 @@ fun LauncherSettingsScreen(
                     SettingsPage.WallpaperDesigner -> SettingsPlaceholder(stringResource(R.string.settings_wallpaper_designer),
                         "wallpaper_designer", back)
                     SettingsPage.ListAppearance -> ListAppearanceSettings(uiState, actions, back) { navigate(SettingsPage.Fonts) }
-                    SettingsPage.AppStackAppearance -> AppStackAppearanceSettings(uiState, actions, back)
+                    SettingsPage.AppStackAppearance -> AppStackAppearanceSettings(uiState, actions, back) { navigate(SettingsPage.Fonts) }
                     SettingsPage.NotificationAppearance, SettingsPage.NotificationFonts, SettingsPage.NotificationColors -> {
                         val tab = NotificationAppearanceTab.entries.single { it.page == page }
                         NotificationAppearanceSettings(uiState, actions, back, onAppList = { navigate(SettingsPage.ListAppearance) },

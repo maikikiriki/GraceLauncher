@@ -1,11 +1,22 @@
 package com.galaxyrio.gracelauncher
 
 import com.galaxyrio.gracelauncher.ui.theme.WallpaperBlurMode
+import com.galaxyrio.gracelauncher.ui.theme.quantizedBlurRadiusPx
 import com.galaxyrio.gracelauncher.ui.theme.wallpaperBlurMode
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class WallpaperBlurModeTest {
+    @Test fun blurRadiusIsQuantizedForTransitions() {
+        assertEquals(0, quantizedBlurRadiusPx(0))
+        assertEquals(0, quantizedBlurRadiusPx(-5))
+        assertEquals(12, quantizedBlurRadiusPx(1))
+        assertEquals(12, quantizedBlurRadiusPx(17))
+        assertEquals(24, quantizedBlurRadiusPx(18))
+        assertEquals(144, quantizedBlurRadiusPx(144))
+        assertEquals(150, quantizedBlurRadiusPx(10_000))
+    }
+
     @Test fun preferWindowBlurEvenAfterSurfaceRegionsBecomeAvailable() {
         for (sdk in listOf(31, 36, 37, 38)) {
             assertEquals(WallpaperBlurMode.Window, wallpaperBlurMode(sdk, windowEnabled = true, regionsAllowed = true))

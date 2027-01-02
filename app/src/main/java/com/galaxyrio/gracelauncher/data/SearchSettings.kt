@@ -54,7 +54,7 @@ data class SearchSettings(
     val files: Boolean = true,
     val cloud: Boolean = false,
     val currency: Boolean = true,
-    val webSuggestions: Boolean = true,
+    val webSuggestions: Boolean = false,
     val suggestionSource: SuggestionSource = SuggestionSource.Follow,
 ) {
     fun recordApp(key: String, activityKey: String = key): SearchSettings {
@@ -168,7 +168,7 @@ data class SearchSettings(
                 } ?: SearchCategory.entries,
                 units = json.optBoolean("units", true), calendar = json.optBoolean("calendar", true),
                 files = json.optBoolean("files", true), cloud = json.optBoolean("cloud", false),
-                currency = json.optBoolean("currency", true), webSuggestions = json.optBoolean("webSuggestions", true),
+                currency = json.optBoolean("currency", true), webSuggestions = json.optBoolean("webSuggestions", false),
                 suggestionSource = SuggestionSource.entries.find { it.name == json.optString("suggestionSource") }
                     ?: SuggestionSource.Follow,
                 recentAppKeys = recent,

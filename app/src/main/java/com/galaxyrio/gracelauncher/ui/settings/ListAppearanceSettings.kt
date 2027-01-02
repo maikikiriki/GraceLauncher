@@ -16,12 +16,14 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.Saver
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
@@ -44,6 +46,8 @@ private val ListAppearanceDraftSaver = Saver<ListAppearance, String>(
     save = { it.encode() }, restore = { ListAppearance.decode(it) },
 )
 
+private enum class ListAppearanceTab { Home, AppList }
+
 private enum class ListTextGroup(val tag: String, val defaultSize: Int) {
     Symbol("list_symbol", 18), AppName("list", 16);
 
@@ -62,6 +66,7 @@ internal fun ListAppearanceSettings(uiState: LauncherUiState, actions: LauncherA
     var draft by rememberSaveable(settings.listAppearance, stateSaver = ListAppearanceDraftSaver) { mutableStateOf(settings.listAppearance) }
     val savedSize = settings.iconDesign?.design?.iconSize ?: 100
     var iconSize by remember(savedSize) { mutableIntStateOf(savedSize) }
+    var tab by rememberSaveable { mutableStateOf(ListAppearanceTab.Home) }
     var fontTarget by rememberSaveable { mutableStateOf<ListTextGroup?>(null) }
     var colorTarget by rememberSaveable { mutableStateOf<ListTextGroup?>(null) }
     // Keep the source row in place while its color picker occupies the controls pane.
@@ -91,17 +96,20 @@ internal fun ListAppearanceSettings(uiState: LauncherUiState, actions: LauncherA
         if (enabled) change { list -> target.update(list) { it.copy(color = color) } }
         colorTarget = null
     }
-    fun LazyListScope.textControls(group: ListTextGroup, first: Int, editable: Boolean, colorModifier: @Composable (ListTextGroup) -> Modifier) {
+    fun LazyListScope.textControls(group: ListTextGroup, first: Int, editable: Boolean, colorModifier: @Composable (ListTextGroup) -> Modifier, homeFont: Boolean = false) {
         val tag = group.tag
         item("${tag}_font") {
             SettingsActionItem(stringResource(R.string.settings_font), appFontLabel(group.text(draft).fontId),
                 first, 5, "${tag}_font", enabled = editable) { fontTarget = group }
         }
-        item("${tag}_font_size") {
-            ListSpacingSlider(stringResource(R.string.clock_size), group.text(draft).size, group.defaultSize, 10..32,
-                first + 1, 5, "${tag}_font_size", suffix = "sp", enabled = editable,
-                onPreview = { size -> draft = group.update(draft) { it.copy(size = size) } },
-                onCommit = { size -> change { list -> group.update(list) { it.copy(size = size) } } })
+        item("${tag}_font_size" + if (homeFont) "_home" else "") {
+            ListSpacingSlider(stringResource(R.string.clock_size),
+                if (homeFont) draft.effectiveHomeFontSize else group.text(draft).size, group.defaultSize, 10..32,
+                first + 1, 5, "${tag}_font_size" + if (homeFont) "_home" else "", suffix = "sp", enabled = editable,
+                onPreview = { size -> draft = if (homeFont) draft.copy(homeFontSize = size)
+                    else group.update(draft) { it.copy(size = size) } },
+                onCommit = { size -> change { list -> if (homeFont) list.copy(homeFontSize = size)
+                    else group.update(list) { it.copy(size = size) } } })
         }
         item("${tag}_font_color") {
             val text = group.text(draft)
@@ -119,7 +127,7 @@ internal fun ListAppearanceSettings(uiState: LauncherUiState, actions: LauncherA
             onSelect = { id -> change { list -> target.update(list) { it.copy(fontId = id) } }; fontTarget = null },
             onManage = { fontTarget = null; onManageFonts() }, onDismiss = { fontTarget = null }, tag = "${target.tag}_font_picker")
     }
-    ListPreviewScaffold(uiState, draft, iconSize, showNotifications = false,
+    ListPreviewScaffold(uiState, draft, iconSize, showNotifications = false, homePreview = tab == ListAppearanceTab.Home,
         onBack = { if (colorTarget != null) closeColor() else onBack() }) {
         SharedTransitionLayout(Modifier.fillMaxSize()) {
             AnimatedContent(colorTarget, modifier = Modifier.fillMaxSize(),
@@ -139,24 +147,67 @@ internal fun ListAppearanceSettings(uiState: LauncherUiState, actions: LauncherA
                 } else LazyColumn(Modifier.fillMaxSize().clip(controlsShape)
                     .testTag("list_appearance_controls"), state = controlsState,
                     contentPadding = PaddingValues(bottom = 24.dp + LocalSettingsBottomInset.current), verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
+                    item("appearance_tab") {
+                        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(top = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
+                            ListAppearanceTab.entries.forEach { option ->
+                                ToggleButton(checked = tab == option, onCheckedChange = { if (it) tab = option },
+                                    shapes = if (option == ListAppearanceTab.Home) ButtonGroupDefaults.connectedLeadingButtonShapes()
+                                        else ButtonGroupDefaults.connectedTrailingButtonShapes(),
+                                    modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 48.dp)
+                                        .testTag(if (option == ListAppearanceTab.Home) "list_tab_home" else "list_tab_app_list"),
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp)) {
+                                    Text(stringResource(if (option == ListAppearanceTab.Home) R.string.settings_home_screen
+                                        else R.string.settings_folder_app_list))
+                                }
+                            }
+                        }
+                    }
                     item("layout_heading") { SettingsHeading(stringResource(R.string.list_layout_heading)) }
                     item("icon_size") {
-                        DesignerSegment(0, 4, "list_icon_size") {
+                        DesignerSegment(0, if (tab == ListAppearanceTab.Home) 7 else 4, "list_icon_size") {
                             Text(stringResource(R.string.icon_designer_icon_size_title))
                             DesignerSlider(stringResource(R.string.icon_designer_icon_size), iconSize.toFloat(), 100f, IconDesign.IconSizeRange.sliderRange,
                                 enabled, "list_icon_size_slider", onFinished = { saveSize(it.roundToInt()) }) { iconSize = it.roundToInt() }
                         }
                     }
                     item("app_spacing") {
-                        ListSpacingSlider(stringResource(R.string.list_app_spacing), draft.appSpacing, 16, 0..64, 1, 4, "list_app_spacing",
+                        ListSpacingSlider(stringResource(R.string.list_app_spacing), draft.appSpacing, 16, 0..64, 1,
+                            if (tab == ListAppearanceTab.Home) 7 else 4, "list_app_spacing",
                             { draft = draft.copy(appSpacing = it) }) { value -> change { it.copy(appSpacing = value) } }
                     }
-                    item("side_padding") {
-                        ListSpacingSlider(stringResource(R.string.list_side_padding), draft.sidePadding, 44, ListAppearance.SidePaddingRange, 2, 4, "list_side_padding",
+                    item("side_padding_" + tab.name) {
+                        if (tab == ListAppearanceTab.Home) ListSpacingSlider(stringResource(R.string.list_side_padding),
+                            draft.effectiveHomeSidePadding, 44, ListAppearance.SidePaddingRange, 2, 7, "list_home_side_padding",
+                            { draft = draft.copy(homeSidePadding = it) }) { value -> change { it.copy(homeSidePadding = value) } }
+                        else ListSpacingSlider(stringResource(R.string.list_side_padding), draft.sidePadding, 44,
+                            ListAppearance.SidePaddingRange, 2, 4, "list_side_padding",
                             { draft = draft.copy(sidePadding = it) }) { value -> change { it.copy(sidePadding = value) } }
                     }
+                    if (tab == ListAppearanceTab.Home) {
+                        item("home_margin_move_clock") {
+                            SettingsToggleItem(stringResource(R.string.list_home_margin_move_clock), null,
+                                draft.homeMarginMovesClock, 3, 7, "list_home_margin_move_clock", enabled = enabled) { value ->
+                                change { it.copy(homeMarginMovesClock = value) }
+                            }
+                        }
+                        item("home_margin_move_widgets") {
+                            SettingsToggleItem(stringResource(R.string.list_home_margin_move_widgets), null,
+                                draft.homeMarginMovesWidgets, 4, 7, "list_home_margin_move_widgets", enabled = enabled) { value ->
+                                change { it.copy(homeMarginMovesWidgets = value) }
+                            }
+                        }
+                        item("home_margin_move_apps") {
+                            SettingsToggleItem(stringResource(R.string.list_home_margin_move_apps), null,
+                                draft.homeMarginMovesApps, 5, 7, "list_home_margin_move_apps", enabled = enabled) { value ->
+                                change { it.copy(homeMarginMovesApps = value) }
+                            }
+                        }
+                    }
                     item("icon_gap") {
-                        ListSpacingSlider(stringResource(R.string.list_icon_name_gap), draft.iconNameGap, 20, 0..64, 3, 4, "list_icon_name_gap",
+                        ListSpacingSlider(stringResource(R.string.list_icon_name_gap), draft.iconNameGap, 20, 0..64,
+                            if (tab == ListAppearanceTab.Home) 6 else 3,
+                            if (tab == ListAppearanceTab.Home) 7 else 4, "list_icon_name_gap",
                             { draft = draft.copy(iconNameGap = it) }) { value -> change { it.copy(iconNameGap = value) } }
                     }
                     item("symbol_heading") { SettingsHeading(stringResource(R.string.list_symbol_heading)) }
@@ -173,7 +224,7 @@ internal fun ListAppearanceSettings(uiState: LauncherUiState, actions: LauncherA
                     }
                     textControls(ListTextGroup.Symbol, 2, enabled && !draft.hideSymbol, colorModifier)
                     item("app_name_heading") { SettingsHeading(stringResource(R.string.list_app_name_heading)) }
-                    textControls(ListTextGroup.AppName, 0, enabled, colorModifier)
+                    textControls(ListTextGroup.AppName, 0, enabled, colorModifier, homeFont = tab == ListAppearanceTab.Home)
                     item("names") {
                         DesignerSegment(3, 5, "list_show_names") {
                             Text(stringResource(R.string.list_show_names))
@@ -222,15 +273,17 @@ private fun ListAppearance.fitWidePreview(width: Dp): ListAppearance {
     val minColumn = breakpoint / 2 - maxMargin
     val fraction = ((width / 2 - minColumn) / maxMargin).coerceIn(0f, 1f)
     val inset = LauncherLayout.ContentInset + horizontalPadding * fraction
-    return copy(sidePadding = inset.value.roundToInt())
+    val homeInset = LauncherLayout.ContentInset +
+        (effectiveHomeSidePadding.dp - LauncherLayout.ContentInset).coerceAtLeast(0.dp) * fraction
+    return copy(sidePadding = inset.value.roundToInt(), homeSidePadding = homeInset.value.roundToInt())
 }
 
 @Composable
 internal fun ListPreviewScaffold(uiState: LauncherUiState, list: ListAppearance, iconSize: Int, showNotifications: Boolean,
-    onBack: () -> Unit, controls: @Composable () -> Unit) = BoxWithConstraints(Modifier.fillMaxSize()) {
+    homePreview: Boolean = false, onBack: () -> Unit, controls: @Composable () -> Unit) = BoxWithConstraints(Modifier.fillMaxSize()) {
     // The settings directory can leave less than 600dp for a wide window's detail pane.
     val wide = LocalSettingsDetailPane.current || isWideWindow(DpSize(maxWidth, maxHeight))
-    val desktop = DesktopLayout.resolve(wide, list, uiState.settings.homeLayout.enabled)
+    val desktop = DesktopLayout.resolve(wide, maxWidth > maxHeight, list, uiState.settings.homeLayout.enabled)
     val previewList = if (wide) list.fitWidePreview(maxWidth) else list
     val preview = remember(showNotifications, desktop) { ListAppearancePreviewState(showNotifications) }
     val popupSettings = uiState.settings.shortcutsFolders
@@ -242,13 +295,38 @@ internal fun ListPreviewScaffold(uiState: LauncherUiState, list: ListAppearance,
         BoxWithConstraints(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()) {
             val previewWidth = maxWidth
             val previewMaxHeight = (maxHeight - LocalSettingsBottomInset.current).coerceAtLeast(0.dp) * .45f
+            // Expanded preview fills the pane so the whole home/list can be
+            // scrolled through; controls return with the button or Back.
+            var expanded by rememberSaveable { mutableStateOf(false) }
+            BackHandler(expanded) { expanded = false }
             Column(Modifier.fillMaxSize()) {
-                CompositionLocalProvider(LocalNotificationShadeBlur provides shadeBlur) {
-                    ListAppearancePreview(uiState, previewList, iconSize, desktop, previewWidth,
-                        Modifier.padding(top = 8.dp).fillMaxWidth().heightIn(max = previewMaxHeight)
-                            .animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec()), popupState = preview)
+                Box(
+                    Modifier.fillMaxWidth()
+                        .then(if (expanded) Modifier.weight(1f) else Modifier.heightIn(max = previewMaxHeight))
+                        .animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec()),
+                ) {
+                    CompositionLocalProvider(LocalNotificationShadeBlur provides shadeBlur) {
+                        ListAppearancePreview(uiState, previewList, iconSize, desktop, previewWidth,
+                            Modifier.padding(top = 8.dp).fillMaxSize(), popupState = preview, home = homePreview)
+                    }
+                    Surface(
+                        Modifier.align(Alignment.TopEnd).padding(top = 12.dp, end = 12.dp),
+                        shape = MaterialTheme.shapes.extraLarge,
+                        color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = .85f),
+                    ) {
+                        IconButton(
+                            onClick = { expanded = !expanded },
+                            modifier = Modifier.size(44.dp).testTag("list_preview_expand_toggle"),
+                        ) {
+                            Icon(
+                                painterResource(if (expanded) R.drawable.ms_close else R.drawable.ms_open_in_new),
+                                stringResource(if (expanded) R.string.list_preview_collapse else R.string.list_preview_expand),
+                                Modifier.size(22.dp),
+                            )
+                        }
+                    }
                 }
-                Box(Modifier.weight(1f).fillMaxWidth().settingsPreviewScrim()
+                if (!expanded) Box(Modifier.weight(1f).fillMaxWidth().settingsPreviewScrim()
                     .padding(start = 16.dp, top = 16.dp, end = 16.dp).clipToBounds()) { controls() }
             }
         }

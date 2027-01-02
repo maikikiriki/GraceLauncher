@@ -49,7 +49,7 @@ data class LauncherSettings(
     val hideFavoriteNames: Boolean = false,
     val dimWallpaper: Boolean = false,
     val wallpaperDimAmount: Int = 20,
-    val blurWallpaper: Boolean = true,
+    val blurWallpaper: Boolean = false,
     val wallpaperBlurRadius: Int = 16,
     /** Legacy selection, used only when migrating to the ordered font library. */
     val appFontId: String? = null,
@@ -69,7 +69,7 @@ data class LauncherSettings(
     val feedScreen: FeedScreenSettings = FeedScreenSettings(),
     /** Null until the legacy favorite order has been migrated. */
     val appCategories: List<AppCategory>? = null,
-    val preferNonAccessibility: Boolean = false,
+    val preferNonAccessibility: Boolean = true,
     val calendar: CalendarPreferences = CalendarPreferences(),
 ) {
     /** System icons implicitly follow these sources. Keep package lookups free of the designer entry. */

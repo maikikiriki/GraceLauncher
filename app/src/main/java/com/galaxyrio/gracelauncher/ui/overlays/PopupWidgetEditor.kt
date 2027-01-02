@@ -8,6 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
@@ -26,6 +27,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -57,10 +59,17 @@ import com.galaxyrio.gracelauncher.ui.widgets.rememberHostedWidget
 import com.galaxyrio.gracelauncher.ui.settings.IconDesignerColorPicker
 import kotlin.math.roundToInt
 
+/**
+ * [compact] is the widget screen's floating pill: only the action row (and
+ * the caller's [extra] row, e.g. size steppers) shows at first, so it does
+ * not cover the widget; colour and scale fold behind "More options".
+ * Other surfaces keep the full bar expanded as before.
+ */
 @Composable
 internal fun PopupWidgetControls(
     layout: HomeLayout, onChange: (HomeLayout, Boolean) -> Unit, onDone: () -> Unit,
-    onDelete: () -> Unit,
+    onDelete: () -> Unit, compact: Boolean = false,
+    extra: (@Composable () -> Unit)? = null,
 ) = WithoutFontShadow {
     val currentLayout by rememberUpdatedState(layout)
     val currentChange by rememberUpdatedState(onChange)
@@ -72,6 +81,7 @@ internal fun PopupWidgetControls(
     val colorLabel = stringResource(R.string.popup_widget_background_color)
     val scaleLabel = stringResource(R.string.popup_widget_content_scale, layout.popupContentScale)
     val count = if (layout.popupBackground) 2 else 1
+    var expanded by rememberSaveable(layout.widgetId) { mutableStateOf(!compact) }
     Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp).testTag("popup_widget_controls"),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
         WidgetEditButtonGroup(layout.widgetFullWidth,
@@ -79,7 +89,16 @@ internal fun PopupWidgetControls(
             rememberWidgetConfigurationAction(layout, onDone), onDelete,
             modifier = Modifier.fillMaxWidth().testTag("popup_widget_actions"), background = layout.popupBackground,
             onBackgroundChange = { onChange(layout.copy(popupBackground = it), true) }, onDone = onDone)
-        Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
+        extra?.invoke()
+        if (compact) TextButton(onClick = { expanded = !expanded },
+            modifier = Modifier.align(Alignment.CenterHorizontally).height(36.dp)
+                .testTag("popup_widget_controls_expand")) {
+            Text(stringResource(
+                if (expanded) R.string.widget_controls_less else R.string.widget_controls_more))
+            Icon(painterResource(R.drawable.ms_expand_more), contentDescription = null,
+                modifier = Modifier.graphicsLayer { rotationZ = if (expanded) 180f else 0f })
+        }
+        if (expanded) Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
             if (layout.popupBackground) SegmentedListItem(
                 onClick = {
                     colorDraft = layout.popupBackgroundColor
@@ -227,10 +246,12 @@ internal fun PopupWidgetItem(
                 }
                 for ((edge, alignment) in edges) key(edge) {
                     var handle by remember { mutableStateOf<LayoutCoordinates?>(null) }
-                    val handleOffset = 20.dp + WidgetEditOutlineGap
+                    // Touch box mostly inside the widget, away from the
+                    // screen-edge gestures; only the dot sits on the outline.
                     Box(Modifier.align(alignment).offset(
-                        x = when (edge) { "left" -> -handleOffset; "right" -> handleOffset; else -> 0.dp },
-                        y = when (edge) { "top" -> -handleOffset; "bottom" -> handleOffset; else -> 0.dp }).size(40.dp)
+                        x = when (edge) { "left" -> (-4).dp; "right" -> 4.dp; else -> 0.dp },
+                        y = when (edge) { "top" -> (-4).dp; "bottom" -> 4.dp; else -> 0.dp }).size(48.dp)
+                        .systemGestureExclusion()
                         .onGloballyPositioned { handle = it }
                         .testTag("popup_widget_resize:$edge").semantics { contentDescription = label }
                         .pointerInput(enabled, minWidth, limitWidth, available, minHeight, limitHeight) {
@@ -270,7 +291,10 @@ internal fun PopupWidgetItem(
                                 }
                             }
                         }, contentAlignment = Alignment.Center) {
-                        Box(Modifier.size(20.dp).background(color, CircleShape)
+                        Box(Modifier.offset(
+                            x = when (edge) { "left" -> (-26).dp; "right" -> 26.dp; else -> 0.dp },
+                            y = when (edge) { "top" -> (-26).dp; "bottom" -> 26.dp; else -> 0.dp })
+                            .size(20.dp).background(color, CircleShape)
                             .border(2.dp, MaterialTheme.colorScheme.surface, CircleShape))
                     }
                 }

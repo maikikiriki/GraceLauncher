@@ -75,7 +75,7 @@ class PinItemViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch {
             try {
                 val currentSettings = settings.snapshots.first().settings
-                homeSidePadding = currentSettings.listAppearance.sidePadding
+                homeSidePadding = currentSettings.listAppearance.effectiveHomeSidePadding
                 val current = currentSettings.homeLayout
                 val savedWidgets = LauncherItemsRepository(database).snapshots.first().popups.values.flatten().mapNotNull { it.widget?.widgetId }
                 // Process recreation may happen just after the database took ownership.

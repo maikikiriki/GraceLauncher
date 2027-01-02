@@ -179,7 +179,7 @@ internal class MediaSessionRepository(
             metadata.text(MediaMetadata.METADATA_KEY_ALBUM_ART_URI) ?: metadata.text(MediaMetadata.METADATA_KEY_ART_URI)
                 ?: metadata.text(MediaMetadata.METADATA_KEY_DISPLAY_ICON_URI))
         val previous = _state.value.nowPlaying.takeIf { request == artRequest }
-        _state.update { it.copy(nowPlaying = NowPlaying(entry.id, entry.playerName, title, artist, previous?.artwork, playing,
+        val candidate = NowPlaying(entry.id, entry.playerName, title, artist, previous?.artwork, playing,
             canToggle = supports(PlaybackState.ACTION_PLAY_PAUSE) || supports(if (playing) PlaybackState.ACTION_PAUSE else PlaybackState.ACTION_PLAY),
             canPrevious = supports(PlaybackState.ACTION_SKIP_TO_PREVIOUS), canNext = supports(PlaybackState.ACTION_SKIP_TO_NEXT),
             revision = entry.revision,
@@ -192,7 +192,18 @@ internal class MediaSessionRepository(
             canSeek = supports(PlaybackState.ACTION_SEEK_TO),
             canShuffle = shuffleController?.available == true,
             shuffleEnabled = shuffleController?.active == true,
-            artworkSeedColor = previous?.artworkSeedColor)) }
+            artworkSeedColor = previous?.artworkSeedColor)
+        // Position heartbeats are not new playback: while playing, the UI
+        // extrapolates from the published anchor, so an unchanged
+        // projection (ignoring position) must not emit and recompose.
+        // A paused seek changes the position without playing and publishes.
+        val current = _state.value.nowPlaying
+        val heartbeat = current != null && candidate.playing &&
+            candidate.copy(positionMs = current.positionMs,
+                positionUpdatedAtMs = current.positionUpdatedAtMs) == current &&
+            kotlin.math.abs(candidate.positionMs -
+                current.positionAt(candidate.positionUpdatedAtMs)) <= 1_500
+        if (!heartbeat) _state.update { it.copy(nowPlaying = candidate) }
         if (request != artRequest) {
             artRequest = request
             artJob?.cancel()

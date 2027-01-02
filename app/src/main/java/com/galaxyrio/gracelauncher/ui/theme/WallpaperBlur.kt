@@ -96,15 +96,35 @@ private fun rememberRegionBlurAllowed(): Boolean {
     return enabled
 }
 
+/**
+ * Blur radius in coarse steps. Animating the drawer/search transition used
+ * to change the radius every frame, forcing the window/surface blur to
+ * re-render continuously; the scrim alpha still animates smoothly, so the
+ * eye sees the same fade with a handful of blur changes.
+ */
+internal fun quantizedBlurRadiusPx(radiusPx: Int): Int {
+    val clamped = radiusPx.coerceIn(0, 150)
+    if (clamped == 0) return 0
+    val step = 12
+    return ((clamped + step / 2) / step * step).coerceIn(step, 150)
+}
+
 @Composable
 internal fun WallpaperBlur(radius: Dp, modifier: Modifier, mode: WallpaperBlurMode = rememberWallpaperBlurMode()) {
     if (LocalView.current.isInEditMode) return
-    val radiusPx = with(LocalDensity.current) { radius.roundToPx() }.coerceIn(0, 150)
+    val radiusPx = quantizedBlurRadiusPx(with(LocalDensity.current) { radius.roundToPx() })
     when (mode) {
         WallpaperBlurMode.Window -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             val window = (LocalContext.current as? Activity)?.window ?: return
             // DecorView owns the background effect, including reattachment after returning via HOME.
-            SideEffect { window.setBackgroundBlurRadius(radiusPx) }
+            // Only touch the window when the quantized radius actually changes.
+            val applied = remember(window) { mutableIntStateOf(-1) }
+            SideEffect {
+                if (applied.intValue != radiusPx) {
+                    applied.intValue = radiusPx
+                    window.setBackgroundBlurRadius(radiusPx)
+                }
+            }
             DisposableEffect(window) {
                 onDispose { window.setBackgroundBlurRadius(0) }
             }

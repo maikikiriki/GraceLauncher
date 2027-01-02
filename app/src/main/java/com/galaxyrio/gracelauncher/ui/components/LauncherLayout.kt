@@ -17,8 +17,9 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -99,11 +100,14 @@ internal fun stableStatusBarInset(): Dp {
 internal fun desktopBottomInset(): Dp =
     WindowInsets.systemBars.union(WindowInsets.displayCutout).asPaddingValues().calculateBottomPadding()
 
-/** Fade only foreground content, never paint a status-bar-colored strip over the wallpaper. */
+/**
+ * Fade only foreground content, never paint a status-bar-colored strip over
+ * the wallpaper. The offscreen layer is only the fade strip at the top,
+ * not the whole screen: content below the strip draws directly (clipped),
+ * and only the strip is composited through the gradient mask.
+ */
 internal fun Modifier.statusBarContentFade(height: Dp = LauncherLayout.TopFadeHeight): Modifier =
-    if (height <= 0.dp) this else graphicsLayer {
-        compositingStrategy = CompositingStrategy.Offscreen
-    }.drawWithCache {
+    if (height <= 0.dp) this else drawWithCache {
         val fadeHeight = height.toPx().coerceAtMost(size.height)
         val mask = Brush.verticalGradient(
             colors = listOf(Color.Transparent, Color.Black),
@@ -111,7 +115,13 @@ internal fun Modifier.statusBarContentFade(height: Dp = LauncherLayout.TopFadeHe
             endY = fadeHeight,
         )
         onDrawWithContent {
-            drawContent()
-            drawRect(mask, size = Size(size.width, fadeHeight), blendMode = BlendMode.DstIn)
+            clipRect(top = fadeHeight) { this@onDrawWithContent.drawContent() }
+            if (fadeHeight > 0f) {
+                val canvas = drawContext.canvas
+                canvas.saveLayer(Rect(0f, 0f, size.width, fadeHeight), Paint())
+                clipRect(bottom = fadeHeight) { this@onDrawWithContent.drawContent() }
+                drawRect(mask, size = Size(size.width, fadeHeight), blendMode = BlendMode.DstIn)
+                canvas.restore()
+            }
         }
     }

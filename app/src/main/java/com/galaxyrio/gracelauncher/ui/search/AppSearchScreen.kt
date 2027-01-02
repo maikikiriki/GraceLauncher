@@ -133,7 +133,7 @@ internal fun AppSearchScreen(
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
     }
-    val extension = remember(context) { SearchExtension(context) }
+    val builtIn = remember(context) { BuiltInSearch(context) }
     val access = rememberSearchAccess()
     val categories = settings.categories(access, hasContactsAccess, uiState.settings.calendarAgenda &&
         uiState.scheduleStatus != ScheduleStatus.PermissionRequired)
@@ -238,17 +238,11 @@ internal fun AppSearchScreen(
     }
     val fileTerm = query.takeIf { it.isNotEmpty() && it.length <= 256 }
     val files = searchBatch(fileTerm?.takeIf { access.files && settings.files && includes(SearchCategory.Files) }, 100) {
-        extension.files(query, cloud = false)
-    }
-    val cloud = searchBatch(fileTerm?.takeIf {
-        access.cloud && settings.cloud && (category == SearchCategory.Cloud ||
-            category == SearchCategory.All && allowCloudLookup(it))
-    }, 400) {
-        extension.files(query, cloud = true)
+        builtIn.files(query)
     }
     val currencyQuery = access.network && settings.currency && includes(SearchCategory.Tools) &&
         remember(query) { SearchTools.isCurrencyQuery(query) }
-    val rates = searchBatch(Unit.takeIf { currencyQuery }, 250) { extension.rates() }
+    val rates = searchBatch(Unit.takeIf { currencyQuery }, 250) { builtIn.rates() }
     val currency = remember(query, rates) {
         if (rates.values.isEmpty()) null else SearchTools.currency(query, rates.values)
     }
@@ -261,25 +255,23 @@ internal fun AppSearchScreen(
         allowSuggestions(query, category, localReady,
             local.isNotEmpty() || files.values.isNotEmpty() || currencyQuery)
     val web = searchBatch((query to source).takeIf { suggest }, 350) {
-        extension.suggestions(query, checkNotNull(source))
+        builtIn.suggestions(query, checkNotNull(source))
     }
-    val results = remember(local, files, cloud, currency, web, offerWeb) {
+    val results = remember(local, files, currency, web, offerWeb) {
         buildList {
             addAll(local)
             if (currency != null) add(indexOfFirst { it !is SearchResult.Tool && it !is SearchResult.Calculation }
                 .takeIf { it >= 0 } ?: size, SearchResult.Tool(currency, "currency"))
             files.values.forEach { add(SearchResult.File(it)) }
-            cloud.values.forEach { add(SearchResult.File(it)) }
             web.values.forEach { add(SearchResult.Suggestion(it)) }
             if (offerWeb) add(SearchResult.Internet)
         }
     }
     // Network completions never replace the typed query as the keyboard's submit target.
     val first = results.firstOrNull { it !is SearchResult.Suggestion }
-    val pending = files.pending || cloud.pending || web.pending || rates.pending
+    val pending = files.pending || web.pending || rates.pending
     val problem = when {
         files.failed -> R.string.search_file_failed
-        cloud.failed -> R.string.search_cloud_failed
         currencyQuery && !rates.pending && currency == null -> R.string.search_rate_failed
         else -> null
     }
@@ -335,7 +327,7 @@ internal fun AppSearchScreen(
                 val opened = when (result) {
                     is SearchResult.Tool -> context.openTool(result.tool)
                     is SearchResult.Suggestion -> SearchLauncher.internet(context, result.text, settings)
-                    is SearchResult.File -> extension.open(context, result.file)
+                    is SearchResult.File -> builtIn.open(context, result.file)
                     is SearchResult.Contact -> SearchLauncher.contact(context, result.contact)
                     SearchResult.Internet -> SearchLauncher.internet(context, query, settings)
                 }
@@ -432,9 +424,6 @@ internal fun AppSearchScreen(
                 SearchResultRow(label, result.key, first = selected, badge = badge, onClick = { open(result, it) },
                     subtitle = subtitle, trailing = {
                         when {
-                            result is SearchResult.File && result.file.canCopy -> CopyAddressButton(result.key) {
-                                extension.address(result.file)
-                            }
                             number != null && settings.quickActions -> ContactActions(number, result.key) {
                                 keyboard?.hide()
                                 onDismiss()
@@ -458,7 +447,6 @@ internal fun AppSearchScreen(
                         }
                         is SearchResult.File -> SearchGlyph(iconModifier, when {
                             result.file.directory -> R.drawable.ms_folder
-                            result.file.source == "cloud" -> R.drawable.ms_cloud
                             else -> R.drawable.feed_article
                         })
                         is SearchResult.Event -> SearchGlyph(iconModifier, R.drawable.ms_calendar_month)

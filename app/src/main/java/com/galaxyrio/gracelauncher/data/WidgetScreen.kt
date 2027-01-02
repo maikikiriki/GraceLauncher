@@ -6,6 +6,23 @@ import org.json.JSONObject
 /** Reuse mixed-content storage and widget ownership, without creating a fake folder. */
 const val WidgetScreenKey = "com.galaxyrio.gracelauncher/widget-screen"
 
+/**
+ * Safe ceiling for a widget's height on the widget screen, in grid rows.
+ * The screen scrolls vertically and grows as widgets are added or stretched,
+ * so this is not a screen limit: 200 rows (about 200 x 112 dp) only guards
+ * against corrupt data. A provider's own maxResizeHeight still applies.
+ */
+const val MaxWidgetRows = 200
+
+/**
+ * Widget IDs Vista itself placed (home, widget screen, popups, stacks),
+ * from its own storage. Enumerating every installed provider to find them
+ * woke the package manager for hundreds of apps Vista does not host.
+ */
+internal fun ownWidgetIds(popups: Map<String, List<PopupItem>>, homeWidgetId: Int): List<Int> =
+    (popups.values.flatten().mapNotNull { it.widget?.widgetId } + homeWidgetId)
+        .filter { it > 0 }.distinct()
+
 fun widgetScreenOwner(label: String) = LauncherApp(
     requireNotNull(ComponentName.unflattenFromString(WidgetScreenKey)), label, null,
 )
@@ -18,11 +35,28 @@ data class WidgetScreenSettings(
     val topOffsetDp: Float = 0f,
     val disableScrolling: Boolean = false,
     val alignWithHome: Boolean = false,
+    /** Vista Launcher widget refresh policy: general, per widget, last asked. */
+    val defaultUpdatePolicy: String = WidgetUpdatePolicy.Auto,
+    val widgetUpdatePolicies: Map<Int, String> = emptyMap(),
+    val widgetLastUpdated: Map<Int, Long> = emptyMap(),
+    /** Corner add/settings buttons: false = top right (original), true = bottom right. */
+    val buttonsAtBottom: Boolean = false,
 ) {
+    fun updatePolicyFor(appWidgetId: Int): String =
+        WidgetUpdatePolicy.effective(widgetUpdatePolicies[appWidgetId], defaultUpdatePolicy)
+
     fun encode(): String = JSONObject().put("enabled", enabled).put("swipeToOpen", swipeToOpen)
         .put("columns", columns.coerceIn(2, 8)).put("editingLocked", editingLocked)
         .put("topOffsetDp", normalizedOffset(topOffsetDp)).put("disableScrolling", disableScrolling)
-        .put("alignWithHome", alignWithHome).toString()
+        .put("alignWithHome", alignWithHome)
+        .put("defaultUpdatePolicy", WidgetUpdatePolicy.normalized(defaultUpdatePolicy))
+        .put("widgetUpdatePolicies", JSONObject().apply {
+            widgetUpdatePolicies.forEach { (id, policy) ->
+                put(id.toString(), WidgetUpdatePolicy.normalized(policy)) } })
+        .put("widgetLastUpdated", JSONObject().apply {
+            widgetLastUpdated.forEach { (id, at) -> put(id.toString(), at) } })
+        .put("buttonsAtBottom", buttonsAtBottom)
+        .toString()
 
     companion object {
         internal const val MaxTopOffsetDp = 1200f
@@ -31,10 +65,26 @@ data class WidgetScreenSettings(
 
         fun decode(json: String?): WidgetScreenSettings = runCatching {
             val data = JSONObject(json ?: "{}")
+            fun policies(key: String): Map<Int, String> =
+                data.optJSONObject(key)?.let { json ->
+                    json.keys().asSequence().mapNotNull { id ->
+                        id.toIntOrNull()?.let { it to WidgetUpdatePolicy.normalized(json.optString(id)) }
+                    }.toMap()
+                }.orEmpty()
+            fun stamps(key: String): Map<Int, Long> =
+                data.optJSONObject(key)?.let { json ->
+                    json.keys().asSequence().mapNotNull { id ->
+                        id.toIntOrNull()?.let { it to json.optLong(id) }
+                    }.filter { it.second > 0 }.toMap()
+                }.orEmpty()
             WidgetScreenSettings(data.optBoolean("enabled", true), data.optBoolean("swipeToOpen", true),
                 data.optInt("columns", 4).coerceIn(2, 8), data.optBoolean("editingLocked", false),
                 normalizedOffset(data.optDouble("topOffsetDp", 0.0).toFloat()), data.optBoolean("disableScrolling", false),
-                data.optBoolean("alignWithHome", false))
+                data.optBoolean("alignWithHome", false),
+                WidgetUpdatePolicy.normalized(data.optString("defaultUpdatePolicy", WidgetUpdatePolicy.Auto)),
+                policies("widgetUpdatePolicies"), stamps("widgetLastUpdated"),
+                // Absent in older backups: keep the original top-right buttons.
+                data.optBoolean("buttonsAtBottom", false))
         }.getOrDefault(WidgetScreenSettings())
     }
 }
@@ -51,7 +101,7 @@ data class WidgetGridPlacement(val column: Int?, val row: Int?, val columns: Int
         fun decode(value: JSONObject?): WidgetGridPlacement? = value?.let {
             WidgetGridPlacement(it.optInt("column", -1).takeIf { n -> n >= 0 },
                 it.optInt("row", -1).takeIf { n -> n >= 0 },
-                it.optInt("columns", 1).coerceIn(1, 8), it.optInt("rows", 1).coerceIn(1, 20),
+                it.optInt("columns", 1).coerceIn(1, 8), it.optInt("rows", 1).coerceIn(1, MaxWidgetRows),
                 it.optInt("restoreColumn", -1).takeIf { n -> n >= 0 }?.coerceAtMost(7),
                 it.optInt("restoreColumns", -1).takeIf { n -> n > 0 }?.coerceAtMost(8))
         }
@@ -85,7 +135,7 @@ internal fun restoreWidgetGrid(entries: List<PopupItem>, columns: Int, sizes: Ma
         val requested = if (entry.widget == null) sizes[entry.key] ?: WidgetGridSize() else
             saved?.let { WidgetGridSize(it.columns, it.rows) } ?: sizes[entry.key] ?: WidgetGridSize(2, 2)
         val fullWidth = entry.widget?.widgetFullWidth == true
-        val size = WidgetGridSize(if (fullWidth) width else requested.columns.coerceIn(1, width), requested.rows.coerceIn(1, 20))
+        val size = WidgetGridSize(if (fullWidth) width else requested.columns.coerceIn(1, width), requested.rows.coerceIn(1, MaxWidgetRows))
         val cell = WidgetGridCell(entry.key, if (fullWidth) 0 else (saved?.column ?: 0).coerceIn(0, width - size.columns),
             saved?.row?.coerceAtLeast(0) ?: 0, size)
         placed += vacantWidgetCell(cell, width, placed)

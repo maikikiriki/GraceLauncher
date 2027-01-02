@@ -108,6 +108,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -394,6 +395,7 @@ data class LauncherUiState(
         }
 }
 
+@OptIn(kotlinx.coroutines.FlowPreview::class)
 class LauncherViewModel(application: Application) : AndroidViewModel(application) {
     private val iconPacks = IconPackRepository.get(application)
     private val appRepository = AppRepository.get(application, iconPacks)
@@ -466,20 +468,51 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     private var pendingScheduleRead: ScheduleReadRequest? = null
     private var schedulePollingJob: Job? = null
     private var calendarForeground = false
+    // Catalog work is foreground-only: package/profile/date signals that
+    // arrive with the screen off or another app in front only mark the
+    // catalog dirty. The rebuild (and its icon decoding) happens on the
+    // next resume, coalesced by a short debounce while already visible.
+    private var foreground = false
+    private var catalogDirty = false
+    private var catalogDebounceJob: Job? = null
+    private var lastCatalogSignal: Pair<CatalogInputs, String>? = null
     private var calendarHomeVisible = false
     private var calendarHomeRefreshPending = false
     private var weatherLoadJob: Job? = null
     private val usageRepository = com.galaxyrio.gracelauncher.data.UsageRepository.get(application)
     private var usageLoadJob: Job? = null
+    private var lastUsageRefresh = 0L
+    private var usageDisabledCleanup: Pair<Boolean, Boolean>? = null
     private var lastWeatherRefresh = 0L
     private var lastWeatherRequest: Triple<WeatherConnectionMode, String?, String?>? = null
     private var iconPackDiscoveryJob: Job? = null
     private var retryIconPacksAfter = 0L
     private val dateReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
-            refreshApps()
+            // CONFIGURATION/WALLPAPER/TIME broadcasts whose catalog inputs
+            // (density, night mode, locale, day, theme seed) did not change
+            // must not rebuild the whole catalog. A real change marks it
+            // dirty; the rebuild waits for the foreground.
+            val signal = catalogInputs() to startupCacheKey()
+            if (signal != lastCatalogSignal) {
+                lastCatalogSignal = signal
+                styledShortcuts.evictAll()
+                catalogRefresh.invalidate()
+                markCatalogDirty()
+            }
             // Reapply system temperature preferences and date/time interpretation to cached pushes.
-            if (_uiState.value.settings.weatherConnection.mode == WeatherConnectionMode.Gadgetbridge) refreshWeather()
+            if (_uiState.value.settings.weatherConnection.mode == WeatherConnectionMode.Gadgetbridge) refreshWeather(force = false)
+        }
+    }
+
+    /** Coalesce bursts of package/profile changes into one foreground rebuild. */
+    private fun markCatalogDirty() {
+        catalogDirty = true
+        if (!foreground) return
+        catalogDebounceJob?.cancel()
+        catalogDebounceJob = viewModelScope.launch {
+            delay(3_000)
+            if (foreground && catalogDirty) refreshOnResume()
         }
     }
 
@@ -494,7 +527,9 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             appRepository.revision.collect {
                 styledShortcuts.evictAll()
                 refreshWeather(force = false)
-                refreshOnResume()
+                // Never rebuild the catalog with the screen off: mark dirty
+                // and rebuild on resume (debounced while visible).
+                markCatalogDirty()
             }
         }
         viewModelScope.launch {
@@ -541,22 +576,24 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                 // Refresh after the final signal, so a forecast update following
                 // a current-conditions update is never lost to a leading-edge throttle.
                 delay(500)
-                if (_uiState.value.settings.weatherConnection.mode == WeatherConnectionMode.LocationUpdateNotifier) refreshWeather()
+                if (_uiState.value.settings.weatherConnection.mode == WeatherConnectionMode.LocationUpdateNotifier) refreshWeather(force = false)
             }
         }
         viewModelScope.launch {
             gadgetbridgeWeatherRepository.events.collect {
-                if (_uiState.value.settings.weatherConnection.mode == WeatherConnectionMode.Gadgetbridge) refreshWeather()
+                if (_uiState.value.settings.weatherConnection.mode == WeatherConnectionMode.Gadgetbridge) refreshWeather(force = false)
             }
         }
         viewModelScope.launch {
-            appNotifications.state.collect { notifications -> _uiState.update { it.copy(notifications = notifications) } }
+            // Coalesce notification bursts (group posts, progress ticks)
+            // into one UI update; the final state is always delivered.
+            appNotifications.state.debounce(300).collect { notifications -> _uiState.update { it.copy(notifications = notifications) } }
         }
         viewModelScope.launch {
             mediaRepository.state.collect { media -> _uiState.update { it.copy(media = media) } }
         }
         viewModelScope.launch {
-            appNotifications.categoryState.collect { memberships -> _uiState.update { it.copy(categoryNotifications = memberships) } }
+            appNotifications.categoryState.debounce(300).collect { memberships -> _uiState.update { it.copy(categoryNotifications = memberships) } }
         }
         ContextCompat.registerReceiver(application, dateReceiver, IntentFilter().apply {
             addAction(Intent.ACTION_DATE_CHANGED)
@@ -695,7 +732,8 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         styledShortcuts.evictAll()
         if (_uiState.value.appLoadFailed) appRepository.invalidateAll()
         catalogRefresh.invalidate()
-        refreshOnResume()
+        lastCatalogSignal = catalogInputs() to startupCacheKey()
+        if (foreground) refreshOnResume() else catalogDirty = true
     }
 
     fun refreshProfiles() {
@@ -704,6 +742,10 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun refreshOnResume() {
+        foreground = true
+        catalogDirty = false
+        catalogDebounceJob?.cancel()
+        lastCatalogSignal = catalogInputs() to startupCacheKey()
         refreshUsage()
         mediaRepository.refresh()
         refreshWeather(force = false)
@@ -735,7 +777,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         profileRefreshPending = true
         if (profileRefreshJob?.isActive == true) return
         profileRefreshJob = viewModelScope.launch {
-            while (profileRefreshPending) {
+            while (foreground && profileRefreshPending) {
                 profileRefreshPending = false
                 try {
                     restoreStartupPreview()
@@ -813,7 +855,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         val favorites = favoritesStore.savedFavorites().orEmpty().toSet()
         val priority = favorites + _uiState.value.folders.filter { it.key in favorites }.flatMap { it.appKeys }
         suspend fun publish(entries: List<LauncherApp>) = withContext(Dispatchers.Main.immediate) {
-            if (repositoryRevision == appRepository.revision.value && key == startupCacheKey() &&
+            if (foreground && repositoryRevision == appRepository.revision.value && key == startupCacheKey() &&
                 entryKeys == previewEntryKeys()) publishPreview(entries)
         }
         try {
@@ -838,7 +880,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     }
 
     private fun refreshIconPackChoices() {
-        if (iconPackDiscoveryJob?.isActive == true) return
+        if (!foreground || iconPackDiscoveryJob?.isActive == true) return
         iconPackDiscoveryJob = viewModelScope.launch {
             _uiState.update { it.copy(isLoadingIconPacks = true) }
             try {
@@ -853,11 +895,15 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     }
 
     private fun refreshCatalog() {
+        if (!foreground) { catalogDirty = true; return }
         if (!itemsReady || _uiState.value.isLoadingSettings || _uiState.value.settingsLoadFailed) return
         if (appLoadJob?.isActive == true || catalogRefresh.pending(catalogInputs()) == null) return
         appLoadJob = viewModelScope.launch {
             // Resumes share this job. A change during IO queues one pass for the latest inputs.
             while (true) {
+                // No new pass starts in background; pause cancels this job.
+                // The pending revision rebuilds on resume.
+                if (!foreground) { catalogDirty = true; break }
                 val request = catalogRefresh.start(catalogInputs()) ?: break
                 val iconSettings = _uiState.value.settings
                 val snapshot = itemsSnapshot
@@ -904,6 +950,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                         val preview = mutableListOf<LauncherApp>()
                         val ordered = personal.sortedBy { it.key !in favorites }
                         for ((index, app) in ordered.withIndex()) {
+                            kotlinx.coroutines.currentCoroutineContext().ensureActive()
                             preview += decorate(app)
                             if (index == ordered.lastIndex || (app.key in favorites && ordered.getOrNull(index + 1)?.key !in favorites)) {
                                 withContext(Dispatchers.Main.immediate) {
@@ -927,7 +974,10 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                         decorate(current.asApp(owner))
                     }
                     val shown = snapshot.shortcuts.filter { it.showInAppList }.map { it.itemKey }.toSet()
-                    val displayedApps = (apps.map { decorate(it) } + shortcuts.filter { it.key in shown })
+                    val displayedApps = (apps.map {
+                        kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                        decorate(it)
+                    } + shortcuts.filter { it.key in shown })
                         .sortedWith(LauncherAppOrder)
                     // Keep this virtual folder out of the editable folder table, but
                     // render its saved icon through the same item-icon pipeline.
@@ -993,6 +1043,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     }
 
     private fun refreshPrivateApps() {
+        if (!foreground) { catalogDirty = true; return }
         privateAppLoadJob?.cancel()
         val state = _uiState.value
         val snapshot = itemsSnapshot
@@ -1075,12 +1126,18 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     fun refreshWeather(force: Boolean = true) {
         val state = _uiState.value
         if (state.isLoadingSettings || state.settingsLoadFailed || !state.settings.weatherEnabled) {
-            weatherLoadJob?.cancel()
+            // Disabled: cancel and clear once, then return without
+            // touching state on every resume/push.
+            if (weatherLoadJob?.isActive == true) weatherLoadJob?.cancel()
             lastWeatherRefresh = 0L
             lastWeatherRequest = null
-            _uiState.update { it.copy(weather = WeatherState()) }
+            if (state.weather != WeatherState())
+                _uiState.update { it.copy(weather = WeatherState()) }
             return
         }
+        // External provider events can arrive while another app is open.
+        // Refresh on resume instead of starting I/O in the background.
+        if (!foreground) return
         val connection = state.settings.weatherConnection
         val gadgetbridge = connection.mode == WeatherConnectionMode.Gadgetbridge
         val locationId = if (gadgetbridge) connection.gadgetbridgeLocationId else state.settings.weatherLocationId
@@ -1137,6 +1194,33 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun setCalendarForeground(active: Boolean) {
+        foreground = active
+        if (!active) {
+            // Cancel optional catalogue work, not writes initiated by the user.
+            // A cancelled revision stays pending and is rebuilt on resume.
+            if (appLoadJob?.isActive == true || profileRefreshJob?.isActive == true ||
+                privateAppLoadJob?.isActive == true) catalogDirty = true
+            catalogDebounceJob?.cancel()
+            appLoadJob?.cancel()
+            appLoadJob = null
+            profileRefreshJob?.cancel()
+            profileRefreshJob = null
+            profileRefreshPending = false
+            privateAppLoadJob?.cancel()
+            privateAppLoadJob = null
+            iconPackDiscoveryJob?.cancel()
+            iconPackDiscoveryJob = null
+            _uiState.update { state ->
+                if (!state.isLoadingApps && !state.privateAppsLoading && !state.isLoadingIconPacks) state
+                else state.copy(isLoadingApps = false, privateAppsLoading = false, isLoadingIconPacks = false)
+            }
+        }
+        if (!active && weatherLoadJob?.isActive == true) {
+            weatherLoadJob?.cancel()
+            lastWeatherRequest = null
+        }
+        if (active && catalogDirty) refreshOnResume()
+        else if (active) refreshWeather(force = false)
         if (calendarForeground == active) return
         calendarForeground = active
         updateCalendarRefreshPolicy()
@@ -1445,6 +1529,14 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                     presentationOnly = true)
             }
             searchIndex.invalidate({ it.packageName == packageName && (it.user ?: personalUser) == user })
+            // Fine-grained invalidation above covers search/popups. Only a
+            // saved shortcut row of this package needs the catalog, and
+            // even then the rebuild is dirty-marked, not run in background.
+            if (itemsSnapshot.shortcuts.any { it.packageName == packageName }) {
+                styledShortcuts.evictAll()
+                catalogRefresh.invalidate()
+                markCatalogDirty()
+            }
         }
     }
 
@@ -1550,6 +1642,18 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     suspend fun exportBackup(uri: Uri): Result<Unit> = runBackup(uri, restoring = false)
 
     suspend fun restoreBackup(uri: Uri): Result<Unit> = runBackup(uri, restoring = true)
+
+    suspend fun validateBackup(uri: Uri): Result<Unit> = try {
+        withContext(Dispatchers.IO) {
+            val input = getApplication<Application>().contentResolver.openInputStream(uri)
+                ?: throw java.io.IOException("The backup file could not be opened.")
+            input.use { launcherBackup.validate(it) }
+        }
+        Result.success(Unit)
+    } catch (error: Exception) {
+        if (error is CancellationException) throw error
+        Result.failure(error)
+    }
 
     private suspend fun runBackup(uri: Uri, restoring: Boolean): Result<Unit> {
         if (_uiState.value.backupInProgress) return Result.failure(IllegalStateException("A backup operation is already running."))
@@ -1718,9 +1822,27 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         val needOpenCounts = state.needsCategoryOpenCounts
         val access = usageRepository.hasAccess()
         if (!settings.enabled || !access) {
+            // Disabled/no access: clear once (the repository drops its
+            // cached ranking/opens), then return early on every resume
+            // instead of launching a refresh job that does nothing.
+            val cleared = com.galaxyrio.gracelauncher.data.UsageSnapshot(hasAccess = access)
+            if (_uiState.value.usage != cleared)
+                _uiState.update { it.copy(usage = cleared) }
+            val key = settings.enabled to access
+            if (usageDisabledCleanup == key) return
+            usageDisabledCleanup = key
             usageLoadJob?.cancel()
-            _uiState.update { it.copy(usage = com.galaxyrio.gracelauncher.data.UsageSnapshot(hasAccess = access)) }
-        } else if (usageLoadJob?.isActive == true && !forceRanking) return
+            usageLoadJob = viewModelScope.launch {
+                usageRepository.refresh(settings, forceRanking = false, needOpenCounts = false)
+            }
+            return
+        }
+        usageDisabledCleanup = null
+        if (usageLoadJob?.isActive == true && !forceRanking) return
+        // Resume happens constantly; usage stats only need a 5-minute cadence.
+        if (!forceRanking && lastUsageRefresh > 0L &&
+            SystemClock.elapsedRealtime() - lastUsageRefresh < 300_000L) return
+        lastUsageRefresh = SystemClock.elapsedRealtime()
         if (forceRanking) usageLoadJob?.cancel()
         if (settings.enabled && access) _uiState.update { it.copy(usage = it.usage.copy(hasAccess = true, loading = true)) }
         usageLoadJob = viewModelScope.launch {

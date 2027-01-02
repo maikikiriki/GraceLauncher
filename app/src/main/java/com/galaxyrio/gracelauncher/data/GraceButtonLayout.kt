@@ -4,11 +4,8 @@ import kotlin.math.abs
 
 enum class GraceButtonAlignment { Left, Center, Right }
 
-enum class GraceButtonVisibility {
-    Favorites, AppList, Both;
-
-    fun includes(appList: Boolean): Boolean = this == Both || this == if (appList) AppList else Favorites
-}
+/** Pages the Vista button can appear on; each one is chosen independently. */
+enum class GraceButtonPage { Home, AppList, Feed, Widgets }
 
 /** Distances are dp from the safe viewport's sides/bottom, not from the icon's center. */
 data class GraceButtonLayout(
@@ -16,8 +13,26 @@ data class GraceButtonLayout(
     val sideMargin: Float = 56f,
     val bottomMargin: Float = 22f,
     val size: Float = 54f,
-    val showOn: GraceButtonVisibility = GraceButtonVisibility.Favorites,
+    // Vista Launcher: home only by default; the other pages are opt-in.
+    val showOnHome: Boolean = true,
+    val showOnAppList: Boolean = false,
+    val showOnFeed: Boolean = false,
+    val showOnWidgets: Boolean = false,
 ) {
+    fun showsOn(page: GraceButtonPage): Boolean = when (page) {
+        GraceButtonPage.Home -> showOnHome
+        GraceButtonPage.AppList -> showOnAppList
+        GraceButtonPage.Feed -> showOnFeed
+        GraceButtonPage.Widgets -> showOnWidgets
+    }
+
+    fun withPage(page: GraceButtonPage, show: Boolean): GraceButtonLayout = when (page) {
+        GraceButtonPage.Home -> copy(showOnHome = show)
+        GraceButtonPage.AppList -> copy(showOnAppList = show)
+        GraceButtonPage.Feed -> copy(showOnFeed = show)
+        GraceButtonPage.Widgets -> copy(showOnWidgets = show)
+    }
+
     fun normalized() = copy(
         sideMargin = sideMargin.takeIf { it.isFinite() }?.coerceIn(0f, 2000f) ?: 56f,
         bottomMargin = bottomMargin.takeIf { it.isFinite() }?.coerceIn(0f, 2000f) ?: 22f,

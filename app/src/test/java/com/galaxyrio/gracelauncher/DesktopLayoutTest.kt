@@ -19,14 +19,22 @@ class DesktopLayoutTest {
         for (list in listOf(defaults, widgets, apps, blank)) {
             assertEquals(DesktopLayout.Compact, DesktopLayout.resolve(DpSize(599.dp, 980.dp), list, true))
         }
-        assertEquals(DesktopLayout.DualColumn, DesktopLayout.resolve(DpSize(600.dp, 360.dp), defaults, true))
-        assertEquals(DesktopLayout.HomeAndWidgets, DesktopLayout.resolve(DpSize(800.dp, 360.dp), widgets, true))
+        // Vista Launcher: full-width landscape is on by default, so a wide
+        // sideways window is one Compact screen, never split panels.
+        assertEquals(DesktopLayout.Compact, DesktopLayout.resolve(DpSize(600.dp, 360.dp), defaults, true))
+        assertEquals(DesktopLayout.Compact, DesktopLayout.resolve(DpSize(800.dp, 360.dp), widgets, true))
+        assertEquals(DesktopLayout.Compact, DesktopLayout.resolve(DpSize(1280.dp, 800.dp), apps, false))
+        // Wide portrait keeps the split layouts.
         assertEquals(DesktopLayout.HomeAndApps, DesktopLayout.resolve(DpSize(760.dp, 800.dp), apps, true))
-        assertEquals(DesktopLayout.HomeAndBlank, DesktopLayout.resolve(DpSize(600.dp, 360.dp), blank, true))
+        assertEquals(DesktopLayout.HomeAndWidgets, DesktopLayout.resolve(DpSize(700.dp, 900.dp), widgets, true))
+        // Turning it off restores the split landscape layouts.
+        val split = defaults.copy(fullWidthLandscape = false)
+        assertEquals(DesktopLayout.DualColumn, DesktopLayout.resolve(DpSize(600.dp, 360.dp), split, true))
+        assertEquals(DesktopLayout.HomeAndWidgets, DesktopLayout.resolve(DpSize(800.dp, 360.dp), widgets.copy(fullWidthLandscape = false), true))
+        assertEquals(DesktopLayout.HomeAndBlank, DesktopLayout.resolve(DpSize(600.dp, 360.dp), blank.copy(fullWidthLandscape = false), true))
         assertTrue(DesktopLayout.HomeAndBlank.dualColumnDrawer)
         assertEquals(DesktopLayout.DualColumn, DesktopLayout.resolve(true, blank.copy(dualColumnHome = true), true))
         assertEquals(DesktopLayout.DualColumn, DesktopLayout.resolve(true, blank, false))
-        assertEquals(DesktopLayout.DualColumn, DesktopLayout.resolve(DpSize(1280.dp, 800.dp), apps, false))
     }
 
     @Test fun doublesOnlyOuterSpaceAndCapsTheWholeColumnIncludingItsInsets() {

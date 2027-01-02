@@ -175,7 +175,8 @@ private fun rememberMediaPosition(media: NowPlaying, enabled: Boolean, interacti
             lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 while (true) {
                     value = media.positionAt(SystemClock.elapsedRealtime())
-                    delay(250)
+                    // One tick per second is plenty for a progress bar.
+                    delay(1_000)
                 }
             }
         }

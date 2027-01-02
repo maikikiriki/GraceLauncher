@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="1080"
+    android:viewportHeight="1080">
+    <!-- Vista Launcher "V" glyph, drawn for this fork in the visual language
+         of the Grace Launcher "G": same 1080px artboard, bold geometric band,
+         flat terminals, 18px miter stroke. See VISTA_LAUNCHER.md. -->
+    <!-- In-app glyph: original artwork proportions, without adaptive-icon compensation. -->
+    <group android:pivotX="540" android:pivotY="540"
+        android:scaleX="1" android:scaleY="1">
+        <path
+            android:fillColor="#FF000000"
+            android:strokeColor="#FF000000"
+            android:strokeWidth="18"
+            android:strokeLineJoin="miter"
+            android:strokeMiterLimit="10"
+            android:pathData="M270,252 L540,828 L810,252 L702,252 L540,594 L378,252 Z" />
+    </group>
+</vector>

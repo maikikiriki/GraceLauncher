@@ -122,6 +122,7 @@ import com.galaxyrio.gracelauncher.ui.components.favoriteUsageLabel
 import com.galaxyrio.gracelauncher.ui.components.FolderRow
 import com.galaxyrio.gracelauncher.ui.components.AppStack
 import com.galaxyrio.gracelauncher.ui.components.LauncherLayout
+import com.galaxyrio.gracelauncher.ui.components.LocalListAppearance
 import com.galaxyrio.gracelauncher.ui.components.horizontalPadding
 import com.galaxyrio.gracelauncher.ui.components.stableStatusBarInset
 import com.galaxyrio.gracelauncher.ui.components.desktopBottomInset
@@ -172,6 +173,8 @@ fun HomeScreen(
     dualColumn: Boolean = false,
     blankOnRight: Boolean = false,
     outerMargin: Dp = 0.dp,
+    /** Settings preview: free vertical scroll, no baseline anchoring or top inset. */
+    previewMode: Boolean = false,
 ) {
     val now by rememberHomeTime()
     val headphones by rememberHeadphonesConnected()
@@ -190,7 +193,17 @@ fun HomeScreen(
         homeRows(entries, dualColumn, favoriteFolders.values)
     }
     val rowKeys = rows.keys.toList()
-    val horizontalPadding = if (wideLayout) 0.dp else uiState.settings.listAppearance.horizontalPadding
+    val homeAppearance = LocalListAppearance.current
+    val horizontalPadding = if (wideLayout) 0.dp else homeAppearance.horizontalPadding
+    // Blocks that do not follow the home margin keep the shared list margin.
+    val listHorizontalPadding = uiState.settings.listAppearance.horizontalPadding
+    fun blockPadding(movesWithHomeMargin: Boolean): Dp = when {
+        wideLayout -> 0.dp
+        movesWithHomeMargin -> homeAppearance.horizontalPadding
+        else -> listHorizontalPadding
+    }
+    fun blockOffset(movesWithHomeMargin: Boolean): Dp =
+        if (wideLayout && !movesWithHomeMargin) (listHorizontalPadding - homeAppearance.horizontalPadding) * 2 else 0.dp
     val media = uiState.homeMedia ?: if (uiState.settings.mediaPlayer && uiState.settings.mediaAlwaysVisible &&
         !uiState.isLoadingSettings && !uiState.settingsLoadFailed) NowPlaying(
         sessionId = IdleMediaSessionId, playerName = stringResource(R.string.settings_media_player),
@@ -201,7 +214,7 @@ fun HomeScreen(
     val homeLayout = uiState.settings.homeLayout
     var topOffset by remember(homeLayout.topOffsetDp) { mutableFloatStateOf(homeLayout.topOffsetDp) }
     var capturedBaseline by key(wideLayout, dualColumn) { rememberSaveable { mutableStateOf<Float?>(null) } }
-    var baselinePinned by rememberSaveable { mutableStateOf(true) }
+    var baselinePinned by rememberSaveable { mutableStateOf(!previewMode) }
     val rowHeights = remember(wideLayout, dualColumn) { mutableStateMapOf<String, Int>() }
     val density = LocalDensity.current
     val context = LocalContext.current
@@ -255,7 +268,7 @@ fun HomeScreen(
     val minimumTop = stableStatusBarInset() + 8.dp
     val bottomInset = desktopBottomInset()
     LaunchedEffect(editingLayout, homeLayout.homeOrder) {
-        baselinePinned = true
+        if (!previewMode) baselinePinned = true
         if (editingLayout && !homeLayout.baselineEnabled) listState.scrollToItem(0)
     }
     val userIsEditing by rememberUpdatedState(widgetEditing || resizing || editingLayout)
@@ -264,7 +277,7 @@ fun HomeScreen(
             if (it && !userIsEditing) baselinePinned = false
         }
     }
-    val overscroll = rememberOverscrollEffect().takeUnless { homeLayout.disableStretch }
+    val overscroll = rememberOverscrollEffect().takeUnless { homeLayout.disableStretch || previewMode }
     val gesturesEnabled = widgetInputEnabled && !editingLayout && !widgetEditing && uiState.settings.homeGestures.enabled &&
         !uiState.isLoadingSettings && !uiState.settingsLoadFailed
     val doubleTapEnabled = gesturesEnabled && uiState.settings.homeGestures.doubleTap.active
@@ -302,7 +315,7 @@ fun HomeScreen(
         val prefixHeight = if (aboveHeights.all { it != null }) with(density) { aboveHeights.filterNotNull().sum().toDp() } else null
         // Once measured, use real leading space, not scrollable virtual padding.
         // A short home list must still stretch immediately at its top boundary.
-        val anchoredOrigin = if (baselineIndex >= 0 && baselineOffset != null && prefixHeight != null) baselineTop - prefixHeight else null
+        val anchoredOrigin = if (!previewMode && baselineIndex >= 0 && baselineOffset != null && prefixHeight != null) baselineTop - prefixHeight else null
         val selectedLayout = selectedWidget?.let { drafts[it] ?: entriesByKey[it]?.widget }
         var measuredToolbarHeight by remember { mutableIntStateOf(0) }
         val selectedWidgetTop by remember(selectedWidget, listState, density) {
@@ -332,7 +345,7 @@ fun HomeScreen(
         }
         val latestContentTop by rememberUpdatedState(onContentTop)
         SideEffect {
-            if (!editingLayout) {
+            if (!editingLayout && !previewMode) {
                 latestContentTop(anchoredOrigin ?: if (baselineIndex >= 0) baselineTop else resolvedTop)
             }
         }
@@ -340,7 +353,7 @@ fun HomeScreen(
         // When an off-screen prefix has not been measured yet, align by the
         // marker's key. Measured prefixes use ordinary padding and scroll bounds.
         LaunchedEffect(reorder.keys, aboveHeights, baselineTop, baselineOffset, baselinePinned, reorder.draggingKey) {
-            if (baselinePinned && baselineIndex >= 0 && baselineOffset != null && reorder.draggingKey == null) {
+            if (!previewMode && baselinePinned && baselineIndex >= 0 && baselineOffset != null && reorder.draggingKey == null) {
                 if (anchoredOrigin != null) listState.requestScrollToItem(0,
                     with(density) { (0.dp - anchoredOrigin).coerceAtLeast(0.dp).roundToPx() })
                 else listState.requestScrollToItem(baselineIndex, 0)
@@ -357,8 +370,9 @@ fun HomeScreen(
                 .overscroll(overscroll).nestedScroll(scrollConnection).testTag("home_content"),
             contentPadding = PaddingValues(
                 start = outerMargin, end = endMargin,
-                top = (anchoredOrigin ?: if (baselineIndex >= 0) baselineTop else resolvedTop).coerceAtLeast(0.dp),
-                bottom = if (baselineIndex >= 0 && (anchoredOrigin == null || anchoredOrigin < 0.dp))
+                top = if (previewMode) topSpace else
+                    (anchoredOrigin ?: if (baselineIndex >= 0) baselineTop else resolvedTop).coerceAtLeast(0.dp),
+                bottom = if (!previewMode && baselineIndex >= 0 && (anchoredOrigin == null || anchoredOrigin < 0.dp))
                     (availableHeight - baselineTop).coerceAtLeast(72.dp + bottomInset) else 72.dp + bottomInset),
             userScrollEnabled = userScrollEnabled,
             overscrollEffect = null,
@@ -367,12 +381,22 @@ fun HomeScreen(
                 val grace = GraceWidget.fromKey(entry.key)
                 val widget = drafts[entry.key] ?: entry.widget
                 val app = uiState.findItem(entry.key)
+                val entryFolder = app?.folderId?.let(favoriteFolders::get)
+                val movesWithHomeMargin = when {
+                    grace == GraceWidget.ClockCalendar -> homeAppearance.homeMarginMovesClock
+                    grace == GraceWidget.Media || widget != null ||
+                        entryFolder?.isWidgetStack == true || entryFolder?.isAppStack == true ->
+                        homeAppearance.homeMarginMovesWidgets
+                    app != null -> homeAppearance.homeMarginMovesApps
+                    else -> true
+                }
                 var coordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
                 val currentStart by rememberUpdatedState(startDrag)
                 val currentDrag by rememberUpdatedState(drag)
                 Box(cell
                     // Keep the scroll viewport full-width; only ordinary rows reserve list gutters.
-                    .padding(horizontal = if (widget?.widgetFullWidth == true) 0.dp else horizontalPadding)
+                    .padding(horizontal = if (widget?.widgetFullWidth == true) 0.dp else blockPadding(movesWithHomeMargin))
+                    .offset(x = if (widget?.widgetFullWidth == true) 0.dp else blockOffset(movesWithHomeMargin))
                     .onGloballyPositioned { coordinates = it }
                     .testTag("home_item:${entry.key}")
                     .pointerInput(grace, inputEnabled, homeLayout.editingLocked) {

@@ -47,8 +47,13 @@ class WeatherRefreshPolicyTest {
         assertTrue(shouldRead(sameRequest = false, inProgress = true, elapsed = 0))
     }
 
-    @Test fun failedInitialReadWithoutCachedWeatherRemainsRetryable() {
-        assertTrue(shouldRead(weather = WeatherState(WeatherStatus.Error), elapsed = 0))
+    @Test fun failedInitialReadWithoutCachedWeatherRespectsTheInterval() {
+        // No snapshot is not a licence to retry on every resume/push;
+        // manual refresh still bypasses, and the interval eventually allows it.
+        assertFalse(shouldRead(weather = WeatherState(WeatherStatus.Error), elapsed = 0))
+        assertFalse(shouldRead(weather = WeatherState(WeatherStatus.Error), elapsed = 60_000L))
+        assertTrue(shouldRead(weather = WeatherState(WeatherStatus.Error)))
+        assertTrue(shouldRead(weather = WeatherState(WeatherStatus.Error), force = true, elapsed = 0))
     }
 
     @Test fun transientFailureKeepsTheLastSnapshotAndItsOriginalTimestamp() {

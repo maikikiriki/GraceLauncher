@@ -31,7 +31,7 @@ import androidx.compose.ui.unit.IntOffset
 import com.galaxyrio.gracelauncher.R
 import com.galaxyrio.gracelauncher.data.GraceButtonAlignment
 import com.galaxyrio.gracelauncher.data.GraceButtonLayout
-import com.galaxyrio.gracelauncher.data.GraceButtonVisibility
+import com.galaxyrio.gracelauncher.data.GraceButtonPage
 import com.galaxyrio.gracelauncher.data.icons.GraceButtonIcon
 import com.galaxyrio.gracelauncher.ui.LauncherActions
 import com.galaxyrio.gracelauncher.ui.LauncherUiState
@@ -89,12 +89,20 @@ internal fun GraceButtonPositionSettings(uiState: LauncherUiState, actions: Laun
                 item {
                     DesignerSegment(1, 4, "grace_button_show_on") {
                         Text(stringResource(R.string.grace_button_show_on))
-                        GraceButtonChoices(GraceButtonVisibility.entries, draft.showOn, enabled, "grace_button_show_on",
-                            label = { stringResource(when (it) {
-                                GraceButtonVisibility.Favorites -> R.string.settings_folder_favorites
-                                GraceButtonVisibility.AppList -> R.string.settings_folder_app_list
-                                GraceButtonVisibility.Both -> R.string.grace_button_show_both
-                            }) }, onSelect = { commit(draft.copy(showOn = it)) })
+                        GraceButtonPage.entries.forEach { page ->
+                            Row(Modifier.fillMaxWidth().padding(top = 8.dp),
+                                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                Text(stringResource(when (page) {
+                                    GraceButtonPage.Home -> R.string.settings_home_screen
+                                    GraceButtonPage.AppList -> R.string.settings_folder_app_list
+                                    GraceButtonPage.Feed -> R.string.settings_feed_screen
+                                    GraceButtonPage.Widgets -> R.string.widget_screen_title
+                                }), Modifier.weight(1f))
+                                Switch(checked = draft.showsOn(page), enabled = enabled,
+                                    onCheckedChange = { commit(draft.withPage(page, it)) },
+                                    modifier = Modifier.testTag("grace_button_show_on:${page.name}"))
+                            }
+                        }
                     }
                 }
                 item {

@@ -73,6 +73,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.galaxyrio.gracelauncher.R
 import com.galaxyrio.gracelauncher.data.AlphabetAppearance
+import com.galaxyrio.gracelauncher.data.AlphabetRailLayout
 import com.galaxyrio.gracelauncher.data.AppCategory
 import com.galaxyrio.gracelauncher.data.IconShape
 import com.galaxyrio.gracelauncher.data.icons.iconShapePath
@@ -151,6 +152,12 @@ fun AlphabetRail(
     // alphabet's configured position/spacing. Pickers keep the compact defaults.
     val railHeightPx by rememberUpdatedState(with(density) { height.roundToPx().coerceAtLeast(1) })
     val railTopPx by rememberUpdatedState(with(density) { topOffset.toPx() })
+    // Only the touch strips shrink (centred on the rail); glyphs keep their layout.
+    val touchZone = alphabet?.touchLayout(touchHeight.value,
+        AlphabetRailLayout(topOffset.value, height.value))
+    val touchZoneHeight = touchZone?.heightDp?.dp ?: touchHeight
+    val touchZoneTop = touchZone?.topDp?.dp ?: 0.dp
+    val touchZoneTopPx by rememberUpdatedState(with(density) { touchZoneTop.toPx() })
     val cellHeight = height / entries.size
     val cellHeightPx = with(density) { cellHeight.toPx() }
     val waveRadius = with(density) { 82.dp.toPx() }
@@ -230,7 +237,7 @@ fun AlphabetRail(
                         change.consume()
                         break
                     }
-                    val railY = change.position.y - railTopPx
+                    val railY = change.position.y + touchZoneTopPx - railTopPx
                     state.drift = alphabetDriftAt(railY, railHeightPx.toFloat(), state.drift, freeMovement)
                     state.fingerY = (railY - state.drift).coerceIn(0f, railHeightPx.toFloat())
                     // Both logical edge strips drive the same inward pull. Measure
@@ -266,11 +273,11 @@ fun AlphabetRail(
 
     // Two touch regions, one visual rail and one scrub state. No second alphabet is drawn.
     Box(modifier.then(if (leftTouchEnabled) Modifier.fillMaxWidth() else Modifier.width(maxOf(48.dp, rightTouchWidth))).height(touchHeight)) {
-        if (leftTouchEnabled) Box(Modifier.align(Alignment.TopStart).width(28.dp).height(touchHeight)
+        if (leftTouchEnabled) Box(Modifier.align(Alignment.TopStart).offset(y = touchZoneTop).width(28.dp).height(touchZoneHeight)
             .onGloballyPositioned { startTouchOrigin = it.positionInRoot() }
             .testTag("alphabet_left_touch").then(touchSurface(true)).clearAndSetSemantics {})
         Box(
-            Modifier.align(Alignment.TopEnd).width(rightTouchWidth).height(touchHeight)
+            Modifier.align(Alignment.TopEnd).offset(y = touchZoneTop).width(rightTouchWidth).height(touchZoneHeight)
                 .then(if (showRightTouchArea) Modifier.background(MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)) else Modifier)
                 .onGloballyPositioned { endTouchOrigin = it.positionInRoot() }
                 .testTag("alphabet_rail")

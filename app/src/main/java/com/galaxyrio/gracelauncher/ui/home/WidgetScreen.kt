@@ -13,6 +13,7 @@ import androidx.compose.animation.core.snap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.gestures.*
 import androidx.compose.foundation.layout.*
@@ -41,6 +42,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.semantics.scrollBy as semanticsScrollBy
@@ -75,6 +77,7 @@ import kotlin.math.roundToInt
 internal fun WidgetScreen(
     uiState: LauncherUiState, actions: LauncherActions, topInset: Dp, bottomInset: Dp,
     editing: Boolean, enabled: Boolean, onEditingChange: (Boolean) -> Unit, onEdit: () -> Unit,
+    onOpenSettings: () -> Unit = {},
     onLaunchApp: (LauncherApp) -> Unit, onAppDetails: (LauncherApp) -> Unit,
     onOpenFolder: (LauncherFolder, Rect) -> Unit,
     modifier: Modifier = Modifier,
@@ -222,7 +225,10 @@ internal fun WidgetScreen(
         val scrollableTop = with(density) { visibleOffset.toPx() }
         val origin = with(density) { Offset(side.toPx(), defaultTop.toPx()) }
         val viewportPx = with(density) { maxHeight.toPx() }
-        val bottomPx = with(density) { bottomInset.toPx() + 12.dp.toPx() }
+        // With the corner buttons at the bottom, reserve their height in the
+        // scroll range so the last row can scroll clear of them.
+        val bottomPx = with(density) { bottomInset.toPx() + 12.dp.toPx() +
+            if (settings.buttonsAtBottom) 56.dp.toPx() else 0f }
         val widgetRevision = LocalWidgetHost.current?.revision
         val specs = remember(entries.map { Triple(it.key, it.widget?.widgetId, it.widget?.widgetProvider) }, columns, widthPx, heightPx, gapPx, widgetRevision) {
             val manager = AppWidgetManager.getInstance(context)
@@ -243,7 +249,7 @@ internal fun WidgetScreen(
         val widgetStackSizes = widgetStacks.mapValues { (_, stack) ->
             val count = uiState.popups[stack.key].orEmpty().count { it.widget?.hasWidget == true }
             val height = requireNotNull(stack.widgetStack).layoutHeight(count)
-            WidgetGridSize(columns, ceil((height + gap.value) / cellHeight.value).toInt().coerceIn(1, 20))
+            WidgetGridSize(columns, ceil((height + gap.value) / cellHeight.value).toInt().coerceIn(1, MaxWidgetRows))
         }
         val baseCells = remember(entries, columns, specs, stacks.keys, widgetStackSizes) {
             restoreWidgetGrid(entries, columns, specs.mapValues { it.value.first } + stacks.keys.associateWith { WidgetGridSize(columns, 1) } + widgetStackSizes)
@@ -306,10 +312,10 @@ internal fun WidgetScreen(
         val contentReveal by rememberWidgetEditorOffset(showControls, selectedWidgetTop.takeIf { it.isFinite() },
             controlsBottom.takeIf { it.isFinite() } ?: 0f, revealGap, grid.busy)
         val currentContentReveal by rememberUpdatedState(contentReveal)
-        LaunchedEffect(grid.draggingKey, heightPx) {
-            if (grid.draggingKey != null) {
+        LaunchedEffect(grid.draggingKey, grid.resizing, heightPx) {
+            if (grid.draggingKey != null || grid.resizing) {
                 var last = withFrameNanos { it }
-                while (isActive && grid.draggingKey != null) {
+                while (isActive && (grid.draggingKey != null || grid.resizing)) {
                     val now = withFrameNanos { it }
                     val seconds = ((now - last) / 1_000_000_000f).coerceIn(0f, .032f)
                     last = now
@@ -453,7 +459,7 @@ internal fun WidgetScreen(
                                         Box(Modifier.matchParentSize().pointerInput(Unit) {
                                             awaitPointerEventScope { while (true) awaitPointerEvent() }
                                         })
-                                        val providerLimits = specs[cell.key]?.second ?: WidgetResizeLimits(1, columns, 1, 20, true, true)
+                                        val providerLimits = specs[cell.key]?.second ?: WidgetResizeLimits(1, columns, 1, MaxWidgetRows, true, true)
                                         val limits = if (fullWidth) providerLimits.copy(minColumns = columns, maxColumns = columns, horizontal = false) else providerLimits
                                         WidgetResizeFrame(grid, cell.key, limits, resizeLabel, fullWidth)
                                     }
@@ -482,18 +488,83 @@ internal fun WidgetScreen(
             // Keep the entire 40 dp handle below the status bar, including at zero offset.
             modifier = Modifier.padding(horizontal = side).offset(y = topInset + visibleOffset),
         )
+        if (!editingLayout && !showControls) {
+            // Same corner buttons as the feed: + adds through the existing
+            // editor flow, the gear opens this screen's settings directly.
+            // Position is the user's choice (settings.buttonsAtBottom);
+            // top right stays the default. At the bottom they sit above the
+            // gesture inset, never on it.
+            Row(
+                modifier = Modifier.align(
+                        if (settings.buttonsAtBottom) Alignment.BottomEnd else Alignment.TopEnd)
+                    .padding(end = contentPadding.calculateEndPadding(androidx.compose.ui.unit.LayoutDirection.Ltr) + 16.dp,
+                        top = if (settings.buttonsAtBottom) 0.dp else topInset + 8.dp,
+                        bottom = if (settings.buttonsAtBottom) bottomInset + 12.dp else 0.dp).zIndex(5f),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                FilledTonalIconButton(
+                    onClick = onEdit, enabled = inputEnabled,
+                    modifier = Modifier.size(48.dp).testTag("widget_screen_add_button"),
+                ) {
+                    Icon(painterResource(R.drawable.ms_add),
+                        contentDescription = stringResource(R.string.widget_screen_add_items))
+                }
+                FilledTonalIconButton(
+                    onClick = onOpenSettings, enabled = inputEnabled,
+                    modifier = Modifier.size(48.dp).testTag("widget_screen_open_settings"),
+                ) {
+                    Icon(painterResource(R.drawable.ms_settings),
+                        contentDescription = stringResource(R.string.widget_screen_open_settings))
+                }
+            }
+        }
         if (showControls) {
             val selectedKey = requireNotNull(grid.selectedKey)
-            Box(Modifier.align(Alignment.TopCenter).padding(top = topInset + 8.dp, start = 4.dp, end = 4.dp)
-                .widthIn(max = 600.dp).fillMaxWidth().heightIn(max = maxHeight * .55f).zIndex(5f)
+            // Compact floating pill instead of a full-width bar: it hugs its
+            // content (action row + size steppers, the rest folded away), so
+            // the selected widget stays visible under it. The reveal offset
+            // still shifts the grid only by the pill's real height.
+            Box(Modifier.align(Alignment.TopCenter).padding(top = topInset + 8.dp, start = 12.dp, end = 12.dp)
+                .widthIn(max = 440.dp).fillMaxWidth().heightIn(max = maxHeight * .55f).zIndex(5f)
                 .onGloballyPositioned { coordinates ->
                     screenCoordinates?.takeIf { it.isAttached }?.let { screen ->
                         controlsBottom = screen.localPositionOf(coordinates, Offset.Zero).y + coordinates.size.height
                     }
-                }
-                .verticalScroll(rememberScrollState())) {
+                }) {
+              Surface(shape = RoundedCornerShape(28.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh, shadowElevation = 6.dp,
+                modifier = Modifier.fillMaxWidth().testTag("widget_controls_pill")) {
+                Box(Modifier.verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
                 key(selectedKey) {
-                    PopupWidgetControls(selectedWidget, onChange = { value, save ->
+                    PopupWidgetControls(selectedWidget, compact = true, extra = {
+                        val cell = grid.cells.firstOrNull { it.key == selectedKey }
+                        if (cell != null) {
+                            val providerLimits = specs[selectedKey]?.second
+                                ?: WidgetResizeLimits(1, columns, 1, MaxWidgetRows, true, true)
+                            val limits = if (selectedWidget.widgetFullWidth) providerLimits.copy(
+                                minColumns = columns, maxColumns = columns, horizontal = false)
+                                else providerLimits
+                            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically) {
+                                WidgetResizeStepper(
+                                    label = stringResource(R.string.widget_resize_height),
+                                    value = cell.size.rows,
+                                    canDecrease = limits.vertical && cell.size.rows > limits.minRows,
+                                    canIncrease = limits.vertical && cell.size.rows < limits.maxRows,
+                                    onStep = { grid.resizeStep(0, it, limits) },
+                                    tag = "widget_resize_rows")
+                                if (!selectedWidget.widgetFullWidth) WidgetResizeStepper(
+                                    label = stringResource(R.string.widget_resize_width),
+                                    value = cell.size.columns,
+                                    canDecrease = limits.horizontal && cell.size.columns > limits.minColumns,
+                                    canIncrease = limits.horizontal && cell.size.columns < limits.maxColumns &&
+                                        cell.column + cell.size.columns < columns,
+                                    onStep = { grid.resizeStep(it, 0, limits) },
+                                    tag = "widget_resize_columns")
+                            }
+                        }
+                    }, onChange = { value, save ->
                         if (value.widgetFullWidth != selectedWidget.widgetFullWidth) {
                             widgetDrafts.remove(selectedKey)
                             dirtyWidgetDrafts.remove(selectedKey)
@@ -511,7 +582,30 @@ internal fun WidgetScreen(
                         grid.remove(selectedKey)
                     })
                 }
+                }
+              }
             }
+        }
+    }
+}
+
+/** One-cell size stepper in the floating pill; works even with handles off screen. */
+@Composable
+private fun WidgetResizeStepper(label: String, value: Int, canDecrease: Boolean,
+    canIncrease: Boolean, onStep: (Int) -> Unit, tag: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(label, style = MaterialTheme.typography.labelLarge)
+        IconButton(onClick = { onStep(-1) }, enabled = canDecrease,
+            modifier = Modifier.size(40.dp).testTag("$tag:decrease")
+                .semantics { contentDescription = "$label −" }) {
+            Text("−", style = MaterialTheme.typography.titleLarge)
+        }
+        Text(value.toString(), modifier = Modifier.widthIn(min = 24.dp),
+            textAlign = TextAlign.Center, style = MaterialTheme.typography.labelLarge)
+        IconButton(onClick = { onStep(1) }, enabled = canIncrease,
+            modifier = Modifier.size(40.dp).testTag("$tag:increase")
+                .semantics { contentDescription = "$label +" }) {
+            Text("+", style = MaterialTheme.typography.titleLarge)
         }
     }
 }
@@ -605,10 +699,14 @@ private fun BoxScope.WidgetResizeFrame(grid: WidgetGridState, key: String, limit
             WidgetResizeEdge.Bottom -> Alignment.BottomCenter
         }
         var coordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
-        val handleOffset = 20.dp + WidgetEditOutlineGap
+        // The touch box sits mostly inside the widget, away from the screen
+        // edges where the back/page gestures live; only the dot stays on
+        // the outline. systemGestureExclusion keeps the system from
+        // stealing the drag even for a full-width widget at the edge.
         Box(Modifier.align(alignment).offset(
-            x = when (edge) { WidgetResizeEdge.Left -> -handleOffset; WidgetResizeEdge.Right -> handleOffset; else -> 0.dp },
-            y = when (edge) { WidgetResizeEdge.Top -> -handleOffset; WidgetResizeEdge.Bottom -> handleOffset; else -> 0.dp }).size(40.dp)
+            x = when (edge) { WidgetResizeEdge.Left -> (-4).dp; WidgetResizeEdge.Right -> 4.dp; else -> 0.dp },
+            y = when (edge) { WidgetResizeEdge.Top -> (-4).dp; WidgetResizeEdge.Bottom -> 4.dp; else -> 0.dp }).size(48.dp)
+            .systemGestureExclusion()
             .onGloballyPositioned { coordinates = it }
             .semantics { contentDescription = label }
             .testTag("widget_resize:${edge.name.lowercase()}")
@@ -625,7 +723,7 @@ private fun BoxScope.WidgetResizeFrame(grid: WidgetGridState, key: String, limit
                             val change = event.changes.firstOrNull { it.id == down.id } ?: break
                             if (event.changes.count { it.pressed } > 1) break
                             val position = coordinates?.localToRoot(change.position) ?: change.position
-                            grid.resize(edge, position - previous, latestLimits)
+                            grid.resize(edge, position - previous, latestLimits, position.y)
                             previous = position
                             change.consume()
                             if (!change.pressed) { grid.finishResize(false); completed = true; break }
@@ -633,7 +731,10 @@ private fun BoxScope.WidgetResizeFrame(grid: WidgetGridState, key: String, limit
                     } finally { if (!completed) grid.finishResize(true) }
                 }
             }, contentAlignment = Alignment.Center) {
-            Box(Modifier.size(20.dp).background(color, CircleShape).border(2.dp, MaterialTheme.colorScheme.surface, CircleShape))
+            Box(Modifier.offset(
+                x = when (edge) { WidgetResizeEdge.Left -> (-26).dp; WidgetResizeEdge.Right -> 26.dp; else -> 0.dp },
+                y = when (edge) { WidgetResizeEdge.Top -> (-26).dp; WidgetResizeEdge.Bottom -> 26.dp; else -> 0.dp })
+                .size(20.dp).background(color, CircleShape).border(2.dp, MaterialTheme.colorScheme.surface, CircleShape))
         }
     }
 }
@@ -641,9 +742,9 @@ private fun BoxScope.WidgetResizeFrame(grid: WidgetGridState, key: String, limit
 /** Provider dimensions are pixels; convert once to grid spans, including the host's widget padding. */
 private fun widgetGridSpec(info: AppWidgetProviderInfo?, columns: Int, width: Float, height: Float,
     horizontalPadding: Float, verticalPadding: Float): Pair<WidgetGridSize, WidgetResizeLimits> {
-    if (info == null) return WidgetGridSize(2.coerceAtMost(columns), 2) to WidgetResizeLimits(1, columns, 1, 20, true, true)
+    if (info == null) return WidgetGridSize(2.coerceAtMost(columns), 2) to WidgetResizeLimits(1, columns, 1, MaxWidgetRows, true, true)
     val x = info.widthBounds(horizontalPadding, width, columns)
-    val y = info.heightBounds(verticalPadding, height, 20)
+    val y = info.heightBounds(verticalPadding, height, MaxWidgetRows)
     val target = if (Build.VERSION.SDK_INT >= 31) widgetTargetSize(x, y, info.targetCellWidth, info.targetCellHeight)
         else x.initial to y.initial
     return WidgetGridSize(target.first, target.second) to WidgetResizeLimits(x.min, x.max, y.min, y.max, x.canResize, y.canResize)

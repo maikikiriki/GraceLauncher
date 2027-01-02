@@ -42,7 +42,8 @@ import com.galaxyrio.gracelauncher.data.LauncherApp
 import com.galaxyrio.gracelauncher.data.SearchCategory
 import com.galaxyrio.gracelauncher.data.SuggestionSource
 import com.galaxyrio.gracelauncher.ui.search.categoryLabel
-import com.galaxyrio.gracelauncher.ui.search.rememberSearchAccess
+import com.galaxyrio.gracelauncher.data.BuiltInSearch
+import com.galaxyrio.gracelauncher.data.mediaSearchPermissions
 import com.galaxyrio.gracelauncher.data.SearchContacts
 import com.galaxyrio.gracelauncher.data.SearchEngine
 import com.galaxyrio.gracelauncher.data.SearchSettings
@@ -60,9 +61,17 @@ private const val SearchScopeOptionCount = 7
 internal fun SearchSettingsScreen(uiState: LauncherUiState, actions: LauncherActions, onBack: () -> Unit,
     navigate: (SettingsPage) -> Unit) {
     val settings = uiState.settings.search
-    val access = rememberSearchAccess()
     var engineDialog by rememberSaveable { mutableStateOf<String?>(null) }
     fun update(change: (SearchSettings) -> SearchSettings) = actions.updateSettings { it.copy(search = change(it.search)) }
+    val context = LocalContext.current
+    val builtIn = remember(context) { BuiltInSearch(context) }
+    var hasFileAccess by remember { mutableStateOf(builtIn.hasFileAccess()) }
+    val filePermission = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()) { grants ->
+        hasFileAccess = grants.values.any { it }
+        update { it.copy(files = hasFileAccess) }
+        if (!hasFileAccess) Toast.makeText(context, R.string.search_files_permission, Toast.LENGTH_LONG).show()
+    }
     SettingsScaffold(stringResource(R.string.settings_search), "settings_search", onBack) { padding ->
         SettingsList(padding) {
             item {
@@ -113,17 +122,18 @@ internal fun SearchSettingsScreen(uiState: LauncherUiState, actions: LauncherAct
                     navigate(SettingsPage.SearchFilterOrder)
                 }
             }
-            if (access.files) {
-                item { Spacer(Modifier.height(16.dp)) }
-                item {
-                    SettingsToggleItem(stringResource(R.string.search_files), stringResource(R.string.search_plugin_files_summary),
-                        settings.files, 0, 1, "search_files", enabled = settings.enabled,
-                        leading = { SettingsIcon(R.drawable.ms_folder) }) { value -> update { it.copy(files = value) } }
+            item { Spacer(Modifier.height(16.dp)) }
+            item {
+                SettingsToggleItem(stringResource(R.string.search_files), stringResource(R.string.search_files_summary),
+                    settings.files && hasFileAccess, 0, 1, "search_files", enabled = settings.enabled,
+                    leading = { SettingsIcon(R.drawable.ms_folder) }) { value ->
+                    if (!value || builtIn.hasFileAccess()) update { it.copy(files = value) }
+                    else filePermission.launch(mediaSearchPermissions())
                 }
             }
-            if (access.network) {
+            run {
                 val sourceVisible = settings.internet && settings.webSuggestions
-                val count = 2 + (if (sourceVisible) 1 else 0) + (if (access.cloud) 1 else 0)
+                val count = 2 + (if (sourceVisible) 1 else 0)
                 item { Spacer(Modifier.height(16.dp)) }
                 item {
                     SettingsToggleItem(stringResource(R.string.search_web_suggestions),
@@ -146,17 +156,12 @@ internal fun SearchSettingsScreen(uiState: LauncherUiState, actions: LauncherAct
                         settings.currency, if (sourceVisible) 2 else 1, count, "search_currency", enabled = settings.enabled,
                         leading = { SettingsIcon(R.drawable.ms_currency_exchange) }) { value -> update { it.copy(currency = value) } }
                 }
-                if (access.cloud) item {
-                    SettingsToggleItem(stringResource(R.string.search_cloud), stringResource(R.string.search_cloud_summary),
-                        settings.cloud, count - 1, count, "search_cloud", enabled = settings.enabled,
-                        leading = { SettingsIcon(R.drawable.ms_cloud) }) { value -> update { it.copy(cloud = value) } }
-                }
             }
             relatedSettings(navigate, SettingsPage.HiddenApps to R.string.settings_hide_apps)
         }
     }
     when (engineDialog) {
-        "source" -> if (access.network) SettingsSelectionDialog(
+        "source" -> SettingsSelectionDialog(
             title = stringResource(R.string.search_web_source), items = SuggestionSource.entries,
             selectedItem = settings.suggestionSource, tag = "search_provider", itemKey = { it.name },
             itemLabel = { it.engine?.label() ?: stringResource(R.string.search_web_follow) },
@@ -270,11 +275,9 @@ internal fun SearchScopeSettings(uiState: LauncherUiState, actions: LauncherActi
 @Composable
 internal fun SearchFilterOrderScreen(uiState: LauncherUiState, actions: LauncherActions, onBack: () -> Unit) {
     val settings = uiState.settings.search
-    val access = rememberSearchAccess()
     val shown = settings.filterOrder.filter { category ->
         when (category) {
-            SearchCategory.Files -> access.files
-            SearchCategory.Cloud -> access.cloud
+            SearchCategory.Cloud -> false
             else -> true
         }
     }

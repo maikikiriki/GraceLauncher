@@ -36,6 +36,9 @@ internal class WidgetGridState(
     private var pointerInCell = Offset.Zero
     private var before = emptyList<WidgetGridCell>()
     private var resizeDelta = Offset.Zero
+    private var resizeEdge: WidgetResizeEdge? = null
+    private var resizeLimits: WidgetResizeLimits? = null
+    private var resizePointerY = 0f
     val busy get() = draggingKey != null || resizing
     private val pointerViewport get() = dragPosition + pointerInCell + origin - Offset(0f, scroll)
     val scrolling = ScrollableState { delta ->
@@ -94,6 +97,7 @@ internal class WidgetGridState(
 
     /** Leave space below the current viewport while held, so dragging can grow the canvas indefinitely. */
     fun autoScroll(edge: Float, maxStep: Float, viewportTranslation: Float = 0f) {
+        if (resizing) return autoScrollResize(edge, maxStep, viewportTranslation)
         if (draggingKey == null) return
         val y = pointerViewport.y
         // The adjustable gap moves the cells, never the viewport's drag threshold.
@@ -107,6 +111,42 @@ internal class WidgetGridState(
         val previous = scroll
         scroll = (scroll + factor * maxStep).coerceIn(0f, maxScroll)
         if (scroll != previous) drag(Offset(0f, scroll - previous))
+    }
+
+    /**
+     * While stretching a widget past the visible edge, scroll the canvas and
+     * feed the scrolled distance into the resize, so a handle can keep
+     * growing the widget far past the screen without lifting the finger.
+     * Both directions scroll for both vertical handles: shrinking a tall
+     * widget with its bottom handle must scroll back up just as growing
+     * scrolled down, or the finger reaches the top edge and the widget
+     * stays stuck tall with its handle off screen.
+     */
+    private fun autoScrollResize(edge: Float, maxStep: Float, viewportTranslation: Float) {
+        val resizeEdge = resizeEdge ?: return
+        if (resizeEdge != WidgetResizeEdge.Top && resizeEdge != WidgetResizeEdge.Bottom) return
+        val limits = resizeLimits ?: return
+        val y = resizePointerY
+        val topEdge = origin.y - scrollableTop + edge
+        val factor = when {
+            y < topEdge -> -((topEdge - y) / edge).coerceIn(0f, 1f)
+            y > viewport - viewportTranslation - bottomInset - edge ->
+                ((y - viewport + viewportTranslation + bottomInset + edge) / edge).coerceIn(0f, 1f)
+            else -> 0f
+        }
+        if (factor == 0f) return
+        updateScrollRange()
+        val previous = scroll
+        scroll = (scroll + factor * maxStep).coerceIn(0f, maxScroll)
+        val scrolled = scroll - previous
+        if (scrolled == 0f) return
+        // The finger stays put while the canvas moves under it. In content
+        // coordinates the held edge moves by exactly the scrolled distance,
+        // whichever vertical handle it is: bottom grows by +scrolled, and
+        // the top edge's own displacement is also +scrolled (its height is
+        // original - dy, so scrolling up, scrolled < 0, grows it).
+        resizeDelta += Offset(0f, scrolled)
+        applyResize(resizeEdge, limits)
     }
 
     fun finishDrag(cancelled: Boolean) {
@@ -126,40 +166,91 @@ internal class WidgetGridState(
 
     fun startResize(key: String) {
         if (busy || selectedKey != key) return
-        before = cells; resizeDelta = Offset.Zero; resizing = true
+        before = cells; resizeDelta = Offset.Zero; resizeEdge = null; resizeLimits = null; resizing = true
+        updateScrollRange()
     }
 
-    fun resize(edge: WidgetResizeEdge, delta: Offset, limits: WidgetResizeLimits) {
+    fun resize(edge: WidgetResizeEdge, delta: Offset, limits: WidgetResizeLimits, pointerY: Float = 0f) {
         if (!resizing) return
         resizeDelta += delta
+        resizeEdge = edge; resizeLimits = limits; resizePointerY = pointerY
+        applyResize(edge, limits)
+    }
+
+    private fun applyResize(edge: WidgetResizeEdge, limits: WidgetResizeLimits) {
         val original = before.firstOrNull { it.key == selectedKey } ?: return
-        val dx = (resizeDelta.x / cellWidth).roundToInt()
-        val dy = (resizeDelta.y / cellHeight).roundToInt()
         var left = original.column; var top = original.row
         var width = original.size.columns; var height = original.size.rows
+        // A saved span outside the provider's current limits must shrink or
+        // grow back smoothly, never snap: the original span widens the
+        // effective bounds, so it can move towards the limits but not
+        // further out. The accumulated finger delta is clamped to the same
+        // bounds: auto-scroll past a limit used to pile up invisible excess
+        // delta that had to be unwound before reversing responded, which
+        // felt like the widget was stuck at its biggest size.
         when (edge) {
             WidgetResizeEdge.Left -> {
                 val right = original.column + original.size.columns
-                width = (width - dx).coerceIn(limits.minColumns.coerceAtMost(right), limits.maxColumns.coerceAtMost(right))
+                val min = minOf(limits.minColumns, width).coerceAtMost(right)
+                val max = maxOf(limits.maxColumns, width).coerceAtMost(right).coerceAtLeast(min)
+                resizeDelta = resizeDelta.copy(x = resizeDelta.x.coerceIn(
+                    (width - max) * cellWidth, (width - min) * cellWidth))
+                width = (width - (resizeDelta.x / cellWidth).roundToInt()).coerceIn(min, max)
                 left = right - width
             }
-            WidgetResizeEdge.Right -> width = (width + dx).coerceIn(
-                limits.minColumns.coerceAtMost(columns - left), limits.maxColumns.coerceAtMost(columns - left))
+            WidgetResizeEdge.Right -> {
+                val min = minOf(limits.minColumns, width).coerceAtMost(columns - left)
+                val max = maxOf(limits.maxColumns, width).coerceAtMost(columns - left).coerceAtLeast(min)
+                resizeDelta = resizeDelta.copy(x = resizeDelta.x.coerceIn(
+                    (min - width) * cellWidth, (max - width) * cellWidth))
+                width = (width + (resizeDelta.x / cellWidth).roundToInt()).coerceIn(min, max)
+            }
             WidgetResizeEdge.Top -> {
                 val bottom = original.row + original.size.rows
-                height = (height - dy).coerceIn(limits.minRows.coerceAtMost(bottom), limits.maxRows.coerceAtMost(bottom))
+                val min = minOf(limits.minRows, height).coerceAtMost(bottom)
+                val max = maxOf(limits.maxRows, height).coerceAtMost(bottom).coerceAtLeast(min)
+                resizeDelta = resizeDelta.copy(y = resizeDelta.y.coerceIn(
+                    (height - max) * cellHeight, (height - min) * cellHeight))
+                height = (height - (resizeDelta.y / cellHeight).roundToInt()).coerceIn(min, max)
                 top = bottom - height
             }
-            WidgetResizeEdge.Bottom -> height = (height + dy).coerceIn(limits.minRows, limits.maxRows)
+            WidgetResizeEdge.Bottom -> {
+                val min = minOf(limits.minRows, height)
+                val max = maxOf(limits.maxRows, height).coerceAtLeast(min)
+                resizeDelta = resizeDelta.copy(y = resizeDelta.y.coerceIn(
+                    (min - height) * cellHeight, (max - height) * cellHeight))
+                height = (height + (resizeDelta.y / cellHeight).roundToInt()).coerceIn(min, max)
+            }
         }
         val next = original.copy(column = left, row = top, size = WidgetGridSize(width, height))
         cells = moveWidgetGrid(before, next, columns)
         updateScrollRange()
     }
 
+    /**
+     * One-cell step from the floating controls, for when a handle is off
+     * screen (a widget taller than the viewport). Same effective bounds as
+     * dragging: towards the provider limits, never further out.
+     */
+    fun resizeStep(deltaColumns: Int, deltaRows: Int, limits: WidgetResizeLimits) {
+        if (busy) return
+        val cell = cells.firstOrNull { it.key == selectedKey } ?: return
+        val width = (cell.size.columns + deltaColumns).coerceIn(
+            minOf(limits.minColumns, cell.size.columns),
+            maxOf(limits.maxColumns, cell.size.columns).coerceAtMost(columns - cell.column)
+                .coerceAtLeast(minOf(limits.minColumns, cell.size.columns)))
+        val height = (cell.size.rows + deltaRows).coerceIn(
+            minOf(limits.minRows, cell.size.rows), maxOf(limits.maxRows, cell.size.rows))
+        if (width == cell.size.columns && height == cell.size.rows) return
+        cells = compactWidgetRows(moveWidgetGrid(cells,
+            cell.copy(size = WidgetGridSize(width, height)), columns))
+        commit(cells, null)
+        updateScrollRange()
+    }
+
     fun finishResize(cancelled: Boolean) {
         if (!resizing) return
-        resizing = false
+        resizing = false; resizeEdge = null; resizeLimits = null
         cells = if (cancelled) before else compactWidgetRows(cells)
         if (!cancelled) commit(cells, null)
         updateScrollRange()
@@ -169,7 +260,7 @@ internal class WidgetGridState(
 
     fun cancelInteraction() {
         if (busy) cells = before
-        draggingKey = null; resizing = false
+        draggingKey = null; resizing = false; resizeEdge = null; resizeLimits = null
         deselect(); updateScrollRange()
     }
 
@@ -192,7 +283,7 @@ internal class WidgetGridState(
         val end = origin.y + rows * cellHeight + bottomInset + cellHeight * .3f
         // Even one row can scroll up to the original grid inset.
         maxScroll = if (rows == 0) 0f else (end - viewport).coerceAtLeast(scrollableTop)
-        if (draggingKey != null) maxScroll = maxOf(maxScroll, scroll + cellHeight * 2f)
+        if (draggingKey != null || resizing) maxScroll = maxOf(maxScroll, scroll + cellHeight * 2f)
         scroll = scroll.coerceIn(0f, maxScroll)
     }
 

@@ -39,16 +39,20 @@ import com.galaxyrio.gracelauncher.ui.LauncherUiState
 import com.galaxyrio.gracelauncher.ui.components.*
 import com.galaxyrio.gracelauncher.ui.theme.LocalLauncherAppearance
 import com.galaxyrio.gracelauncher.ui.theme.rememberLauncherAppearance
+import com.galaxyrio.gracelauncher.ui.theme.resolvedFontColor
 import org.json.JSONObject
 
 private val StackDraftSaver = Saver<AppStackAppearance, String>(
     save = { it.json().toString() }, restore = { AppStackAppearance.decode(JSONObject(it)) })
 
 @Composable
-internal fun AppStackAppearanceSettings(uiState: LauncherUiState, actions: LauncherActions, onBack: () -> Unit) {
+internal fun AppStackAppearanceSettings(uiState: LauncherUiState, actions: LauncherActions, onBack: () -> Unit,
+    onManageFonts: () -> Unit = {}) {
     val saved = uiState.settings.listAppearance.appStack
     var draft by rememberSaveable(saved, stateSaver = StackDraftSaver) { mutableStateOf(saved) }
     var choosingColor by rememberSaveable { mutableStateOf(false) }
+    var choosingTextColor by rememberSaveable { mutableStateOf(false) }
+    var choosingFont by rememberSaveable { mutableStateOf(false) }
     val enabled = LocalSettingsStorageState.current.canEdit
     val controls = rememberLazyListState()
     val defaults = remember { AppStackAppearance() }
@@ -66,13 +70,23 @@ internal fun AppStackAppearanceSettings(uiState: LauncherUiState, actions: Launc
         save { it.copy(shade = shade, customColor = custom) }
         choosingColor = false
     }
+    fun closeTextColor() {
+        val color = draft.textColor
+        save { it.copy(textColor = color) }
+        choosingTextColor = false
+    }
     BackHandler(choosingColor) { closeColor() }
+    BackHandler(choosingTextColor) { closeTextColor() }
+    if (choosingFont) FontPickerDialog(uiState.settings.fontLibrary, draft.textFontId,
+        onSelect = { id -> save { it.copy(textFontId = id) }; choosingFont = false },
+        onManage = { choosingFont = false; onManageFonts() },
+        onDismiss = { choosingFont = false }, tag = "app_stack_font_picker")
     val title = stringResource(R.string.app_stack_appearance)
     val scene = rememberNotificationShadeBlur(uiState.settings.shortcutsFolders, visible = draft.blurBackground, stack = draft)
     Box(Modifier.fillMaxSize()) {
         NotificationShadeBlurSurface(scene, Modifier.matchParentSize())
         SettingsPreviewScaffold(uiState, title, "app_stack_appearance",
-            onBack = { if (choosingColor) closeColor() else onBack() }) { padding ->
+            onBack = { when { choosingColor -> closeColor(); choosingTextColor -> closeTextColor(); else -> onBack() } }) { padding ->
             BoxWithConstraints(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()) {
                 val previewHeight = (maxHeight - LocalSettingsBottomInset.current).coerceAtLeast(0.dp) * .45f
                 Column(Modifier.fillMaxSize()) {
@@ -85,14 +99,22 @@ internal fun AppStackAppearanceSettings(uiState: LauncherUiState, actions: Launc
                     val shape = ListItemDefaults.segmentedShapes(0, 1).shape
                     SharedTransitionLayout(Modifier.fillMaxWidth().weight(1f).settingsPreviewScrim()
                         .padding(start = 16.dp, top = 16.dp, end = 16.dp).clipToBounds()) {
-                        AnimatedContent(choosingColor, modifier = Modifier.fillMaxSize(),
+                        AnimatedContent(choosingColor || choosingTextColor, modifier = Modifier.fillMaxSize(),
                             transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(150)) }, label = "stackShadePicker") { picker ->
                             val visibility = this
                             val hero: @Composable () -> Modifier = {
                                 Modifier.sharedBounds(rememberSharedContentState("app_stack_shade"), visibility,
                                     boundsTransform = bounds, clipInOverlayDuringTransition = OverlayClip(shape))
                             }
-                            if (picker) {
+                            if (picker && choosingTextColor) {
+                                IconDesignerColorPicker(stringResource(R.string.app_stack_text_color), draft.textColor,
+                                    MaterialTheme.colorScheme.primary.toArgb(), default = null,
+                                    onChange = { color -> if (choosingTextColor && enabled) {
+                                        draft = draft.copy(textColor = color)
+                                    } }, onClose = { if (choosingTextColor) closeTextColor() },
+                                    modifier = Modifier.padding(bottom = 16.dp).then(hero()),
+                                    fontColors = uiState.settings.fontColors)
+                            } else if (picker) {
                                 IconDesignerColorPicker(stringResource(R.string.app_stack_shade), IconColor(draft.customColor),
                                     MaterialTheme.colorScheme.primary.toArgb(), default = null,
                                     onChange = { color -> if (choosingColor && enabled) {
@@ -103,8 +125,9 @@ internal fun AppStackAppearanceSettings(uiState: LauncherUiState, actions: Launc
                                     sourceChoices = {
                                         AppStackShadeChoices(draft.shade, enabled) { draft = draft.copy(shade = it) }
                                     })
-                            } else AppStackControls(draft, controls, enabled && !choosingColor, hero,
-                                onPreview = { draft = it }, save = ::save, onColor = { choosingColor = true })
+                            } else AppStackControls(draft, controls, enabled && !choosingColor && !choosingTextColor, hero,
+                                onPreview = { draft = it }, save = ::save, onColor = { choosingColor = true },
+                                onTextColor = { choosingTextColor = true }, onFont = { choosingFont = true })
                         }
                     }
                 }
@@ -116,7 +139,8 @@ internal fun AppStackAppearanceSettings(uiState: LauncherUiState, actions: Launc
 @Composable
 private fun AppStackControls(draft: AppStackAppearance, controls: LazyListState, enabled: Boolean,
     colorModifier: @Composable () -> Modifier, onPreview: (AppStackAppearance) -> Unit,
-    save: ((AppStackAppearance) -> AppStackAppearance) -> Unit, onColor: () -> Unit) {
+    save: ((AppStackAppearance) -> AppStackAppearance) -> Unit, onColor: () -> Unit,
+    onTextColor: () -> Unit, onFont: () -> Unit) {
     val defaults = remember { AppStackAppearance() }
     val supportsBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN
     LazyColumn(Modifier.fillMaxSize().clip(settingsPreviewControlsShape()).testTag("app_stack_appearance_controls"),
@@ -170,6 +194,55 @@ private fun AppStackControls(draft: AppStackAppearance, controls: LazyListState,
             ListSpacingSlider(stringResource(R.string.settings_wallpaper_blur_amount), draft.blurRadius, defaults.blurRadius,
                 NotificationIndicatorStyle.ShadeBlurRange, 3, shadeCount, "app_stack_blur_radius", enabled = enabled,
                 onPreview = { onPreview(draft.copy(blurRadius = it)) }) { value -> save { it.copy(blurRadius = value) } }
+        }
+        item("shape") { SettingsHeading(stringResource(R.string.app_stack_shape)) }
+        item("corner") {
+            ListSpacingSlider(stringResource(R.string.app_stack_corner), draft.cornerPercent, defaults.cornerPercent,
+                0..100, 0, 1, "app_stack_corner", suffix = "%", enabled = enabled,
+                onPreview = { onPreview(draft.copy(cornerPercent = it)) }) { value -> save { it.copy(cornerPercent = value) } }
+        }
+        item("text") { SettingsHeading(stringResource(R.string.app_stack_text)) }
+        item("text_font") {
+            SettingsActionItem(stringResource(R.string.settings_font), appFontLabel(draft.textFontId),
+                0, 4, "app_stack_text_font", enabled = enabled) { onFont() }
+        }
+        item("text_color") {
+            SettingsActionItem(stringResource(R.string.app_stack_text_color),
+                fontColorSummary(draft.textColor, onWallpaper = true),
+                1, 4, "app_stack_text_color", enabled = enabled, trailing = {
+                    Surface(Modifier.size(24.dp), shape = MaterialTheme.shapes.small,
+                        color = resolvedFontColor(draft.textColor, onWallpaper = true)) {}
+                }) { onTextColor() }
+        }
+        item("text_size") {
+            ListSpacingSlider(stringResource(R.string.app_stack_text_size), draft.textSizePercent, defaults.textSizePercent,
+                50..200, 2, 4, "app_stack_text_size", suffix = "%", enabled = enabled,
+                onPreview = { onPreview(draft.copy(textSizePercent = it)) }) { value -> save { it.copy(textSizePercent = value) } }
+        }
+        item("text_weight") {
+            ListSpacingSlider(stringResource(R.string.app_stack_text_weight), draft.textWeight, defaults.textWeight,
+                100..900, 3, 4, "app_stack_text_weight", suffix = "", enabled = enabled,
+                onPreview = { onPreview(draft.copy(textWeight = (it / 100) * 100)) }) { value ->
+                save { it.copy(textWeight = (value / 100) * 100) } }
+        }
+        item("position") { SettingsHeading(stringResource(R.string.app_stack_position)) }
+        item("vertical_offset") {
+            ListSpacingSlider(stringResource(R.string.app_stack_vertical_offset), draft.verticalOffsetDp,
+                defaults.verticalOffsetDp, -96..96, 0, 2, "app_stack_vertical_offset", suffix = "dp",
+                centered = true, enabled = enabled,
+                onPreview = { onPreview(draft.copy(verticalOffsetDp = it)) }) { value ->
+                save { it.copy(verticalOffsetDp = value) } }
+        }
+        item("block_spacing") {
+            ListSpacingSlider(stringResource(R.string.app_stack_block_spacing), draft.blockSpacingDp,
+                defaults.blockSpacingDp, 0..48, 1, 2, "app_stack_block_spacing", suffix = "dp",
+                enabled = enabled,
+                onPreview = { onPreview(draft.copy(blockSpacingDp = it)) }) { value ->
+                save { it.copy(blockSpacingDp = value) } }
+        }
+        item("reset") {
+            SettingsActionItem(stringResource(R.string.app_stack_reset), null, 0, 1,
+                "app_stack_reset", enabled = enabled) { save { AppStackAppearance() } }
         }
         item("notifications") { SettingsHeading(stringResource(R.string.popup_notifications_heading)) }
         item("dot") {

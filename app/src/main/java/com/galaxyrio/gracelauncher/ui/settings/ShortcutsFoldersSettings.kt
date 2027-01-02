@@ -2,12 +2,15 @@ package com.galaxyrio.gracelauncher.ui.settings
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -81,8 +84,40 @@ internal fun ShortcutsFoldersSettingsScreen(uiState: LauncherUiState, actions: L
             }
             animatedSettingsItem("reduce_gesture_area") {
                 SettingsToggleItem(stringResource(R.string.reduce_gesture_area), stringResource(R.string.reduce_gesture_area_summary),
-                    settings.reduceGestureArea, 3, 4, "reduce_gesture_area", leading = { SettingsIcon(R.drawable.ms_crop) }) { value ->
+                    settings.reduceGestureArea, 3, if (settings.reduceGestureArea) 6 else 4, "reduce_gesture_area",
+                    leading = { SettingsIcon(R.drawable.ms_crop) }) { value ->
                     actions.updateSettings { it.copy(shortcutsFolders = it.shortcutsFolders.copy(reduceGestureArea = value)) }
+                }
+            }
+            if (settings.reduceGestureArea) {
+                animatedSettingsItem("gesture_area_extension") {
+                    ListSpacingSlider(stringResource(R.string.gesture_area_extension),
+                        settings.gestureAreaExtensionPercent, 0, 0..100, 4, 6, "gesture_area_extension",
+                        onPreview = { value ->
+                            actions.updateSettings {
+                                it.copy(shortcutsFolders = it.shortcutsFolders.copy(gestureAreaExtensionPercent = value))
+                            }
+                        }, suffix = "%") { }
+                }
+                animatedSettingsItem("gesture_area_preview") {
+                    DesignerSegment(5, 6, "gesture_area_preview") {
+                        Text(stringResource(R.string.gesture_area_preview),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Spacer(Modifier.height(8.dp))
+                        // Illustrative row: icon+name take the first part, the
+                        // extension grows over the remaining width.
+                        val base = 0.35f
+                        val fraction = base + (1f - base) * settings.gestureAreaExtensionPercent / 100f
+                        Box(Modifier.fillMaxWidth().height(28.dp).clip(RoundedCornerShape(8.dp))
+                            .background(MaterialTheme.colorScheme.surfaceVariant)) {
+                            Box(Modifier.fillMaxWidth(fraction).fillMaxHeight()
+                                .background(MaterialTheme.colorScheme.primaryContainer))
+                            Text(stringResource(R.string.gesture_area_preview_row),
+                                Modifier.padding(horizontal = 12.dp).align(androidx.compose.ui.Alignment.CenterStart),
+                                style = MaterialTheme.typography.labelLarge)
+                        }
+                    }
                 }
             }
             animatedSettingsItem("popup_advanced_heading") { SettingsHeading(stringResource(R.string.settings_advanced)) }

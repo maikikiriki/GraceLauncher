@@ -69,6 +69,13 @@ data class ListAppearance(
     val fontId: String? = null,
     val fontSize: Int = 16,
     val fontColor: IconColor? = null,
+    /** Vista Launcher: null inherits the shared list value (migration-safe). */
+    val homeFontSize: Int? = null,
+    val homeSidePadding: Int? = null,
+    /** Vista Launcher: which home blocks follow homeSidePadding; the rest keep the list margin. */
+    val homeMarginMovesClock: Boolean = true,
+    val homeMarginMovesWidgets: Boolean = true,
+    val homeMarginMovesApps: Boolean = true,
     val names: AppNameVisibility = AppNameVisibility.Both,
     val leftAlphabet: Boolean = true,
     /** null keeps the automatic, contrast-aware primary tint. */
@@ -92,8 +99,16 @@ data class ListAppearance(
     val appStack: AppStackAppearance = AppStackAppearance(),
     val dualColumnHome: Boolean = true,
     val rightScreen: RightScreen = RightScreen.Widget,
+    /** Vista Launcher: wide landscape (open foldable) uses one full-width screen instead of split panels. */
+    val fullWidthLandscape: Boolean = true,
+    val showPageIndicator: Boolean = false,
+    val pageIndicatorHaptics: Boolean = false,
 ) {
     val appNameText = ListTextAppearance(fontId, fontSize, fontColor)
+    val effectiveHomeFontSize: Int get() = homeFontSize ?: fontSize
+    val effectiveHomeSidePadding: Int get() = homeSidePadding ?: sidePadding
+    /** Appearance as home favorites should render it. */
+    fun forHome(): ListAppearance = copy(fontSize = effectiveHomeFontSize, sidePadding = effectiveHomeSidePadding)
 
     fun showNames(favorites: Boolean, insideFolder: Boolean = false): Boolean =
         if (insideFolder && !applyNameVisibilityToFolders) true else when (names) {
@@ -106,6 +121,7 @@ data class ListAppearance(
     fun normalized() = copy(appSpacing = appSpacing.coerceIn(0, 64), sidePadding = sidePadding.coerceIn(SidePaddingRange),
         iconNameGap = iconNameGap.coerceIn(0, 64), fontSize = fontSize.coerceIn(10, 32), alphabet = alphabet.normalized(),
         symbolHorizontalOffset = symbolHorizontalOffset.coerceIn(-16, 16),
+        homeFontSize = homeFontSize?.coerceIn(10, 32), homeSidePadding = homeSidePadding?.coerceIn(SidePaddingRange),
         symbolText = symbolText.normalized(), notificationText = notificationText.normalized(),
         notificationTitle = notificationTitle.normalized(), notificationBody = notificationBody.normalized(),
         recentlyInstalledName = recentlyInstalledName?.trim()?.takeIf(String::isNotEmpty), appList = appList.normalized(),
@@ -115,6 +131,10 @@ data class ListAppearance(
         put("appSpacing", safe.appSpacing); put("sidePadding", safe.sidePadding); put("iconNameGap", safe.iconNameGap)
         put("fontId", safe.fontId ?: JSONObject.NULL); put("fontSize", safe.fontSize)
         put("fontColor", safe.fontColor?.json())
+        put("homeFontSize", safe.homeFontSize ?: JSONObject.NULL); put("homeSidePadding", safe.homeSidePadding ?: JSONObject.NULL)
+        put("homeMarginMovesClock", safe.homeMarginMovesClock)
+        put("homeMarginMovesWidgets", safe.homeMarginMovesWidgets)
+        put("homeMarginMovesApps", safe.homeMarginMovesApps)
         put("wallpaperDimColor", safe.wallpaperDimColor?.json())
         put("wallpaperEffectsOnHome", safe.wallpaperEffectsOnHome)
         put("alphabet", safe.alphabet.json())
@@ -126,6 +146,9 @@ data class ListAppearance(
         put("appStack", safe.appStack.json())
         put("dualColumnHome", safe.dualColumnHome)
         put("rightScreen", safe.rightScreen.name)
+        put("fullWidthLandscape", safe.fullWidthLandscape)
+        put("showPageIndicator", safe.showPageIndicator)
+        put("pageIndicatorHaptics", safe.pageIndicatorHaptics)
         put("symbolHorizontalOffset", safe.symbolHorizontalOffset)
         put("hideSymbol", safe.hideSymbol)
         put("symbolText", safe.symbolText.json())
@@ -144,6 +167,11 @@ data class ListAppearance(
             ListAppearance(
                 appSpacing = value.optInt("appSpacing", 16), sidePadding = value.optInt("sidePadding", 44),
                 iconNameGap = value.optInt("iconNameGap", 20), fontSize = names.size, fontId = names.fontId, fontColor = names.color,
+                homeFontSize = if (value.isNull("homeFontSize")) null else value.optInt("homeFontSize"),
+                homeSidePadding = if (value.isNull("homeSidePadding")) null else value.optInt("homeSidePadding"),
+                homeMarginMovesClock = value.optBoolean("homeMarginMovesClock", true),
+                homeMarginMovesWidgets = value.optBoolean("homeMarginMovesWidgets", true),
+                homeMarginMovesApps = value.optBoolean("homeMarginMovesApps", true),
                 wallpaperDimColor = IconColor.decode(value.optJSONObject("wallpaperDimColor")),
                 wallpaperEffectsOnHome = value.optBoolean("wallpaperEffectsOnHome", false),
                 alphabet = AlphabetAppearance.decode(value.optJSONObject("alphabet")),
@@ -157,6 +185,9 @@ data class ListAppearance(
                 appStack = AppStackAppearance.decode(value.optJSONObject("appStack")),
                 dualColumnHome = value.optBoolean("dualColumnHome", true),
                 rightScreen = RightScreen.entries.firstOrNull { it.name == value.optString("rightScreen") } ?: RightScreen.Widget,
+                fullWidthLandscape = value.optBoolean("fullWidthLandscape", true),
+                showPageIndicator = value.optBoolean("showPageIndicator", false),
+                pageIndicatorHaptics = value.optBoolean("pageIndicatorHaptics", false),
                 symbolHorizontalOffset = value.optInt("symbolHorizontalOffset", 0),
                 hideSymbol = value.optBoolean("hideSymbol", false),
                 // Older lists used the name's font and color for section symbols and notification previews.

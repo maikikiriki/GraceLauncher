@@ -76,7 +76,7 @@ internal fun initialSettingsSection(route: String): SettingsPage {
 @Composable
 internal fun SettingsCategoryIcon(entry: SettingsEntry) {
     if (entry.page == SettingsPage.GraceButton) {
-        Icon(painterResource(R.drawable.ic_grace_solid), contentDescription = null,
+        Icon(painterResource(R.drawable.ic_vista_solid), contentDescription = null,
             modifier = Modifier.size(24.dp).graphicsLayer { scaleX = 5f / 3f; scaleY = 5f / 3f })
     } else LauncherIcon(entry.icon)
 }

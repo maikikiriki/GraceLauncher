@@ -19,13 +19,28 @@ import com.galaxyrio.gracelauncher.R
 import com.galaxyrio.gracelauncher.data.ShortcutsFoldersSettings
 import com.galaxyrio.gracelauncher.data.GraceButtonSettings
 import com.galaxyrio.gracelauncher.data.GraceButtonGesture
+import com.galaxyrio.gracelauncher.data.PopupAnimationStyle
 import com.galaxyrio.gracelauncher.platform.restartAfterRestore
+import com.galaxyrio.gracelauncher.platform.shizuku.ShizukuStatus
+import com.galaxyrio.gracelauncher.platform.shizuku.VistaShizuku
+import com.galaxyrio.gracelauncher.platform.voice.VoiceAiClient
+import com.galaxyrio.gracelauncher.platform.voice.VoicePrefs
+import com.galaxyrio.gracelauncher.platform.voice.VoiceProviders
+import com.galaxyrio.gracelauncher.platform.voice.voiceProviderForBaseUrl
+import android.Manifest
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import rikka.shizuku.Shizuku
 import com.galaxyrio.gracelauncher.ui.LauncherActions
 import com.galaxyrio.gracelauncher.ui.LauncherUiState
 import com.galaxyrio.gracelauncher.ui.components.labelRes
 import com.galaxyrio.gracelauncher.ui.components.LauncherIcon
 import com.galaxyrio.gracelauncher.ui.components.LauncherSymbol
 import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
 @Composable
 internal fun AdvancedSettings(onBack: () -> Unit,
@@ -36,6 +51,354 @@ internal fun AdvancedSettings(onBack: () -> Unit,
             item {
                 SettingsActionItem(stringResource(R.string.lab_accessibility), null, 0, 1, "lab_open_accessibility",
                     leading = { LauncherIcon(LauncherSymbol.Settings) }) { navigate(SettingsPage.LabAccessibility) }
+            }
+            item { VistaHealthEntry() }
+            item { SettingsHeading(stringResource(R.string.shizuku_title)) }
+            item {
+                val context = LocalContext.current
+                var enabled by remember { mutableStateOf(VistaShizuku.isEnabled(context)) }
+                var status by remember(enabled) { mutableStateOf(VistaShizuku.status(context)) }
+                DisposableEffect(Unit) {
+                    val listener = Shizuku.OnRequestPermissionResultListener { _, _ ->
+                        status = VistaShizuku.status(context)
+                    }
+                    // The binder arrives asynchronously through ShizukuProvider;
+                    // refresh instead of staying on a stale "not running".
+                    val binderListener = Shizuku.OnBinderReceivedListener {
+                        status = VistaShizuku.status(context)
+                    }
+                    val binderDeadListener = Shizuku.OnBinderDeadListener {
+                        status = VistaShizuku.status(context)
+                    }
+                    runCatching { Shizuku.addRequestPermissionResultListener(listener) }
+                    runCatching { Shizuku.addBinderReceivedListener(binderListener) }
+                    runCatching { Shizuku.addBinderDeadListener(binderDeadListener) }
+                    onDispose {
+                        runCatching { Shizuku.removeRequestPermissionResultListener(listener) }
+                        runCatching { Shizuku.removeBinderReceivedListener(binderListener) }
+                        runCatching { Shizuku.removeBinderDeadListener(binderDeadListener) }
+                    }
+                }
+                Column {
+                    SettingsToggleItem(stringResource(R.string.shizuku_title),
+                        stringResource(R.string.shizuku_summary), enabled, 0, 1, "shizuku_enabled") { value ->
+                        VistaShizuku.setEnabled(context, value)
+                        enabled = value
+                        status = VistaShizuku.status(context)
+                    }
+                    if (enabled) {
+                        val manager = VistaShizuku.managerLabel(context) ?: "Shizuku"
+                        val statusText = stringResource(when (status) {
+                            ShizukuStatus.NotInstalled -> R.string.shizuku_status_not_installed
+                            ShizukuStatus.NotRunning -> R.string.shizuku_status_not_running
+                            ShizukuStatus.NoPermission -> R.string.shizuku_status_no_permission
+                            ShizukuStatus.Active -> R.string.shizuku_status_active
+                            ShizukuStatus.Disabled -> R.string.shizuku_summary
+                        }, manager)
+                        Text(statusText, Modifier.padding(start = 4.dp, top = 8.dp),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (status == ShizukuStatus.NoPermission) {
+                            Spacer(Modifier.height(8.dp))
+                            SettingsActionItem(stringResource(R.string.shizuku_request_permission), null, 0, 1,
+                                "shizuku_request_permission") { VistaShizuku.requestPermission() }
+                        }
+                    }
+                }
+            }
+            item {
+                var showVoiceHelp by remember { mutableStateOf(false) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    SettingsHeading(stringResource(R.string.voice_title))
+                    IconButton(onClick = { showVoiceHelp = true },
+                        modifier = Modifier.size(32.dp).testTag("voice_help")
+                            .semantics { contentDescription = "voice_help" }) {
+                        Icon(painterResource(R.drawable.ms_info),
+                            stringResource(R.string.voice_help_title), Modifier.size(18.dp))
+                    }
+                }
+                if (showVoiceHelp) {
+                    AlertDialog(
+                        onDismissRequest = { showVoiceHelp = false },
+                        title = { Text(stringResource(R.string.voice_help_title)) },
+                        text = { Text(stringResource(R.string.voice_help_body)) },
+                        confirmButton = {
+                            TextButton(onClick = { showVoiceHelp = false }) {
+                                Text(stringResource(R.string.voice_help_close))
+                            }
+                        },
+                    )
+                }
+            }
+            item {
+                val context = LocalContext.current
+                var voiceEnabled by remember { mutableStateOf(VoicePrefs.isEnabled(context)) }
+                val micLauncher = rememberLauncherForActivityResult(
+                    ActivityResultContracts.RequestPermission()) { }
+                var baseUrl by remember { mutableStateOf(VoicePrefs.aiConfig(context).baseUrl) }
+                var model by remember { mutableStateOf(VoicePrefs.aiConfig(context).model) }
+                var apiKey by remember { mutableStateOf("") }
+                var keySaved by remember { mutableStateOf(VoicePrefs.hasApiKey(context)) }
+                var freeformPercent by remember {
+                    mutableStateOf(VoicePrefs.freeformPercent(context).toFloat())
+                }
+                Column {
+                    SettingsToggleItem(stringResource(R.string.voice_title),
+                        stringResource(R.string.voice_summary), voiceEnabled, 0, 1, "voice_enabled") { value ->
+                        VoicePrefs.setEnabled(context, value)
+                        voiceEnabled = value
+                        if (value) micLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                    }
+                    if (voiceEnabled) {
+                        Text(stringResource(R.string.voice_ai_summary),
+                            Modifier.padding(start = 4.dp, top = 8.dp),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Spacer(Modifier.height(8.dp))
+                        var providerMenu by remember { mutableStateOf(false) }
+                        val provider = voiceProviderForBaseUrl(baseUrl)
+                        ExposedDropdownMenuBox(providerMenu, { providerMenu = it }) {
+                            OutlinedTextField(
+                                provider?.label ?: stringResource(R.string.voice_provider_custom),
+                                {}, readOnly = true,
+                                label = { Text(stringResource(R.string.voice_provider)) },
+                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(providerMenu) },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
+                                    .testTag("voice_provider"))
+                            ExposedDropdownMenu(providerMenu, { providerMenu = false }) {
+                                VoiceProviders.forEach { option ->
+                                    DropdownMenuItem(
+                                        text = { Text(option.label) },
+                                        onClick = {
+                                            baseUrl = option.baseUrl
+                                            if (model !in option.models) {
+                                                model = option.models.first()
+                                            }
+                                            providerMenu = false
+                                        },
+                                        modifier = Modifier.testTag("voice_provider_" + option.id))
+                                }
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.voice_provider_custom)) },
+                                    onClick = { providerMenu = false },
+                                    modifier = Modifier.testTag("voice_provider_custom"))
+                            }
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        OutlinedTextField(baseUrl, { baseUrl = it },
+                            label = { Text(stringResource(R.string.voice_base_url)) },
+                            singleLine = true, modifier = Modifier.fillMaxWidth().testTag("voice_base_url"))
+                        Spacer(Modifier.height(8.dp))
+                        var modelMenu by remember { mutableStateOf(false) }
+                        val loadedModels = remember(baseUrl) {
+                            mutableStateOf<List<String>>(emptyList()) }
+                        ExposedDropdownMenuBox(modelMenu, { modelMenu = it }) {
+                            OutlinedTextField(model, { model = it },
+                                label = { Text(stringResource(R.string.voice_model_manual)) },
+                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(modelMenu) },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryEditable)
+                                    .testTag("voice_model"))
+                            val menuModels = (loadedModels.value + (provider?.models
+                                ?: emptyList())).distinct()
+                            if (menuModels.isNotEmpty()) {
+                                ExposedDropdownMenu(modelMenu, { modelMenu = false }) {
+                                    menuModels.forEach { option ->
+                                        val info = provider?.info(option)
+                                        val badge = when {
+                                            info == null -> ""
+                                            info.free -> " · " + stringResource(
+                                                R.string.voice_model_free)
+                                            else -> " · " + stringResource(
+                                                R.string.voice_model_paid)
+                                        } + if (info?.recommended == true) " · " +
+                                            stringResource(R.string.voice_model_recommended)
+                                            else ""
+                                        DropdownMenuItem(
+                                            text = { Text(option + badge) },
+                                            onClick = { model = option; modelMenu = false },
+                                            modifier = Modifier.testTag("voice_model_" + option))
+                                    }
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        OutlinedTextField(apiKey, { apiKey = it },
+                            label = {
+                                Text(stringResource(if (keySaved) R.string.voice_api_key_saved
+                                    else R.string.voice_api_key))
+                            },
+                            singleLine = true,
+                            visualTransformation = PasswordVisualTransformation(),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                            modifier = Modifier.fillMaxWidth().testTag("voice_api_key"))
+                        Spacer(Modifier.height(8.dp))
+                        var modelStatus by remember { mutableStateOf<String?>(null) }
+                        val scope = rememberCoroutineScope()
+                        val loadedText = stringResource(R.string.voice_models_loaded, 0)
+                        val failedText = stringResource(R.string.voice_models_failed)
+                        val testOkText = stringResource(R.string.voice_test_ok)
+                        val testFailedText = stringResource(R.string.voice_test_failed)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            TextButton(onClick = {
+                                val key = apiKey.ifBlank {
+                                    VoicePrefs.aiConfig(context).apiKey }
+                                modelStatus = null
+                                scope.launch {
+                                    val models = VoiceAiClient.listModels(
+                                        VoicePrefs.AiConfig(baseUrl, model, key))
+                                    if (models.isEmpty()) modelStatus = failedText
+                                    else {
+                                        loadedModels.value = models
+                                        modelStatus = loadedText.replace("0",
+                                            models.size.toString())
+                                    }
+                                }
+                            }, modifier = Modifier.testTag("voice_models_load")) {
+                                Text(stringResource(R.string.voice_models_load))
+                            }
+                            TextButton(onClick = {
+                                val key = apiKey.ifBlank {
+                                    VoicePrefs.aiConfig(context).apiKey }
+                                scope.launch {
+                                    modelStatus = if (VoiceAiClient.testModel(
+                                            VoicePrefs.AiConfig(baseUrl, model, key)))
+                                        testOkText else testFailedText
+                                }
+                            }, modifier = Modifier.testTag("voice_test")) {
+                                Text(stringResource(R.string.voice_test))
+                            }
+                        }
+                        modelStatus?.let { status ->
+                            Text(status, style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Text(stringResource(R.string.voice_cloud_notice),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Spacer(Modifier.height(8.dp))
+                        Row {
+                            Button(onClick = {
+                                VoicePrefs.saveAiConfig(context, baseUrl, model, apiKey)
+                                if (apiKey.isNotBlank()) keySaved = true
+                                apiKey = ""
+                            }, modifier = Modifier.testTag("voice_save")) {
+                                Text(stringResource(R.string.voice_save))
+                            }
+                            if (keySaved) {
+                                Spacer(Modifier.width(8.dp))
+                                TextButton(onClick = {
+                                    VoicePrefs.clearApiKey(context); keySaved = false
+                                }) { Text(stringResource(R.string.voice_clear_key)) }
+                            }
+                        }
+                        Spacer(Modifier.height(16.dp))
+                        Text(stringResource(R.string.voice_button_style),
+                            style = MaterialTheme.typography.titleSmall)
+                        var buttonStyle by remember {
+                            mutableStateOf(VoicePrefs.buttonStyle(context))
+                        }
+                        fun saveStyle(style: VoicePrefs.ButtonStyle) {
+                            buttonStyle = style
+                            VoicePrefs.saveButtonStyle(context, style)
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Surface(shape = androidx.compose.foundation.shape.CircleShape,
+                                color = buttonStyle.colorHex.takeIf { it.isNotBlank() }
+                                    ?.let { runCatching {
+                                        androidx.compose.ui.graphics.Color(
+                                            android.graphics.Color.parseColor(it))
+                                    }.getOrNull() }
+                                    ?: MaterialTheme.colorScheme.surfaceBright,
+                                shadowElevation = 4.dp,
+                                modifier = Modifier.size(buttonStyle.sizeDp.dp)) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(painterResource(R.drawable.ms_mic), null)
+                                }
+                            }
+                            Spacer(Modifier.width(12.dp))
+                            Text(stringResource(R.string.voice_button_long_press),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf("" to R.string.voice_button_color_default,
+                                "#1565C0" to R.string.voice_button_color_blue,
+                                "#2E7D32" to R.string.voice_button_color_green,
+                                "#C62828" to R.string.voice_button_color_red,
+                                "#6A1B9A" to R.string.voice_button_color_purple,
+                            ).forEach { (hex, label) ->
+                                FilterChip(
+                                    selected = buttonStyle.colorHex == hex,
+                                    onClick = { saveStyle(buttonStyle.copy(colorHex = hex)) },
+                                    label = { Text(stringResource(label)) },
+                                    modifier = Modifier.testTag("voice_button_color_" + hex.ifBlank { "default" }))
+                            }
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf("bottom_end" to R.string.voice_button_bottom_end,
+                                "bottom_start" to R.string.voice_button_bottom_start,
+                                "top_end" to R.string.voice_button_top_end,
+                                "top_start" to R.string.voice_button_top_start,
+                            ).forEach { (corner, label) ->
+                                FilterChip(
+                                    selected = buttonStyle.corner == corner,
+                                    onClick = { saveStyle(buttonStyle.copy(corner = corner)) },
+                                    label = { Text(stringResource(label)) },
+                                    modifier = Modifier.testTag("voice_button_corner_" + corner))
+                            }
+                        }
+                        Text(stringResource(R.string.voice_button_size, buttonStyle.sizeDp),
+                            style = MaterialTheme.typography.bodyMedium)
+                        Slider(buttonStyle.sizeDp.toFloat(),
+                            { saveStyle(buttonStyle.copy(sizeDp = it.roundToInt())) },
+                            valueRange = 40f..96f, steps = 13,
+                            modifier = Modifier.testTag("voice_button_size"))
+                        Text(stringResource(R.string.voice_button_offset_x, buttonStyle.offsetXDp),
+                            style = MaterialTheme.typography.bodyMedium)
+                        Slider(buttonStyle.offsetXDp.toFloat(),
+                            { saveStyle(buttonStyle.copy(offsetXDp = it.roundToInt())) },
+                            valueRange = -160f..160f,
+                            modifier = Modifier.testTag("voice_button_offset_x"))
+                        Text(stringResource(R.string.voice_button_offset_y, buttonStyle.offsetYDp),
+                            style = MaterialTheme.typography.bodyMedium)
+                        Slider(buttonStyle.offsetYDp.toFloat(),
+                            { saveStyle(buttonStyle.copy(offsetYDp = it.roundToInt())) },
+                            valueRange = -320f..160f,
+                            modifier = Modifier.testTag("voice_button_offset_y"))
+                        Text(stringResource(R.string.voice_button_drag_hint),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilterChip(selected = buttonStyle.locked,
+                                onClick = { saveStyle(buttonStyle.copy(
+                                    locked = !buttonStyle.locked)) },
+                                label = { Text(stringResource(R.string.voice_button_lock)) },
+                                modifier = Modifier.testTag("voice_button_lock"))
+                            FilterChip(selected = buttonStyle.docked,
+                                onClick = { saveStyle(buttonStyle.copy(
+                                    docked = !buttonStyle.docked)) },
+                                label = { Text(stringResource(R.string.voice_button_dock)) },
+                                modifier = Modifier.testTag("voice_button_dock"))
+                        }
+                        TextButton(onClick = { saveStyle(VoicePrefs.ButtonStyle()) },
+                            modifier = Modifier.testTag("voice_button_reset")) {
+                            Text(stringResource(R.string.voice_button_reset))
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Text(stringResource(R.string.voice_freeform_size, freeformPercent.toInt()),
+                            style = MaterialTheme.typography.bodyMedium)
+                        Slider(freeformPercent, { freeformPercent = it },
+                            valueRange = 40f..95f, steps = 10,
+                            onValueChangeFinished = {
+                                VoicePrefs.setFreeformPercent(context, freeformPercent.toInt())
+                            },
+                            modifier = Modifier.testTag("voice_freeform_size"))
+                    }
+                }
             }
             item { SettingsHeading(stringResource(R.string.settings_debug)) }
             item {
@@ -87,15 +450,56 @@ internal fun LabGraceButtonSettings(uiState: LauncherUiState, actions: LauncherA
             }
             item {
                 LabSliderItem(stringResource(R.string.settings_search), settings.searchAnimationDurationMs,
-                    defaults.searchAnimationDurationMs, 100..1500, 0, 2, "lab_search_duration", enabled = settings.animationsEnabled,
+                    defaults.searchAnimationDurationMs, 100..1500, 0, 4, "lab_search_duration", enabled = settings.animationsEnabled,
                     onReset = { actions.updateSettings { it.copy(graceButton = it.graceButton.copy(searchAnimationDurationMs = defaults.searchAnimationDurationMs)) } },
                     onChange = { value -> actions.updateSettings { it.copy(graceButton = it.graceButton.copy(searchAnimationDurationMs = value)) } })
             }
             item {
                 LabSliderItem(stringResource(R.string.settings_folder_app_list), settings.appListAnimationDurationMs,
-                    defaults.appListAnimationDurationMs, 100..1500, 1, 2, "lab_list_duration", enabled = settings.animationsEnabled,
+                    defaults.appListAnimationDurationMs, 100..1500, 1, 4, "lab_list_duration", enabled = settings.animationsEnabled,
                     onReset = { actions.updateSettings { it.copy(graceButton = it.graceButton.copy(appListAnimationDurationMs = defaults.appListAnimationDurationMs)) } },
                     onChange = { value -> actions.updateSettings { it.copy(graceButton = it.graceButton.copy(appListAnimationDurationMs = value)) } })
+            }
+            item {
+                LabSliderItem(stringResource(R.string.settings_home_screen), settings.homeAnimationDurationMs,
+                    defaults.homeAnimationDurationMs, 100..1500, 2, 4, "lab_home_duration", enabled = settings.animationsEnabled,
+                    onReset = { actions.updateSettings { it.copy(graceButton = it.graceButton.copy(homeAnimationDurationMs = defaults.homeAnimationDurationMs)) } },
+                    onChange = { value -> actions.updateSettings { it.copy(graceButton = it.graceButton.copy(homeAnimationDurationMs = value)) } })
+            }
+            item {
+                LabSliderItem(stringResource(R.string.lab_popup_animation), settings.popupAnimationDurationMs,
+                    defaults.popupAnimationDurationMs, 100..1500, 3, 4, "lab_popup_duration", enabled = settings.animationsEnabled,
+                    onReset = { actions.updateSettings { it.copy(graceButton = it.graceButton.copy(popupAnimationDurationMs = defaults.popupAnimationDurationMs)) } },
+                    onChange = { value -> actions.updateSettings { it.copy(graceButton = it.graceButton.copy(popupAnimationDurationMs = value)) } })
+            }
+            item { SettingsHeading(stringResource(R.string.lab_popup_animation_style)) }
+            item {
+                DesignerSegment(0, 1, "lab_popup_style") {
+                    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
+                        PopupAnimationStyle.entries.forEachIndexed { index, style ->
+                            ToggleButton(checked = settings.popupAnimationStyle == style,
+                                enabled = settings.animationsEnabled,
+                                onCheckedChange = { checked -> if (checked) actions.updateSettings {
+                                    it.copy(graceButton = it.graceButton.copy(popupAnimationStyle = style)) } },
+                                shapes = when (index) {
+                                    0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                                    PopupAnimationStyle.entries.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                                    else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                                },
+                                modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 48.dp)
+                                    .testTag("lab_popup_style_" + style.name),
+                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 10.dp)) {
+                                Text(stringResource(when (style) {
+                                    PopupAnimationStyle.Elastic -> R.string.lab_popup_style_elastic
+                                    PopupAnimationStyle.Smooth -> R.string.lab_popup_style_smooth
+                                    PopupAnimationStyle.Zoom -> R.string.lab_popup_style_zoom
+                                    PopupAnimationStyle.Slide -> R.string.lab_popup_style_slide
+                                }))
+                            }
+                        }
+                    }
+                }
             }
         }
     }

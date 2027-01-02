@@ -22,14 +22,13 @@ internal data class LauncherExtension(
     val settings: ComponentName,
     val label: String,
     val icon: ImageBitmap,
-    val official: Boolean = false,
     val background: ImageBitmap? = null,
     val monochrome: ImageBitmap? = null,
 ) {
     val packageName: String get() = settings.packageName
 }
 
-/** Each official APK exports one settings activity with this action and CATEGORY_DEFAULT.
+/** A third-party extension exports one settings activity with this action and CATEGORY_DEFAULT.
  * Discovery reads only package metadata, including for extensions without a launcher icon. */
 private const val SettingsAction = "com.galaxyrio.gracelauncher.action.EXTENSION_SETTINGS"
 
@@ -41,10 +40,13 @@ private fun Context.queryExtensions(): List<LauncherExtension> {
         val activity = match.activityInfo ?: return@mapNotNull null
         val pkg = activity.packageName
         if (!activity.exported || pkg == packageName) return@mapNotNull null
+        // Grace Feed/Search are built into Vista Launcher now; the external
+        // apps are never listed or invoked.
+        if (pkg == "com.galaxyrio.gracelauncher.feed" || pkg == "com.galaxyrio.gracelauncher.search")
+            return@mapNotNull null
         if (activity.permission != null && checkSelfPermission(activity.permission) != PackageManager.PERMISSION_GRANTED)
             return@mapNotNull null
         val app = activity.applicationInfo
-        val known = pkg == FeedPackage || pkg == SearchPackage
         val layers = runCatching { iconLayers(app.loadIcon(pm), 144) }
             .getOrElse { iconLayers(pm.defaultActivityIcon, 144) }
         LauncherExtension(
@@ -54,8 +56,7 @@ private fun Context.queryExtensions(): List<LauncherExtension> {
             icon = layers.foreground.asImageBitmap(),
             background = layers.background?.asImageBitmap(),
             // Before Android 13 the two Grace foregrounds already have the exact glyph silhouette.
-            monochrome = (layers.monochrome ?: layers.foreground.takeIf { known && layers.layered })?.asImageBitmap(),
-            official = known && pm.checkSignatures(packageName, pkg) == PackageManager.SIGNATURE_MATCH,
+            monochrome = layers.monochrome?.asImageBitmap(),
         )
     }.distinctBy { it.packageName }.sortedBy { it.label.lowercase() }
 }

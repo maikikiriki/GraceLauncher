@@ -15,6 +15,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import com.galaxyrio.gracelauncher.R
 import com.galaxyrio.gracelauncher.data.CategoryIcon
 import com.galaxyrio.gracelauncher.data.CategoryPlacement
@@ -30,18 +31,43 @@ import com.galaxyrio.gracelauncher.ui.components.LocalPopupGestureSettings
 import com.galaxyrio.gracelauncher.ui.components.appListEndPadding
 import com.galaxyrio.gracelauncher.ui.components.horizontalPadding
 import com.galaxyrio.gracelauncher.ui.drawer.AppListPair
+import com.galaxyrio.gracelauncher.ui.home.HomeScreen
 import com.galaxyrio.gracelauncher.ui.theme.LocalLauncherAppearance
 import com.galaxyrio.gracelauncher.ui.theme.rememberLauncherAppearance
 
 @Composable
 internal fun ListAppearancePreview(uiState: LauncherUiState, list: ListAppearance, iconSize: Int,
-    desktop: DesktopLayout, availableWidth: Dp, modifier: Modifier, popupState: ListAppearancePreviewState) {
+    desktop: DesktopLayout, availableWidth: Dp, modifier: Modifier, popupState: ListAppearancePreviewState, home: Boolean = false) {
     val appearance = rememberLauncherAppearance(uiState.textMode, uiState.themedIcons, iconSize, uiState.settings.iconDisplay)
     val content = rememberListAppearancePreviewContent(uiState, popupState)
     val sampleState = rememberListPreviewUiState(uiState, list, content)
     val gestures = rememberListPreviewGestures(sampleState, popupState)
     val popupSettings = sampleState.settings.shortcutsFolders
     val notifications = popupSettings.previewNotifications(content.notifications)
+    if (home) {
+        // Real home screen over the real wallpaper: clock, pills/widgets and
+        // favorites, with input disabled so nothing launches from settings.
+        CompositionLocalProvider(
+            LocalFontShadowEnabled provides true, LocalLauncherAppearance provides appearance,
+            LocalListAppearance provides list.forHome(),
+            LocalLauncherInputEnabled provides false,
+            LocalPopupGestureSettings provides popupSettings,
+        ) {
+            HomeScreen(
+                uiState = uiState.copy(settings = uiState.settings.copy(listAppearance = list)),
+                topSpace = 8.dp,
+                onLaunchApp = {}, onAppDetails = {}, onAppShortcuts = { _, _ -> },
+                onDateClick = {}, onClockClick = {},
+                modifier = modifier.fillMaxWidth().clipToBounds().testTag("home_appearance_preview"),
+                widgetInputEnabled = false,
+                wideLayout = desktop.wide,
+                dualColumn = desktop == DesktopLayout.DualColumn,
+                outerMargin = desktop.outerMargin(availableWidth, list.forHome()),
+                previewMode = true,
+            )
+        }
+        return
+    }
     val showLabel = list.showNames(favorites = false)
     val dualColumn = desktop.dualColumnDrawer
     val outer = desktop.outerMargin(availableWidth, list)
