@@ -145,11 +145,14 @@ internal suspend fun Context.refreshBuiltInFeed(
     val job = currentCoroutineContext()[Job]
     val gate = Semaphore(4)
     val nameCounts = clean.groupingBy { it.name }.eachCount()
+    val unchangedUrls = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
     fun cachedRows(source: FeedSource): List<FeedRow> = runCatching {
         FeedCache(this@refreshBuiltInFeed).use { cache ->
-            cache.rowsForSubscription(source.url, source.name.takeIf { nameCounts[it] == 1 })
-                .map { row -> row.copy(article = row.article.copy(
-                    source = source.name, sourceUrl = source.url)) }
+            val rows = cache.rowsForSubscription(source.url, source.name.takeIf { nameCounts[it] == 1 })
+            if (rows.isNotEmpty() && rows.all { it.article.sourceUrl == source.url && it.article.source == source.name })
+                unchangedUrls.add(source.url)
+            rows.map { row -> row.copy(article = row.article.copy(
+                source = source.name, sourceUrl = source.url)) }
         }
     }.getOrDefault(emptyList())
     // Validators learned this round, applied only for sources that parsed.
@@ -249,7 +252,9 @@ internal suspend fun Context.refreshBuiltInFeed(
     val rows = (fetched + retained).distinctBy { it.article.id }
         .sortedWith(compareByDescending<FeedRow> { it.article.published }.thenByDescending { it.article.id })
     currentCoroutineContext().ensureActive()
-    val committed = runCatching { FeedCache(this@refreshBuiltInFeed).use { it.replace(rows) } }.isSuccess
+    // A repaired URL might coincide with another subscription; the fresh rows win.
+    val keep = unchangedUrls - repairedRows.map { it.article.sourceUrl }.toSet()
+    val committed = runCatching { FeedCache(this@refreshBuiltInFeed).use { it.replace(rows, keep) } }.isSuccess
     if (!committed) return@withContext FeedRefresh(null, failures, clean.size)
     state.lastFailureAt = 0L
     state.save()
