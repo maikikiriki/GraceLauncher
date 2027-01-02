@@ -1,7 +1,7 @@
 package com.galaxyrio.gracelauncher.platform.voice
 
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.CancellationException
+import com.galaxyrio.gracelauncher.data.ForegroundNetwork
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
@@ -84,7 +84,7 @@ Interpret the INTENT, not the exact words: people say the same thing many ways a
                     "Apps: ${appLabels.take(200).joinToString(", ")}\nCommand: $transcript"))
             })
         }.toString()
-        val response = withContext(Dispatchers.IO) {
+        val response = ForegroundNetwork.run {
             val connection = (URL(config.baseUrl.trimEnd('/') + "/chat/completions")
                 .openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
@@ -96,11 +96,13 @@ Interpret the INTENT, not the exact words: people say the same thing many ways a
                 setRequestProperty("Authorization", "Bearer ${config.apiKey}")
             }
             try {
+                ForegroundNetwork.attach(connection)
                 connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
                 val stream = if (connection.responseCode in 200..299) connection.inputStream
                     else connection.errorStream
                 readBounded(stream)
             } finally {
+                ForegroundNetwork.detach(connection)
                 connection.disconnect()
             }
         }
@@ -127,7 +129,7 @@ Interpret the INTENT, not the exact words: people say the same thing many ways a
                 put(JSONObject().put("role", "user").put("content", "$title\n\n$body"))
             })
         }.toString()
-        val response = withContext(Dispatchers.IO) {
+        val response = ForegroundNetwork.run {
             val connection = (URL(config.baseUrl.trimEnd('/') + "/chat/completions")
                 .openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
@@ -139,11 +141,13 @@ Interpret the INTENT, not the exact words: people say the same thing many ways a
                 setRequestProperty("Authorization", "Bearer ${config.apiKey}")
             }
             try {
+                ForegroundNetwork.attach(connection)
                 connection.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
                 val stream = if (connection.responseCode in 200..299) connection.inputStream
                     else connection.errorStream
                 readBounded(stream)
             } finally {
+                ForegroundNetwork.detach(connection)
                 connection.disconnect()
             }
         }
@@ -176,13 +180,15 @@ Interpret the INTENT, not the exact words: people say the same thing many ways a
     suspend fun listModels(config: VoicePrefs.AiConfig): List<String> {
         if (config.baseUrl.isBlank() || config.apiKey.isBlank() ||
             !isAllowedBaseUrl(config.baseUrl)) return emptyList()
-        val response = withContext(Dispatchers.IO) {
+        val response = ForegroundNetwork.run {
             val connection = open(config.baseUrl, "/models", config.apiKey, "GET")
             try {
+                ForegroundNetwork.attach(connection)
                 val stream = if (connection.responseCode in 200..299)
                     connection.inputStream else connection.errorStream
                 readBounded(stream)
             } finally {
+                ForegroundNetwork.detach(connection)
                 connection.disconnect()
             }
         }
@@ -209,18 +215,22 @@ Interpret the INTENT, not the exact words: people say the same thing many ways a
                 put(JSONObject().put("role", "user").put("content", "Di OK"))
             })
         }.toString()
-        return withContext(Dispatchers.IO) {
+        return ForegroundNetwork.run {
             val connection = open(config.baseUrl, "/chat/completions",
                 config.apiKey, "POST").apply {
                 doOutput = true
                 setRequestProperty("Content-Type", "application/json")
             }
             try {
+                ForegroundNetwork.attach(connection)
                 connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
                 connection.responseCode in 200..299
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (failure: Exception) {
                 false
             } finally {
+                ForegroundNetwork.detach(connection)
                 connection.disconnect()
             }
         }
