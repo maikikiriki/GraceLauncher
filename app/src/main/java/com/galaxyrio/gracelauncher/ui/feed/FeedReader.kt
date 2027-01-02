@@ -391,7 +391,7 @@ private fun ArticleBody(article: FeedArticle, settings: FeedScreenSettings, scro
         // burst for every article opened).
         val stub = content != null && (content?.body?.length ?: 0) < 600
         owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            if (article.sampleBody == null && article.link.isNotBlank() &&
+            if (content != null && article.sampleBody == null && article.link.isNotBlank() &&
                 (session.fullRequested > 0 || (stub && !settings.powerSave)) &&
                 session.fullText == null && !session.fullFailed) {
                 session.fullLoading = true
