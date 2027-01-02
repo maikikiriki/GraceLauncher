@@ -95,4 +95,13 @@
     <string name="vista_feed_move_down">Bajar fuente</string>
     <string name="vista_feed_drag_source">Arrastrar para ordenar la fuente</string>
     <string name="vista_feed_starred_articles">Artículos favoritos</string>
+    <string name="vista_models_title">Modelos de traducción</string>
+    <string name="vista_models_hint">Gestionar idiomas descargados</string>
+    <string name="vista_models_explanation">Las descargas usan Wi-Fi. El inglés viene integrado. La traducción automática puede volver a descargar un modelo borrado; desactívala para evitarlo. Una descarga del SDK puede continuar al cerrar este diálogo.</string>
+    <string name="vista_models_error">No se pudo completar la operación del modelo</string>
+    <string name="vista_models_refresh">Actualizar lista</string>
+    <string name="vista_models_search">Buscar idiomas</string>
+    <string name="vista_models_delete">Eliminar</string>
+    <string name="vista_models_download">Descargar</string>
+    <string name="vista_models_delete_confirm">¿Eliminar el modelo descargado de %1$s?</string>
 </resources>
