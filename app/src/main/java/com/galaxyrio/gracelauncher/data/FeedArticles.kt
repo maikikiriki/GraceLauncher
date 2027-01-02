@@ -144,6 +144,14 @@ internal suspend fun Context.refreshBuiltInFeed(
     val state = FeedRefreshStateStore(applicationContext)
     val job = currentCoroutineContext()[Job]
     val gate = Semaphore(4)
+    val nameCounts = clean.groupingBy { it.name }.eachCount()
+    fun cachedRows(source: FeedSource): List<FeedRow> = runCatching {
+        FeedCache(this@refreshBuiltInFeed).use { cache ->
+            cache.rowsForSubscription(source.url, source.name.takeIf { nameCounts[it] == 1 })
+                .map { row -> row.copy(article = row.article.copy(
+                    source = source.name, sourceUrl = source.url)) }
+        }
+    }.getOrDefault(emptyList())
     // Validators learned this round, applied only for sources that parsed.
     val learned = mutableMapOf<String, FeedValidators>()
     val results = coroutineScope {
@@ -151,18 +159,22 @@ internal suspend fun Context.refreshBuiltInFeed(
             async {
                 gate.withPermit {
                     val known = state.validators[source.url]
-                    var download = downloadFeed(source.url,
-                        etag = known?.etag.orEmpty(), lastModified = known?.lastModified.orEmpty())
+                    var download = runInterruptible {
+                        downloadFeed(source.url,
+                            etag = known?.etag.orEmpty(), lastModified = known?.lastModified.orEmpty(),
+                            connectMs = 5_000, readMs = 8_000, deadlineMs = 20_000)
+                    }
                     if (download.notModified) {
-                        val cachedRows = runCatching {
-                            FeedCache(this@refreshBuiltInFeed).use { it.rowsForSource(source.name) }
-                        }.getOrDefault(emptyList())
+                        val cachedRows = cachedRows(source)
                         if (cachedRows.isNotEmpty()) {
                             return@withPermit cachedRows to null
                         }
                         // Nothing cached to reuse (cleared cache, renamed
                         // source): ask again without validators.
-                        download = downloadFeed(source.url)
+                        download = runInterruptible {
+                            downloadFeed(source.url, connectMs = 5_000, readMs = 8_000,
+                                deadlineMs = 20_000)
+                        }
                     }
                     val bytes = download.bytes
                     if (bytes == null) {
@@ -197,37 +209,51 @@ internal suspend fun Context.refreshBuiltInFeed(
     // same dead source waits a day between attempts.
     val corrections = mutableListOf<Pair<String, String>>()
     val repairedRows = mutableListOf<FeedRow>()
-    val repairedNames = mutableSetOf<String>()
+    val repairedUrls = mutableSetOf<String>()
     val failedSources = clean.filterIndexed { index, _ -> results[index].second != null }
     val now = System.currentTimeMillis()
     for (source in failedSources.take(5)) {
         currentCoroutineContext().ensureActive()
         if (!feedRepairDue(state.repairs[source.url] ?: 0L, now, manual)) continue
         state.repairs[source.url] = now
-        val resolution = runCatching {
-            resolveFeedUrl(source.url, source.name, shouldContinue = { job?.isActive != false })
-        }.getOrNull()
+        val resolution = try {
+            runInterruptible {
+                resolveFeedUrl(source.url, source.name, shouldContinue = { job?.isActive != false &&
+                    !Thread.currentThread().isInterrupted })
+            }
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
+        }
         if (resolution is FeedResolution.Found) {
             repairedRows += resolution.rows
-            repairedNames += source.name
+            repairedUrls += source.url
             if (resolution.url != source.url) corrections += source.url to resolution.url
         }
     }
-    val failures = results.mapNotNull { it.second }
-        .filterNot { it.source in repairedNames }
-    val rows = (results.mapNotNull { it.first }.flatten() + repairedRows)
-        .distinctBy { it.article.id }
-        .sortedWith(compareByDescending<FeedRow> { it.article.published }.thenByDescending { it.article.id })
-        .take(100)
-    if (rows.isEmpty()) {
+    val failures = results.mapIndexedNotNull { index, result ->
+        result.second?.takeUnless { clean[index].url in repairedUrls }
+    }
+    val fetched = results.mapNotNull { it.first }.flatten() + repairedRows
+    if (fetched.isEmpty()) {
         state.lastFailureAt = System.currentTimeMillis()
         state.save()
         return@withContext FeedRefresh(null, failures, clean.size, corrections)
     }
+    // A partially successful refresh must not erase the last good rows of
+    // failed subscriptions. Keep each subscription's bounded snapshot in
+    // storage, and apply the existing presentation cap only to the UI.
+    val retained = failedSources.filterNot { it.url in repairedUrls }
+        .flatMap { cachedRows(it) }
+    val rows = (fetched + retained).distinctBy { it.article.id }
+        .sortedWith(compareByDescending<FeedRow> { it.article.published }.thenByDescending { it.article.id })
+    currentCoroutineContext().ensureActive()
+    val committed = runCatching { FeedCache(this@refreshBuiltInFeed).use { it.replace(rows) } }.isSuccess
+    if (!committed) return@withContext FeedRefresh(null, failures, clean.size)
     state.lastFailureAt = 0L
     state.save()
-    runCatching { FeedCache(this@refreshBuiltInFeed).use { it.replace(rows) } }
-    FeedRefresh(rows.map { it.article }, failures, clean.size, corrections)
+    FeedRefresh(rows.take(100).map { it.article }, failures, clean.size, corrections)
 }
 
 internal data class ArticleLink(val start: Int, val end: Int, val url: String)
