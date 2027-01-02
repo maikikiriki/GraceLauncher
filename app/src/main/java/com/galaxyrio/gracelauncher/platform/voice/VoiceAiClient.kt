@@ -6,6 +6,9 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
+import java.net.URI
+import java.io.InputStream
+import java.io.ByteArrayOutputStream
 
 /**
  * BYOK OpenAI-compatible chat completions. Only the transcript and the app
@@ -33,12 +36,41 @@ Allowed actions:
 Interpret the INTENT, not the exact words: people say the same thing many ways and dictation may deform words. Examples: "ir a ajustes", "llévame a la configuración" and "quiero entrar en ajustes" are all open_settings; "ponme WhatsApp", "quiero ver WhatsApp" and "entra en WhatsApp" are open_app; "quita TikTok" is uninstall; "cámbiame el fondo a algo más azul" is wallpaper_tint or set_wallpaper_color blue; "que se vea oscuro" is set_theme dark; "el feed cada media hora" is set_feed interval 30. Match app names to the closest label in the list even if dictated imperfectly. Only reply {"action":"unknown"} when no intent is recognisable at all."""
 
     fun isAllowedBaseUrl(baseUrl: String): Boolean {
-        val url = runCatching { URL(baseUrl) }.getOrNull() ?: return false
-        if (url.protocol == "https") return true
-        // Plain HTTP only for a self-hosted endpoint on the local network.
-        val host = url.host.lowercase()
-        return url.protocol == "http" && (host == "localhost" || host.startsWith("192.168.") ||
-            host.startsWith("10.") || host.startsWith("172."))
+        val uri = runCatching { URI(baseUrl) }.getOrNull() ?: return false
+        val host = uri.host?.lowercase() ?: return false
+        if (uri.rawUserInfo != null || uri.rawQuery != null || uri.rawFragment != null ||
+            uri.port !in -1..65535 || uri.port == 0) return false
+        if (uri.scheme.equals("https", ignoreCase = true)) return true
+        if (!uri.scheme.equals("http", ignoreCase = true)) return false
+        // Cleartext is restricted to literal private addresses or loopback.
+        // Never resolve an arbitrary hostname merely because it starts with "10.".
+        if (host == "localhost" || host == "[::1]" || host == "::1") return true
+        val pieces = host.split('.')
+        if (pieces.size != 4 || pieces.any { it.isEmpty() || it.length > 3 ||
+                it.any { digit -> digit !in '0'..'9' } || (it.length > 1 && it.startsWith("0")) }) return false
+        val octets = pieces.map { it.toIntOrNull() ?: return false }
+        if (octets.any { it !in 0..255 }) return false
+        return octets[0] == 10 || octets[0] == 127 ||
+            (octets[0] == 172 && octets[1] in 16..31) ||
+            (octets[0] == 192 && octets[1] == 168)
+    }
+
+    private const val MaxResponseBytes = 1024 * 1024
+
+    // An untrusted endpoint must not allocate an unbounded response in memory.
+    private fun readBounded(stream: InputStream?): String {
+        if (stream == null) return ""
+        return stream.use { input ->
+            val output = ByteArrayOutputStream()
+            val buffer = ByteArray(8192)
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                if (count > MaxResponseBytes - output.size()) return ""
+                output.write(buffer, 0, count)
+            }
+            output.toByteArray().toString(Charsets.UTF_8)
+        }
     }
 
     suspend fun interpret(config: VoicePrefs.AiConfig, transcript: String, appLabels: List<String>): VoiceAction {
@@ -56,6 +88,7 @@ Interpret the INTENT, not the exact words: people say the same thing many ways a
             val connection = (URL(config.baseUrl.trimEnd('/') + "/chat/completions")
                 .openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
+                instanceFollowRedirects = false
                 connectTimeout = 10_000
                 readTimeout = 20_000
                 doOutput = true
@@ -66,7 +99,7 @@ Interpret the INTENT, not the exact words: people say the same thing many ways a
                 connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
                 val stream = if (connection.responseCode in 200..299) connection.inputStream
                     else connection.errorStream
-                stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                readBounded(stream)
             } finally {
                 connection.disconnect()
             }
@@ -98,6 +131,7 @@ Interpret the INTENT, not the exact words: people say the same thing many ways a
             val connection = (URL(config.baseUrl.trimEnd('/') + "/chat/completions")
                 .openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
+                instanceFollowRedirects = false
                 connectTimeout = 10_000
                 readTimeout = 30_000
                 doOutput = true
@@ -108,7 +142,7 @@ Interpret the INTENT, not the exact words: people say the same thing many ways a
                 connection.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
                 val stream = if (connection.responseCode in 200..299) connection.inputStream
                     else connection.errorStream
-                stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                readBounded(stream)
             } finally {
                 connection.disconnect()
             }
@@ -123,11 +157,12 @@ Interpret the INTENT, not the exact words: people say the same thing many ways a
         method: String): HttpURLConnection =
         (URL(baseUrl.trimEnd('/') + path).openConnection() as HttpURLConnection).apply {
             requestMethod = method
+            instanceFollowRedirects = false
             connectTimeout = 10_000
             readTimeout = 20_000
             setRequestProperty("Authorization", "Bearer $apiKey")
             // Claude's Models API also accepts its native headers.
-            if (baseUrl.contains("anthropic.com")) {
+            if (URL(baseUrl).host.equals("api.anthropic.com", ignoreCase = true)) {
                 setRequestProperty("x-api-key", apiKey)
                 setRequestProperty("anthropic-version", "2023-06-01")
             }
@@ -146,7 +181,7 @@ Interpret the INTENT, not the exact words: people say the same thing many ways a
             try {
                 val stream = if (connection.responseCode in 200..299)
                     connection.inputStream else connection.errorStream
-                stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                readBounded(stream)
             } finally {
                 connection.disconnect()
             }
