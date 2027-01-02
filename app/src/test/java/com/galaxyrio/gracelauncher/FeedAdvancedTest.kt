@@ -53,6 +53,15 @@ class FeedAdvancedTest {
         assertTrue(next.saved.size <= FeedLibraryState.MaxSaved)
     }
 
+    @Test fun webLinkValidationAndSharePreserveMeaningfulEncodedParameters() {
+        assertNull(safeFeedWebLink("javascript:alert(1)"))
+        assertNull(safeFeedWebLink("https://user:password@example.com/"))
+        assertNull(safeFeedWebLink("file:///data/secret"))
+        assertEquals("https://example.com/a%2Fb?id=1%262#section",
+            feedShareLink("https://example.com/a%2Fb?id=1%262&utm_source=x&fbclid=2#section"))
+        assertEquals("https://example.com/?id=12", feedShareLink("https://example.com/?id=12"))
+    }
+
     @Test fun markdownExportIncludesNotesAndDoesNotEmitRawHtmlImages() {
         val a = article(1, "Noticia / prueba")
         val md = feedMarkdown(a, "Texto <img src=x> ![[secret]]",
