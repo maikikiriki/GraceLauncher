@@ -83,7 +83,8 @@ class VoiceActionsTest {
     }
 
     @Test fun providersHaveModelsAndMatchBaseUrl() {
-        assertEquals(listOf("openai", "gemini", "claude"), VoiceProviders.map { it.id })
+        // Gemini first: it is the free-tier provider, so it leads the picker.
+        assertEquals(listOf("gemini", "openai", "claude"), VoiceProviders.map { it.id })
         VoiceProviders.forEach { provider ->
             assertTrue(provider.baseUrl.startsWith("https://"))
             assertTrue(provider.models.isNotEmpty())
