@@ -392,6 +392,14 @@ private fun ArticleBody(article: FeedArticle, settings: FeedScreenSettings, scro
             .collectAsStateWithLifecycle(emptyList()).value
     } else emptyList()
     val bottom = WindowInsets.safeDrawing.asPaddingValues().calculateBottomPadding()
+    // Do not measure a one-row placeholder against the retained list state:
+    // that would clamp a restored paragraph index to zero during reload.
+    if (body == null) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator()
+        }
+        return
+    }
     LazyColumn(Modifier.widthIn(max = 740.dp).fillMaxSize().testTag("feed_reader_content"), state = scroll,
         contentPadding = PaddingValues(start = 22.dp, end = 22.dp, top = top, bottom = bottom + 36.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -468,7 +476,6 @@ private fun ArticleBody(article: FeedArticle, settings: FeedScreenSettings, scro
             }
         }
         if (settings.readerImages && !settings.noImages && !settings.powerSave && article.image) picture(null)
-        if (body == null) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
         var next = 0
         fun textUntil(end: Int) {
             val start = next
