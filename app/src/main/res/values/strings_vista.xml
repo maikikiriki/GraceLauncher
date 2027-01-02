@@ -91,4 +91,8 @@
     <string name="vista_feed_export">Export Markdown</string>
     <string name="vista_feed_export_success">Markdown document saved</string>
     <string name="vista_feed_export_error">Could not save Markdown document</string>
+    <string name="vista_feed_move_up">Move source up</string>
+    <string name="vista_feed_move_down">Move source down</string>
+    <string name="vista_feed_drag_source">Drag to reorder source</string>
+    <string name="vista_feed_starred_articles">Starred articles</string>
 </resources>
