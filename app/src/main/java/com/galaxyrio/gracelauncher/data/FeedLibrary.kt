@@ -106,19 +106,28 @@ data class FeedLibraryState(
     fun stateOfKey(key: String): FeedArticleState = states[key] ?: FeedArticleState()
 
     /** Sets one article state, keeping a snapshot while it matters. */
-    fun withState(article: FeedArticle, change: (FeedArticleState) -> FeedArticleState): FeedLibraryState {
-        val key = article.libraryKey()
-        val next = change(stateOf(article)).normalized()
-        val keepSnapshot = next.readLater || next.starred || next.savedPage ||
-            next.tags.isNotEmpty() || next.annotations.isNotEmpty() ||
-            next.highlights.isNotEmpty() || next.readAt > 0L
-        val updatedStates = (states - key) + (key to next)
-        val updatedSaved = if (keepSnapshot) (saved - key) + (key to article.snapshot()) else saved - key
+    fun withState(article: FeedArticle, change: (FeedArticleState) -> FeedArticleState): FeedLibraryState =
+        withStates(listOf(article), change)
+
+    fun withStates(articles: List<FeedArticle>, change: (FeedArticleState) -> FeedArticleState): FeedLibraryState {
+        if (articles.isEmpty()) return this
+        val updatedStates = states.toMutableMap()
+        val updatedSaved = saved.toMutableMap()
+        for (article in articles.distinctBy { it.libraryKey() }) {
+            val key = article.libraryKey()
+            val old = updatedStates[key] ?: FeedArticleState()
+            val next = change(old).normalized()
+            if (next == old) continue
+            updatedStates.remove(key)
+            if (!next.isDefault) updatedStates[key] = next
+            val keepSnapshot = next.readLater || next.starred || next.savedPage ||
+                next.tags.isNotEmpty() || next.annotations.isNotEmpty() ||
+                next.highlights.isNotEmpty() || next.readAt > 0L
+            val previous = updatedSaved.remove(key)
+            if (keepSnapshot) updatedSaved[key] = previous ?: article.snapshot()
+        }
         return copy(states = updatedStates, saved = updatedSaved).normalized()
     }
-
-    fun withStates(articles: List<FeedArticle>, change: (FeedArticleState) -> FeedArticleState): FeedLibraryState =
-        articles.fold(this) { acc, article -> acc.withState(article, change) }
 
     val allTags: List<String>
         get() = states.values.flatMap { it.tags }.distinct().sorted()
