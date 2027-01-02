@@ -77,6 +77,7 @@ import com.galaxyrio.gracelauncher.data.openOriginal
 import com.galaxyrio.gracelauncher.data.FeedArticleState
 import com.galaxyrio.gracelauncher.data.focusRanges
 import com.galaxyrio.gracelauncher.data.FeedTranslator
+import com.galaxyrio.gracelauncher.data.TranslatedFeedBody
 import com.galaxyrio.gracelauncher.data.fullArticleText
 import com.galaxyrio.gracelauncher.data.youtubeVideoId
 import com.galaxyrio.gracelauncher.data.readArticle
@@ -338,7 +339,7 @@ private fun ArticleBody(article: FeedArticle, settings: FeedScreenSettings, scro
     var fullText by remember(article.id) { mutableStateOf<String?>(null) }
     var fullFailed by remember(article.id) { mutableStateOf(false) }
     var fullLoading by remember(article.id) { mutableStateOf(false) }
-    var fullRequested by remember(article.id) { mutableStateOf(false) }
+    var fullRequested by remember(article.id) { mutableIntStateOf(0) }
     LaunchedEffect(article.id, article.link, fullRequested, content?.body, owner, settings.powerSave) {
         // On demand: auto-extract only when the feed body is a stub; with a
         // substantial body the reader waits for the user's tap (no network
@@ -346,7 +347,7 @@ private fun ArticleBody(article: FeedArticle, settings: FeedScreenSettings, scro
         val stub = content != null && (content?.body?.length ?: 0) < 600
         owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             if (article.sampleBody == null && article.link.isNotBlank() &&
-                (fullRequested || (stub && !settings.powerSave)) && fullText == null && !fullFailed) {
+                (fullRequested > 0 || (stub && !settings.powerSave)) && fullText == null && !fullFailed) {
                 fullLoading = true
                 try {
                     fullText = withTimeoutOrNull(22_000L) { context.fullArticleText(article) }
@@ -362,18 +363,18 @@ private fun ArticleBody(article: FeedArticle, settings: FeedScreenSettings, scro
     LaunchedEffect(body) { body?.let(onBodyReady) }
     // Whole-article translation to Spanish, automatic on open (on device),
     // with a small toggle back to the original. Power-save disables it.
-    var translatedBody by remember(article.id) { mutableStateOf<String?>(null) }
+    var translatedBody by remember(article.id) { mutableStateOf<TranslatedFeedBody?>(null) }
     var showOriginal by remember(article.id) { mutableStateOf(false) }
     LaunchedEffect(body, settings.translateToSpanish, settings.powerSave, owner) {
         translatedBody = null
         if (!body.isNullOrBlank() && settings.translateToSpanish &&
             !settings.powerSave && article.sampleBody == null) {
             owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-                if (translatedBody == null) translatedBody = FeedTranslator.translateText(context, body)
+                if (translatedBody == null) translatedBody = FeedTranslator.translateBody(context, body)
             }
         }
     }
-    val shownBody = if (showOriginal) body else translatedBody ?: body
+    val shownBody = if (showOriginal) body else translatedBody?.text ?: body
     val readingMinutes = remember(body) {
         ((body?.split(Regex("\\s+"))?.size ?: 0) / 200).coerceAtLeast(1) }
     val state = settings.library.stateOf(article)
@@ -417,6 +418,11 @@ private fun ArticleBody(article: FeedArticle, settings: FeedScreenSettings, scro
                             style = caption, color = metadata)
                     }
                 }
+                if (article.sampleBody == null && article.link.isNotBlank() && fullText == null && !fullLoading) {
+                    TextButton(onClick = { fullFailed = false; fullRequested++ }) {
+                        Text(stringResource(R.string.feed_request_full_text))
+                    }
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     FilterChip(selected = settings.readerSerif, onClick = {
@@ -439,7 +445,8 @@ private fun ArticleBody(article: FeedArticle, settings: FeedScreenSettings, scro
                         modifier = Modifier.testTag("feed_reader_translate_toggle"))
                 }
                 if (translatedBody != null && !showOriginal) Text(
-                    stringResource(R.string.feed_translated_badge),
+                    stringResource(if (translatedBody?.partial == true) R.string.feed_translation_partial
+                        else R.string.feed_translated_badge),
                     style = caption, color = MaterialTheme.colorScheme.primary)
                 if (state.tags.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     state.tags.forEach { tag ->
