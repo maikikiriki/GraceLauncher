@@ -1521,15 +1521,4 @@ internal fun Context.onWifi(): Boolean = runCatching {
 }.getOrDefault(false)
 
 /** Share links without tracking parameters (49). */
-internal fun cleanFeedLink(link: String): String {
-    if (link.isBlank()) return link
-    return runCatching {
-        val uri = java.net.URI(link)
-        val query = uri.rawQuery?.split('&')?.filter { part ->
-            val key = part.substringBefore('=').lowercase()
-            !key.startsWith("utm_") && key !in setOf("fbclid", "gclid", "mc_cid",
-                "mc_eid", "igshid", "ref_src")
-        }?.joinToString("&")?.takeIf { it.isNotEmpty() }
-        java.net.URI(uri.scheme, uri.authority, uri.path, query, uri.fragment).toString()
-    }.getOrDefault(link)
-}
+internal fun cleanFeedLink(link: String): String = feedShareLink(link)
