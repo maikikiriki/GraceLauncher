@@ -351,7 +351,7 @@ private fun FeedContentInner(
         baseArticles.count { !library.stateOf(it).read }
     }
     val title = when {
-        section == FeedSection.News && selectedSource != null -> selectedSource.orEmpty()
+        section == FeedSection.News && selectedSource != null -> settings.sources.firstOrNull { it.url == selectedSource }?.name.orEmpty()
         section == FeedSection.News -> settings.selectedCategory
             ?: stringResource(R.string.feed_news)
         section == FeedSection.Tags && selectedTag != null -> selectedTag.orEmpty()
@@ -857,6 +857,7 @@ private fun FeedContentInner(
     if (enabled) comparisonArticle?.let { article ->
         RelatedNewsDialog(article, allArticles, onClose = { comparisonArticle = null }, onOpen = { next ->
             comparisonArticle = null
+            changeArticle(next, null) { it.copy(read = true, readAt = System.currentTimeMillis()) }
             openReader(next, Rect.Zero)
         })
     }
