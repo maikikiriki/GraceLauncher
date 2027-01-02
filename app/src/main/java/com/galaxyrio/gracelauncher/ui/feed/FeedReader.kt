@@ -62,6 +62,10 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.withTimeoutOrNull
 import com.galaxyrio.gracelauncher.R
 import com.galaxyrio.gracelauncher.data.ArticleContent
 import com.galaxyrio.gracelauncher.data.ArticleLink
@@ -323,6 +327,7 @@ private fun Context.shareArticle(article: FeedArticle) {
 private fun ArticleBody(article: FeedArticle, settings: FeedScreenSettings, scroll: LazyListState,
     top: Dp, onUpdateFeed: FeedUpdate = {}, onBodyReady: (String) -> Unit = {}) {
     val context = LocalContext.current
+    val owner = LocalLifecycleOwner.current
     val failed = stringResource(R.string.feed_body_error)
     val empty = stringResource(R.string.feed_no_body)
     val content by produceState(article.sampleBody?.let { ArticleContent(it) }, article.id) {
@@ -334,17 +339,22 @@ private fun ArticleBody(article: FeedArticle, settings: FeedScreenSettings, scro
     var fullFailed by remember(article.id) { mutableStateOf(false) }
     var fullLoading by remember(article.id) { mutableStateOf(false) }
     var fullRequested by remember(article.id) { mutableStateOf(false) }
-    LaunchedEffect(article.id, article.link, fullRequested, content?.body) {
+    LaunchedEffect(article.id, article.link, fullRequested, content?.body, owner, settings.powerSave) {
         // On demand: auto-extract only when the feed body is a stub; with a
         // substantial body the reader waits for the user's tap (no network
         // burst for every article opened).
-        val stub = (content?.body?.length ?: 0) < 600
-        if (article.sampleBody == null && article.link.isNotBlank() &&
-            (fullRequested || stub) && fullText == null && !fullLoading) {
-            fullLoading = true
-            fullText = context.fullArticleText(article)
-            fullFailed = fullText == null
-            fullLoading = false
+        val stub = content != null && (content?.body?.length ?: 0) < 600
+        owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            if (article.sampleBody == null && article.link.isNotBlank() &&
+                (fullRequested || (stub && !settings.powerSave)) && fullText == null && !fullFailed) {
+                fullLoading = true
+                try {
+                    fullText = withTimeoutOrNull(22_000L) { context.fullArticleText(article) }
+                    fullFailed = fullText == null
+                } finally {
+                    fullLoading = false
+                }
+            }
         }
     }
     val feedBody = content?.body?.ifBlank { empty }
@@ -354,10 +364,14 @@ private fun ArticleBody(article: FeedArticle, settings: FeedScreenSettings, scro
     // with a small toggle back to the original. Power-save disables it.
     var translatedBody by remember(article.id) { mutableStateOf<String?>(null) }
     var showOriginal by remember(article.id) { mutableStateOf(false) }
-    LaunchedEffect(body, settings.translateToSpanish, settings.powerSave) {
-        translatedBody = if (body.isNullOrBlank() || !settings.translateToSpanish ||
-            settings.powerSave || article.sampleBody != null) null
-            else FeedTranslator.translateText(context, body)
+    LaunchedEffect(body, settings.translateToSpanish, settings.powerSave, owner) {
+        translatedBody = null
+        if (!body.isNullOrBlank() && settings.translateToSpanish &&
+            !settings.powerSave && article.sampleBody == null) {
+            owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                if (translatedBody == null) translatedBody = FeedTranslator.translateText(context, body)
+            }
+        }
     }
     val shownBody = if (showOriginal) body else translatedBody ?: body
     val readingMinutes = remember(body) {
