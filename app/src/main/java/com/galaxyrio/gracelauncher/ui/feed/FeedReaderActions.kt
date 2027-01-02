@@ -2,6 +2,10 @@
 
 package com.galaxyrio.gracelauncher.ui.feed
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import android.os.Handler
 import android.os.Looper
 import android.speech.tts.TextToSpeech
@@ -42,11 +46,31 @@ internal fun ReaderBottomBar(
     onUpdateFeed: FeedUpdate,
     onTag: () -> Unit,
     onAnnotate: () -> Unit,
+    onRelated: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val owner = LocalLifecycleOwner.current
     val main = remember { Handler(Looper.getMainLooper()) }
+    var exportText by remember { mutableStateOf<String?>(null) }
+    val exportSuccess = stringResource(R.string.vista_feed_export_success)
+    val exportError = stringResource(R.string.vista_feed_export_error)
+    val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/markdown")) { uri ->
+        val markdown = exportText
+        exportText = null
+        if (uri != null && markdown != null) scope.launch {
+            val written = withContext(Dispatchers.IO) {
+                try {
+                    context.contentResolver.openOutputStream(uri, "wt")?.use {
+                        it.write(markdown.toByteArray(Charsets.UTF_8))
+                        true
+                    } ?: false
+                } catch (_: java.io.IOException) { false }
+                  catch (_: SecurityException) { false }
+            }
+            Toast.makeText(context, if (written) exportSuccess else exportError, Toast.LENGTH_SHORT).show()
+        }
+    }
     var summary by remember(article.id) { mutableStateOf<FeedSummary?>(null) }
     var summarizing by remember(article.id) { mutableStateOf(false) }
     var speaking by remember(article.id) { mutableStateOf(false) }
@@ -116,6 +140,12 @@ internal fun ReaderBottomBar(
                 .padding(horizontal = 4.dp, vertical = 6.dp)
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)),
                 horizontalArrangement = Arrangement.SpaceEvenly) {
+                if (onRelated != null) ReaderBarButton(R.drawable.ms_search, R.string.vista_feed_related,
+                    "feed_bar_related") { onRelated() }
+                ReaderBarButton(R.drawable.ms_edit, R.string.vista_feed_export, "feed_bar_export") {
+                    exportText = feedMarkdown(article, body, state)
+                    exportLauncher.launch(feedMarkdownFilename(article))
+                }
                 ReaderBarButton(R.drawable.feed_share, R.string.feed_share_action, "feed_bar_share") {
                     context.shareFeedArticle(article)
                 }
