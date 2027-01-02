@@ -47,6 +47,25 @@ class BuiltInFeedParserTest {
         assertTrue(runCatching { FeedParser.parseFeed(evil.toByteArray(), source) }.isFailure)
     }
 
+    @Test fun relativeLinksAndLinklessGuidIdentity() {
+        val rss = """<rss><channel>
+            <item><title>Relative</title><link>../news/1</link></item>
+            <item><title>Same title</title><guid isPermaLink="false">unique-1</guid></item>
+            <item><title>Same title</title><guid isPermaLink="false">unique-2</guid></item>
+            </channel></rss>"""
+        val rows = FeedParser.parseFeed(rss.toByteArray(), source)
+        assertEquals(3, rows.size)
+        assertEquals("https://example.com/../news/1", rows[0].article.link)
+        assertTrue(rows[1].article.id != rows[2].article.id)
+        assertTrue(rows.all { it.article.sourceUrl == source.url })
+    }
+
+    @Test fun rejectsUtf16Doctype() {
+        val xml = """<?xml version="1.0" encoding="UTF-16"?><!DOCTYPE rss [
+            <!ENTITY a "entity">]><rss><channel><item><title>&a;</title></item></channel></rss>"""
+        assertTrue(runCatching { FeedParser.parseFeed(xml.toByteArray(Charsets.UTF_16), source) }.isFailure)
+    }
+
     @Test fun httpSourcesTryHttpsFirst() {
         assertEquals(listOf("https://www.elblogsalmon.com/index.xml",
             "http://www.elblogsalmon.com/index.xml"),
