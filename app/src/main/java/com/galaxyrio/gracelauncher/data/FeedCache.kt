@@ -23,6 +23,11 @@ internal class FeedCache(context: Context) : SQLiteOpenHelper(
             icon INTEGER, image INTEGER, media_version INTEGER, inline_images TEXT,
             body TEXT, author TEXT, links TEXT, updated INTEGER, image_url TEXT, icon_url TEXT, source_url TEXT)""")
         db.execSQL("CREATE INDEX IF NOT EXISTS articles_source_url ON articles(source_url)")
+        createRefreshState(db)
+    }
+
+    private fun createRefreshState(db: SQLiteDatabase) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS refresh_state (id INTEGER PRIMARY KEY, updated INTEGER NOT NULL)")
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -35,6 +40,7 @@ internal class FeedCache(context: Context) : SQLiteOpenHelper(
         if (oldVersion < 3) {
             db.execSQL("ALTER TABLE articles ADD COLUMN source_url TEXT")
             db.execSQL("CREATE INDEX IF NOT EXISTS articles_source_url ON articles(source_url)")
+            createRefreshState(db)
         }
     }
 
@@ -43,7 +49,9 @@ internal class FeedCache(context: Context) : SQLiteOpenHelper(
             FROM articles ORDER BY published DESC,_id DESC LIMIT 100""", null,
     ).use { cursor ->
         if (!cursor.moveToFirst()) return@use null
-        val updated = cursor.getLong(cursor.getColumnIndexOrThrow("updated"))
+        val updated = readableDatabase.rawQuery("SELECT updated FROM refresh_state WHERE id=1", null).use {
+            if (it.moveToFirst()) it.getLong(0) else cursor.getLong(cursor.getColumnIndexOrThrow("updated"))
+        }
         CachedFeed(updated, buildList {
             do { add(cursor.feedArticle()) } while (cursor.moveToNext())
         })
@@ -68,11 +76,18 @@ internal class FeedCache(context: Context) : SQLiteOpenHelper(
     ).use { cursor -> if (cursor.moveToFirst()) cursor.articleContent() else null }
 
     /** A failed read never enters this transaction. A successful empty result removes previous content. */
-    fun replace(rows: List<FeedRow>) {
+    fun replace(rows: List<FeedRow>, unchangedUrls: Set<String> = emptySet()) {
         val updated = System.currentTimeMillis()
+        val groups = rows.groupBy { it.article.sourceUrl }
         writableDatabase.transaction {
-            delete("articles", null, null)
+            if (groups.isEmpty() || unchangedUrls.isEmpty()) delete("articles", null, null)
+            else {
+                val kept = unchangedUrls.intersect(groups.keys).filter { it.isNotBlank() }
+                if (kept.isEmpty()) delete("articles", null, null)
+                else delete("articles", "source_url IS NULL OR source_url NOT IN (${kept.joinToString(",") { "?" }})", kept.toTypedArray())
+            }
             for ((article, body, author, links) in rows) {
+                if (article.sourceUrl.isNotBlank() && article.sourceUrl in unchangedUrls) continue
                 insertOrThrow("articles", null, contentValuesOf(
                     "_id" to article.id, "source" to article.source, "title" to article.title,
                     "summary" to article.summary, "published" to article.published, "link" to article.link,
@@ -83,6 +98,8 @@ internal class FeedCache(context: Context) : SQLiteOpenHelper(
                     "source_url" to article.sourceUrl,
                 ))
             }
+            insertWithOnConflict("refresh_state", null, contentValuesOf("id" to 1, "updated" to updated),
+                SQLiteDatabase.CONFLICT_REPLACE)
         }
     }
 }
