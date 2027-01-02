@@ -46,7 +46,7 @@ data class FeedArticle(
 
 /** The built-in feed opens originals in the browser; no extension app is needed. */
 internal fun Context.openOriginal(article: FeedArticle): Boolean {
-    val link = webLink(article.link) ?: return false
+    val link = safeFeedWebLink(article.link) ?: return false
     return runCatching {
         startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link))
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
