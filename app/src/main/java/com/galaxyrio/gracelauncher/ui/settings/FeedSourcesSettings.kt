@@ -142,7 +142,7 @@ internal fun FeedSourceDialog(initial: FeedSource?, categories: List<String> = e
         resolving = true
         resolveFailed = false
         scope.launch {
-            val resolution = withContext(Dispatchers.IO) { resolveFeedUrl(url, name, xInstances) }
+            val resolution = com.galaxyrio.gracelauncher.data.ForegroundNetwork.run { resolveFeedUrl(url, name, xInstances, deadlineMs = 25_000L) }
             resolving = false
             when (resolution) {
                 is FeedResolution.Found -> {
