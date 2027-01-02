@@ -86,7 +86,7 @@ internal object FeedParser {
         val iconUrl = channelIcon(root, channel, source)
         return items.take(50).mapNotNull { item ->
             val title = stripHtml(item.childText("title")).take(1024)
-            val link = webLink(itemLink(item)).orEmpty()
+            val link = resolveUrl(itemLink(item), source.url)
             if (title.isEmpty() && link.isEmpty()) return@mapNotNull null
             val rawBody = item.childText("encoded", "content", "description", "summary")
             val body = stripHtml(rawBody).take(32_000)
@@ -100,7 +100,7 @@ internal object FeedParser {
                 source = source.name, title = title.ifEmpty { link }, summary = summary,
                 published = published, link = link,
                 icon = iconUrl.isNotEmpty(), image = imageUrl.isNotEmpty(),
-                imageUrl = imageUrl, iconUrl = iconUrl,
+                imageUrl = imageUrl, iconUrl = iconUrl, sourceUrl = source.url,
             )
             FeedRow(article, body.ifEmpty { summary }.ifEmpty { null }, author, "")
         }
@@ -116,7 +116,7 @@ internal object FeedParser {
         return (0 until minOf(items.length(), 50)).mapNotNull { index ->
             val item = items.optJSONObject(index) ?: return@mapNotNull null
             val title = stripHtml(item.optString("title")).take(1024)
-            val link = webLink(item.optString("url").ifEmpty { item.optString("external_url") }).orEmpty()
+            val link = resolveUrl(item.optString("url").ifEmpty { item.optString("external_url") }, source.url)
             if (title.isEmpty() && link.isEmpty()) return@mapNotNull null
             val body = stripHtml(item.optString("content_text")
                 .ifEmpty { item.optString("content_html") }).take(32_000)
@@ -128,7 +128,7 @@ internal object FeedParser {
                 published = parseDate(item.optString("date_published")
                     .ifEmpty { item.optString("date_modified") }),
                 link = link, icon = iconUrl.isNotEmpty(), image = imageUrl.isNotEmpty(),
-                imageUrl = imageUrl, iconUrl = iconUrl,
+                imageUrl = imageUrl, iconUrl = iconUrl, sourceUrl = source.url,
             )
             FeedRow(article, body.ifEmpty { summary }.ifEmpty { null },
                 stripHtml(item.optJSONObject("author")?.optString("name").orEmpty()).take(512), "")
