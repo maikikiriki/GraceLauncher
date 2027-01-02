@@ -75,6 +75,8 @@ data class FeedScreenSettings(
     val cleanupReadDays: Int = 0,
     val whatsNewSeen: Boolean = false,
     val adaptiveReader: Boolean = true,
+    val favoriteSourceUrls: Set<String> = emptySet(),
+    val mutedSourceUrls: Set<String> = emptySet(),
 ) {
     /** Declared categories plus any a source already carries, sorted. */
     val allCategories: List<String>
@@ -147,6 +149,8 @@ data class FeedScreenSettings(
         put("cleanupReadDays", cleanupReadDays.coerceIn(0, 365))
         put("whatsNewSeen", whatsNewSeen)
         put("adaptiveReader", adaptiveReader)
+        put("favoriteSourceUrls", JSONArray(favoriteSourceUrls.filter { url -> sources.any { it.url == url } }.take(200)))
+        put("mutedSourceUrls", JSONArray(mutedSourceUrls.filter { url -> sources.any { it.url == url } }.take(200)))
     }.toString()
 
     companion object {
@@ -174,6 +178,10 @@ data class FeedScreenSettings(
 
         internal const val MaxTopOffsetDp = 1200f
         private fun normalizedOffset(value: Float) = if (value.isFinite()) value.coerceIn(0f, MaxTopOffsetDp) else 0f
+
+        private fun decodeSourceUrls(array: JSONArray?): Set<String> =
+            if (array == null) emptySet() else (0 until minOf(array.length(), 200))
+                .map { array.optString(it).take(4096) }.filter { it.isNotBlank() }.toSet()
 
         private fun decodeSources(array: JSONArray?): List<FeedSource> {
             if (array == null) return emptyList()
@@ -253,6 +261,8 @@ data class FeedScreenSettings(
                 cleanupReadDays = data.optInt("cleanupReadDays", 0).coerceIn(0, 365),
                 whatsNewSeen = data.optBoolean("whatsNewSeen", false),
                 adaptiveReader = data.optBoolean("adaptiveReader", true),
+                favoriteSourceUrls = decodeSourceUrls(data.optJSONArray("favoriteSourceUrls")),
+                mutedSourceUrls = decodeSourceUrls(data.optJSONArray("mutedSourceUrls")),
             )
         }.getOrDefault(FeedScreenSettings())
     }
