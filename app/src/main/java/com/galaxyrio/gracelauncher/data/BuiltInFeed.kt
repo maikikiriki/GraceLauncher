@@ -319,6 +319,8 @@ internal class DownloadResult(val bytes: ByteArray?, val reason: FeedFailureReas
     val finalUrl: String = "", val etag: String = "", val lastModified: String = "",
     val notModified: Boolean = false)
 
+internal fun monotonicFeedMillis(): Long = java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(System.nanoTime())
+
 /** Bounded download: only http(s), 5 MB cap, short timeouts, no cookies. */
 internal fun downloadFeed(url: String, connectMs: Int = 10_000, readMs: Int = 20_000,
     maxBytes: Int = 5 * 1024 * 1024, etag: String = "", lastModified: String = "",
@@ -344,11 +346,12 @@ internal fun downloadBytesResult(url: String, accept: String, maxBytes: Int = 5 
     // One total deadline across the https upgrade, the http fallback and
     // every redirect: per-hop timeouts alone could keep a dead source
     // (and the radio) busy for minutes.
-    val deadlineAt = System.currentTimeMillis() + deadlineMs.coerceAtLeast(1_000)
+    if (deadlineMs <= 0L) return DownloadResult(null, FeedFailureReason.Timeout)
+    val deadlineAt = monotonicFeedMillis() + deadlineMs
     val candidates = feedCandidates(target)
     var last = DownloadResult(null, FeedFailureReason.Network)
     for (candidate in candidates) {
-        if (Thread.currentThread().isInterrupted || System.currentTimeMillis() >= deadlineAt)
+        if (Thread.currentThread().isInterrupted || monotonicFeedMillis() >= deadlineAt)
             return DownloadResult(null, FeedFailureReason.Timeout)
         last = downloadOnce(candidate, accept, maxBytes, connectMs, readMs, etag, lastModified, deadlineAt)
         if (last.bytes != null || last.notModified) return last
@@ -366,7 +369,7 @@ private fun downloadOnce(start: String, accept: String, maxBytes: Int,
     etag: String = "", lastModified: String = "", deadlineAt: Long = Long.MAX_VALUE): DownloadResult {
     var current = start
     repeat(6) {
-        val remaining = deadlineAt - System.currentTimeMillis()
+        val remaining = deadlineAt - monotonicFeedMillis()
         if (Thread.currentThread().isInterrupted || remaining <= 0)
             return DownloadResult(null, FeedFailureReason.Timeout)
         val connection = runCatching { URL(current).openConnection() as HttpURLConnection }.getOrNull()
@@ -410,7 +413,7 @@ private fun downloadOnce(start: String, accept: String, maxBytes: Int,
                 val output = java.io.ByteArrayOutputStream()
                 val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
                 while (true) {
-                    if (Thread.currentThread().isInterrupted || System.currentTimeMillis() >= deadlineAt)
+                    if (Thread.currentThread().isInterrupted || monotonicFeedMillis() >= deadlineAt)
                         return DownloadResult(null, FeedFailureReason.Timeout)
                     val count = it.read(buffer)
                     if (count < 0) break
