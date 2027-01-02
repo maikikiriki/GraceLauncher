@@ -104,4 +104,15 @@
     <string name="vista_models_delete">Delete</string>
     <string name="vista_models_download">Download</string>
     <string name="vista_models_delete_confirm">Delete the downloaded model for %1$s?</string>
+    <string name="vista_podcast_title">Podcast</string>
+    <string name="vista_podcast_hint">Playback only while this player is open. Pausing or leaving releases the audio connection.</string>
+    <string name="vista_podcast_error">Could not play audio or obtain audio focus</string>
+    <string name="vista_podcast_play">Play</string>
+    <string name="vista_podcast_pause">Pause</string>
+    <string name="vista_podcast_stop">Stop</string>
+    <string name="vista_comparison_explanation">Local extracts from available summaries, not verified answers. No articles are sent to AI.</string>
+    <string name="vista_comparison_summary">Compare summaries</string>
+    <string name="vista_comparison_question">Question about these articles</string>
+    <string name="vista_comparison_find">Find relevant excerpts</string>
+    <string name="vista_comparison_no_evidence">No matching excerpts in the available summaries.</string>
 </resources>
