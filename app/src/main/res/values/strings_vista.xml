@@ -41,4 +41,29 @@
     <string name="voice_cloud_notice">Only the command or article text you ask about is sent to the provider you configured.</string>
     <string name="feed_daily_summary">Today in brief</string>
     <string name="feed_preview">Preview headlines</string>
+    <string name="vista_health_title">Vista Health</string>
+    <string name="vista_health_summary">Local battery, thermal, memory and CPU diagnostics</string>
+    <string name="vista_health_unknown">Unavailable</string>
+    <string name="vista_health_battery">Device battery</string>
+    <string name="vista_health_temperature">Battery temperature</string>
+    <string name="vista_health_charging">Charging</string>
+    <string name="vista_health_yes">Yes</string>
+    <string name="vista_health_no">No</string>
+    <string name="vista_health_system_saver">Android battery saver</string>
+    <string name="vista_health_thermal">System thermal status</string>
+    <string name="vista_health_thermal_none">Normal</string>
+    <string name="vista_health_thermal_light">Light</string>
+    <string name="vista_health_thermal_moderate">Moderate</string>
+    <string name="vista_health_thermal_severe">Severe</string>
+    <string name="vista_health_thermal_critical">Critical</string>
+    <string name="vista_health_thermal_emergency">Emergency</string>
+    <string name="vista_health_thermal_shutdown">Shutdown</string>
+    <string name="vista_health_pss">Vista process memory (PSS)</string>
+    <string name="vista_health_heap">Java heap used</string>
+    <string name="vista_health_cpu_total">Process CPU time since start</string>
+    <string name="vista_health_cpu_delta">CPU between samples (one core = 100%%)</string>
+    <string name="vista_health_capture">Capture new sample</string>
+    <string name="vista_health_share">Share local report</string>
+    <string name="vista_health_explanation">Snapshots only: no background monitoring. Battery and thermal readings describe the device, not Vista alone. CPU is measured between two captures; it is not battery consumption.</string>
+    <string name="vista_health_error">Could not capture diagnostics</string>
 </resources>
