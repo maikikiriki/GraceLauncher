@@ -23,15 +23,29 @@ internal fun ScreenSettings(uiState: LauncherUiState, actions: LauncherActions, 
             item {
                 SettingsToggleItem(stringResource(R.string.settings_allow_screen_rotation),
                     stringResource(R.string.settings_allow_screen_rotation_summary), uiState.settings.allowScreenRotation,
-                    0, 2, "allow_screen_rotation") { enabled ->
+                    0, 4, "allow_screen_rotation") { enabled ->
                     actions.updateSettings { it.copy(allowScreenRotation = enabled) }
                 }
             }
             item {
                 SettingsToggleItem(stringResource(R.string.settings_remember_screen_position),
                     stringResource(R.string.settings_remember_screen_position_summary), uiState.settings.rememberScreenPosition,
-                    1, 2, "remember_screen_position") { enabled ->
+                    1, 4, "remember_screen_position") { enabled ->
                     actions.updateSettings { it.copy(rememberScreenPosition = enabled) }
+                }
+            }
+            item {
+                SettingsToggleItem(stringResource(R.string.vista_page_indicator),
+                    stringResource(R.string.vista_page_indicator_hint), uiState.settings.listAppearance.showPageIndicator,
+                    2, 4, "vista_page_indicator") { enabled ->
+                    actions.updateSettings { it.copy(listAppearance = it.listAppearance.copy(showPageIndicator = enabled)) }
+                }
+            }
+            item {
+                SettingsToggleItem(stringResource(R.string.vista_page_indicator_haptics),
+                    stringResource(R.string.vista_page_indicator_haptics_hint), uiState.settings.listAppearance.pageIndicatorHaptics,
+                    3, 4, "vista_page_indicator_haptics") { enabled ->
+                    actions.updateSettings { it.copy(listAppearance = it.listAppearance.copy(pageIndicatorHaptics = enabled)) }
                 }
             }
         }
