@@ -74,6 +74,8 @@ import com.galaxyrio.gracelauncher.R
 import com.galaxyrio.gracelauncher.data.ArticleContent
 import com.galaxyrio.gracelauncher.data.ArticleLink
 import com.galaxyrio.gracelauncher.data.FeedArticle
+import com.galaxyrio.gracelauncher.data.safeFeedWebLink
+import com.galaxyrio.gracelauncher.data.feedShareLink
 import com.galaxyrio.gracelauncher.data.FeedScreenSettings
 import com.galaxyrio.gracelauncher.data.FeedText
 import com.galaxyrio.gracelauncher.data.inlineImages
@@ -315,7 +317,8 @@ internal fun Context.showOriginal(article: FeedArticle): Boolean = openOriginal(
 }
 
 internal fun Context.openWebLink(url: String): Boolean = runCatching {
-    startActivity(SearchLauncher.browserIntent(this, url.toUri()))
+    val safe = requireNotNull(safeFeedWebLink(url))
+    startActivity(SearchLauncher.browserIntent(this, safe.toUri()))
     true
 }.getOrElse {
     Toast.makeText(this, R.string.feed_link_error, Toast.LENGTH_SHORT).show()
@@ -360,7 +363,7 @@ private fun ReaderControls(visible: Boolean, top: Dp, article: FeedArticle?, onB
 private fun Context.shareArticle(article: FeedArticle) {
     val share = Intent(Intent.ACTION_SEND).setType("text/plain")
         .putExtra(Intent.EXTRA_SUBJECT, article.title)
-        .putExtra(Intent.EXTRA_TEXT, article.link)
+        .putExtra(Intent.EXTRA_TEXT, feedShareLink(article.link).ifBlank { article.title })
     runCatching { startActivity(Intent.createChooser(share, null)) }
         .onFailure { Toast.makeText(this, R.string.feed_link_error, Toast.LENGTH_SHORT).show() }
 }
