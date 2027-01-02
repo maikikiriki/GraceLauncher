@@ -66,4 +66,8 @@
     <string name="vista_health_share">Share local report</string>
     <string name="vista_health_explanation">Snapshots only: no background monitoring. Battery and thermal readings describe the device, not Vista alone. CPU is measured between two captures; it is not battery consumption.</string>
     <string name="vista_health_error">Could not capture diagnostics</string>
+    <string name="feed_adaptive_reader">Adaptive two-pane reader</string>
+    <string name="feed_adaptive_reader_hint">Keep the list and the article side by side when there is enough space.</string>
+    <string name="feed_select_article">Select an article to read here</string>
+    <string name="feed_selected_article">Selected article</string>
 </resources>
