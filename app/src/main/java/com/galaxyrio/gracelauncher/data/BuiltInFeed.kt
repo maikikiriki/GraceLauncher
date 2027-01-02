@@ -104,7 +104,8 @@ internal object FeedParser {
             val title = stripHtml(item.childText("title")).take(1024)
             val link = resolveUrl(itemLink(item), source.url)
             val nativeId = item.childText("guid", "id")
-            if (title.isEmpty() && link.isEmpty() && nativeId.isEmpty()) return@mapNotNull null
+            val audioUrl = articleAudio(item, source.url)
+            if (title.isEmpty() && link.isEmpty() && nativeId.isEmpty() && audioUrl.isEmpty()) return@mapNotNull null
             val rawBody = item.childText("encoded", "content", "description", "summary")
             val body = stripHtml(rawBody).take(32_000)
             val summary = stripHtml(item.childText("description", "summary")).ifEmpty { body }
@@ -113,11 +114,11 @@ internal object FeedParser {
             val author = stripHtml(item.childText("creator", "author", "name")).take(512)
             val imageUrl = articleImage(item, rawBody, link.ifEmpty { source.url })
             val article = FeedArticle(
-                id = stableId(source.url, link.ifEmpty { nativeId.ifEmpty { title } }),
+                id = stableId(source.url, link.ifEmpty { nativeId.ifEmpty { audioUrl.ifEmpty { title } } }),
                 source = source.name, title = title.ifEmpty { link }, summary = summary,
                 published = published, link = link,
                 icon = iconUrl.isNotEmpty(), image = imageUrl.isNotEmpty(),
-                imageUrl = imageUrl, iconUrl = iconUrl, sourceUrl = source.url,
+                imageUrl = imageUrl, iconUrl = iconUrl, sourceUrl = source.url, audioUrl = audioUrl,
             )
             FeedRow(article, body.ifEmpty { summary }.ifEmpty { null }, author, "")
         }
@@ -135,23 +136,40 @@ internal object FeedParser {
             val title = stripHtml(item.optString("title")).take(1024)
             val link = resolveUrl(item.optString("url").ifEmpty { item.optString("external_url") }, source.url)
             val nativeId = item.optString("id").trim()
-            if (title.isEmpty() && link.isEmpty() && nativeId.isEmpty()) return@mapNotNull null
+            val attachments = item.optJSONArray("attachments")
+            val audioUrl = (0 until minOf(attachments?.length() ?: 0, 50)).firstNotNullOfOrNull { i ->
+                val attachment = attachments?.optJSONObject(i) ?: return@firstNotNullOfOrNull null
+                audioEnclosure(attachment.optString("url"), attachment.optString("mime_type"), source.url)
+            }.orEmpty()
+            if (title.isEmpty() && link.isEmpty() && nativeId.isEmpty() && audioUrl.isEmpty()) return@mapNotNull null
             val body = stripHtml(item.optString("content_text")
                 .ifEmpty { item.optString("content_html") }).take(32_000)
             val summary = stripHtml(item.optString("summary")).ifEmpty { body }.take(512)
             val imageUrl = webLink(item.optString("image")).orEmpty()
             val article = FeedArticle(
-                id = stableId(source.url, link.ifEmpty { nativeId.ifEmpty { title } }),
+                id = stableId(source.url, link.ifEmpty { nativeId.ifEmpty { audioUrl.ifEmpty { title } } }),
                 source = source.name, title = title.ifEmpty { link }, summary = summary,
                 published = parseDate(item.optString("date_published")
                     .ifEmpty { item.optString("date_modified") }),
                 link = link, icon = iconUrl.isNotEmpty(), image = imageUrl.isNotEmpty(),
-                imageUrl = imageUrl, iconUrl = iconUrl, sourceUrl = source.url,
+                imageUrl = imageUrl, iconUrl = iconUrl, sourceUrl = source.url, audioUrl = audioUrl,
             )
             FeedRow(article, body.ifEmpty { summary }.ifEmpty { null },
                 stripHtml(item.optJSONObject("author")?.optString("name").orEmpty()).take(512), "")
         }
     }
+
+    private fun audioEnclosure(url: String, type: String, base: String): String? {
+        // Restrict streaming to explicit audio MIME types and HTTPS.
+        if (!type.substringBefore(';').trim().startsWith("audio/", ignoreCase = true)) return null
+        return safeFeedWebLink(resolveUrl(url, base))?.takeIf { it.startsWith("https://", ignoreCase = true) }
+    }
+
+    private fun articleAudio(item: Element, base: String): String =
+        (item.children("enclosure").map { it.getAttribute("url") to it.getAttribute("type") } +
+            item.children("link").filter { it.getAttribute("rel") == "enclosure" }
+                .map { it.getAttribute("href") to it.getAttribute("type") })
+            .firstNotNullOfOrNull { (url, type) -> audioEnclosure(url, type, base) }.orEmpty()
 
     private fun itemLink(item: Element): String {
         // Atom links carry the URL in href; RSS/RDF links carry it as text.
