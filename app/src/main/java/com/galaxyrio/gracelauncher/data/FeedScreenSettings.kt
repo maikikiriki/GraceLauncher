@@ -3,6 +3,11 @@ package com.galaxyrio.gracelauncher.data
 import org.json.JSONArray
 import org.json.JSONObject
 
+/** Width available to both panes after horizontal margins, including font scale. */
+internal fun useAdaptiveFeedReader(availableWidthDp: Float, fontScale: Float = 1f): Boolean =
+    availableWidthDp.isFinite() && fontScale.isFinite() && fontScale > 0f &&
+        availableWidthDp >= 680f * fontScale.coerceAtLeast(1f)
+
 enum class FeedText(val defaultSize: Int) {
     Title(17), Summary(14), Source(13), Time(12), ReaderTitle(26), Body(18)
 }
