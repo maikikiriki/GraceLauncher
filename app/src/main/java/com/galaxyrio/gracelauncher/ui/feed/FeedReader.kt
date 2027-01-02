@@ -364,6 +364,7 @@ private fun Context.shareArticle(article: FeedArticle) {
         .onFailure { Toast.makeText(this, R.string.feed_link_error, Toast.LENGTH_SHORT).show() }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ArticleBody(article: FeedArticle, settings: FeedScreenSettings, scroll: LazyListState,
     session: FeedReaderSession, top: Dp, onUpdateFeed: FeedUpdate = {}, onBodyReady: (String) -> Unit = {}) {
@@ -483,8 +484,8 @@ private fun ArticleBody(article: FeedArticle, settings: FeedScreenSettings, scro
                         Text(stringResource(R.string.feed_request_full_text))
                     }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     FilterChip(selected = settings.readerSerif, onClick = {
                         onUpdateFeed { copy(readerSerif = !readerSerif) } },
                         label = { Text(stringResource(R.string.feed_reader_serif)) })
@@ -508,7 +509,8 @@ private fun ArticleBody(article: FeedArticle, settings: FeedScreenSettings, scro
                     stringResource(if (translatedBody?.partial == true) R.string.feed_translation_partial
                         else R.string.feed_translated_badge),
                     style = caption, color = MaterialTheme.colorScheme.primary)
-                if (state.tags.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (state.tags.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     state.tags.forEach { tag ->
                         Text("#$tag", style = caption, color = MaterialTheme.colorScheme.primary)
                     }
