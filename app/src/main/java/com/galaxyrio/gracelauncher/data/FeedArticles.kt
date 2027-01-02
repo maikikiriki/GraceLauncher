@@ -42,6 +42,7 @@ data class FeedArticle(
     val imageUrl: String = "",
     val iconUrl: String = "",
     val sourceUrl: String = "",
+    val audioUrl: String = "",
 )
 
 /** The built-in feed opens originals in the browser; no extension app is needed. */
