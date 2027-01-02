@@ -83,6 +83,7 @@ internal class FeedRefreshStateStore(context: Context) {
     var lastFailureAt: Long = 0L
     val repairs = mutableMapOf<String, Long>()
     val validators = mutableMapOf<String, FeedValidators>()
+    val lastAttempted = java.util.concurrent.ConcurrentHashMap<String, Long>()
 
     init {
         runCatching {
@@ -91,6 +92,9 @@ internal class FeedRefreshStateStore(context: Context) {
                 lastFailureAt = root.optLong("lastFailureAt")
                 root.optJSONObject("repairs")?.let { json ->
                     json.keys().forEach { url -> repairs[url] = json.optLong(url) }
+                }
+                root.optJSONObject("lastAttempted")?.let { json ->
+                    json.keys().forEach { url -> lastAttempted[url] = json.optLong(url) }
                 }
                 root.optJSONObject("validators")?.let { json ->
                     json.keys().forEach { url ->
@@ -110,6 +114,10 @@ internal class FeedRefreshStateStore(context: Context) {
                 .put("lastFailureAt", lastFailureAt)
                 .put("repairs", JSONObject().apply {
                     repairs.entries.sortedByDescending { it.value }.take(200)
+                        .forEach { put(it.key, it.value) }
+                })
+                .put("lastAttempted", JSONObject().apply {
+                    lastAttempted.entries.sortedByDescending { it.value }.take(200)
                         .forEach { put(it.key, it.value) }
                 })
                 .put("validators", JSONObject().apply {
@@ -144,6 +152,11 @@ internal suspend fun Context.refreshBuiltInFeed(
     val state = FeedRefreshStateStore(applicationContext)
     val job = currentCoroutineContext()[Job]
     val gate = Semaphore(4)
+    val deadline = monotonicFeedMillis() + 25_000L
+    fun remaining() = (deadline - monotonicFeedMillis()).coerceAtLeast(0L)
+    // Rotate large subscription lists: the oldest attempted URLs go first.
+    val priority = clean.sortedBy { state.lastAttempted[it.url] ?: 0L }
+    val deferredUrls = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
     val nameCounts = clean.groupingBy { it.name }.eachCount()
     val unchangedUrls = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
     fun cachedRows(source: FeedSource): List<FeedRow> = runCatching {
@@ -157,15 +170,21 @@ internal suspend fun Context.refreshBuiltInFeed(
     }.getOrDefault(emptyList())
     // Validators learned this round, applied only for sources that parsed.
     val learned = mutableMapOf<String, FeedValidators>()
-    val results = coroutineScope {
-        clean.map { source ->
+    val byUrl = coroutineScope {
+        priority.map { source ->
             async {
                 gate.withPermit {
+                    val budget = remaining()
+                    if (budget <= 0L) {
+                        deferredUrls.add(source.url)
+                        return@withPermit null to FeedSourceFailure(source.name, FeedFailureReason.Timeout)
+                    }
+                    state.lastAttempted[source.url] = System.currentTimeMillis()
                     val known = state.validators[source.url]
                     var download = runInterruptible {
                         downloadFeed(source.url,
                             etag = known?.etag.orEmpty(), lastModified = known?.lastModified.orEmpty(),
-                            connectMs = 5_000, readMs = 8_000, deadlineMs = 20_000)
+                            connectMs = 5_000, readMs = 5_000, deadlineMs = minOf(budget, 15_000L))
                     }
                     if (download.notModified) {
                         val cachedRows = cachedRows(source)
@@ -175,8 +194,8 @@ internal suspend fun Context.refreshBuiltInFeed(
                         // Nothing cached to reuse (cleared cache, renamed
                         // source): ask again without validators.
                         download = runInterruptible {
-                            downloadFeed(source.url, connectMs = 5_000, readMs = 8_000,
-                                deadlineMs = 20_000)
+                            downloadFeed(source.url, connectMs = 5_000, readMs = 5_000,
+                                deadlineMs = minOf(remaining(), 15_000L))
                         }
                     }
                     val bytes = download.bytes
@@ -198,8 +217,10 @@ internal suspend fun Context.refreshBuiltInFeed(
                     }
                 }
             }
-        }.awaitAll()
+        }.awaitAll().let { outcomes -> priority.map { it.url }.zip(outcomes).toMap() }
     }
+    val results = clean.map { byUrl.getValue(it.url) }
+    state.lastAttempted.keys.retainAll(clean.map { it.url }.toSet())
     learned.forEach { (url, value) ->
         if (value.etag.isBlank() && value.lastModified.isBlank()) state.validators.remove(url)
         else state.validators[url] = value
@@ -215,14 +236,15 @@ internal suspend fun Context.refreshBuiltInFeed(
     val repairedUrls = mutableSetOf<String>()
     val failedSources = clean.filterIndexed { index, _ -> results[index].second != null }
     val now = System.currentTimeMillis()
-    for (source in failedSources.take(5)) {
+    for (source in failedSources.filterNot { it.url in deferredUrls }.take(5)) {
         currentCoroutineContext().ensureActive()
+        if (remaining() < 2_000L) break
         if (!feedRepairDue(state.repairs[source.url] ?: 0L, now, manual)) continue
         state.repairs[source.url] = now
         val resolution = try {
             runInterruptible {
-                resolveFeedUrl(source.url, source.name, shouldContinue = { job?.isActive != false &&
-                    !Thread.currentThread().isInterrupted })
+                resolveFeedUrl(source.url, source.name, deadlineMs = remaining(), shouldContinue = { job?.isActive != false &&
+                    !Thread.currentThread().isInterrupted && remaining() > 0L })
             }
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
             throw cancelled
