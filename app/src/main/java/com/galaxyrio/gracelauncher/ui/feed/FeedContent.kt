@@ -153,6 +153,8 @@ private fun FeedContentInner(
     var drawerOpen by rememberSaveable { mutableStateOf(false) }
     var searchOpen by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
+    var favoritesOnly by rememberSaveable { mutableStateOf(false) }
+    var comparisonArticle by remember { mutableStateOf<FeedArticle?>(null) }
     var ruleInitialSource by rememberSaveable { mutableStateOf("") }
     var readerKey by rememberSaveable { mutableStateOf<String?>(null) }
     var readerSnapshot by rememberSaveable(stateSaver = readerArticleSaver) { mutableStateOf<FeedArticle?>(null) }
@@ -255,7 +257,8 @@ private fun FeedContentInner(
                 val fixed = fresh.corrections.toMap()
                 copy(sources = sources.map { source ->
                     fixed[source.url]?.let { source.copy(url = it) } ?: source }
-                    .distinctBy { it.url })
+                    .distinctBy { it.url }, favoriteSourceUrls = favoriteSourceUrls.map { fixed[it] ?: it }.toSet(),
+                    mutedSourceUrls = mutedSourceUrls.map { fixed[it] ?: it }.toSet())
             }
             // Local rules run on every refresh, on this device only.
             fresh.articles?.let { articles ->
@@ -293,13 +296,19 @@ private fun FeedContentInner(
     }
     fun closeReader() { readerKey = null; readerSnapshot = null }
     val baseArticles = remember(allArticles, libraryArticles, section, selectedTag,
-        selectedSource, settings.selectedCategory, settings.sources, library) {
+        selectedSource, settings.selectedCategory, settings.sources, settings.favoriteSourceUrls,
+        settings.mutedSourceUrls, favoritesOnly, library) {
         when (section) {
             FeedSection.News -> {
-                val names = settings.sourcesIn(settings.selectedCategory).map { it.name }.toSet()
-                var list = if (settings.selectedCategory == null) allArticles
-                    else allArticles.filter { it.source in names }
-                selectedSource?.let { name -> list = list.filter { it.source == name } }
+                val eligible = settings.sourcesIn(settings.selectedCategory).filter {
+                    (selectedSource == null || it.url == selectedSource) &&
+                        (!favoritesOnly || it.url in settings.favoriteSourceUrls) &&
+                        (selectedSource != null || it.url !in settings.mutedSourceUrls)
+                }
+                val urls = eligible.map { it.url }.toSet()
+                val uniqueNames = settings.sources.groupingBy { it.name }.eachCount()
+                val names = eligible.map { it.name }.filter { uniqueNames[it] == 1 }.toSet()
+                var list = allArticles.filter { if (it.sourceUrl.isNotBlank()) it.sourceUrl in urls else it.source in names }
                 list = list.filter { library.passesFilters(it) }
                 if (library.dedupe) list = dedupeArticles(list)
                 list
@@ -329,13 +338,14 @@ private fun FeedContentInner(
             if (settings.perSourceLimit > 0 && section == FeedSection.News) {
                 val seen = mutableMapOf<String, Int>()
                 list = list.filter { article ->
-                    val count = (seen[article.source] ?: 0) + 1
-                    seen[article.source] = count
+                    val sourceKey = article.sourceUrl.ifBlank { article.source }
+                    val count = (seen[sourceKey] ?: 0) + 1
+                    seen[sourceKey] = count
                     count <= settings.perSourceLimit
                 }
             }
         }
-        searchArticles(list, query)
+        advancedFeedSearch(list, query, library)
     }
     val unreadCount = remember(baseArticles, library) {
         baseArticles.count { !library.stateOf(it).read }
@@ -539,9 +549,15 @@ private fun FeedContentInner(
                 }
                 if (split) Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp),
                     horizontalArrangement = Arrangement.Center) { headerActions() }
-                if (searchOpen) OutlinedTextField(query, { query = it.take(120) },
+                if (section == FeedSection.News && settings.favoriteSourceUrls.isNotEmpty()) {
+                    FilterChip(selected = favoritesOnly, onClick = { favoritesOnly = !favoritesOnly; selectedSource = null },
+                        label = { Text(stringResource(R.string.vista_feed_favorites)) },
+                        modifier = Modifier.padding(horizontal = 16.dp).testTag("feed_favorites_only"))
+                }
+                if (searchOpen) OutlinedTextField(query, { query = it.take(240) },
                     singleLine = true,
-                    placeholder = { Text(stringResource(R.string.feed_search_hint)) },
+                    placeholder = { Text(stringResource(R.string.vista_feed_search_hint)) },
+                    supportingText = { Text(stringResource(R.string.vista_feed_search_help)) },
                     leadingIcon = { Icon(painterResource(R.drawable.ms_search), null) },
                     trailingIcon = if (query.isEmpty()) null else ({
                         IconButton(onClick = { query = "" }) {
@@ -778,10 +794,12 @@ private fun FeedContentInner(
                     },
                     onSelectCategory = { category ->
                         selectedSource = null
+                        favoritesOnly = false
                         onUpdateFeed { copy(selectedCategory = category) }
                     },
                     onSelectSource = { source ->
-                        selectedSource = source.name
+                        selectedSource = source.url
+                        favoritesOnly = false
                         section = FeedSection.News
                         drawerOpen = false
                         onUpdateFeed { copy(selectedCategory =
@@ -817,7 +835,7 @@ private fun FeedContentInner(
                    key(readerKey) {
                        FeedReaderPane(readerArticle, settings, readerScroll, readerSession,
                            contentPadding.calculateTopPadding(), onUpdateFeed = onUpdateFeed,
-                           onClosed = ::closeReader)
+                           onRelated = { comparisonArticle = readerArticle }, onClosed = ::closeReader)
                    }
                } else if (enabled) {
                    Text(stringResource(R.string.feed_select_article),
@@ -831,9 +849,16 @@ private fun FeedContentInner(
       if (readingSection && !split && enabled && readerArticle != null && !drawerOpen && !showManage && !showCategories && !addingSource) {
           key(readerKey) {
               ArticleDialog(readerArticle, settings, readerOrigin, onUpdateFeed,
-                  readerScroll = readerScroll, readerSession = readerSession, onClosed = ::closeReader)
+                  readerScroll = readerScroll, readerSession = readerSession,
+                   onRelated = { comparisonArticle = readerArticle }, onClosed = ::closeReader)
           }
       }
+    }
+    if (enabled) comparisonArticle?.let { article ->
+        RelatedNewsDialog(article, allArticles, onClose = { comparisonArticle = null }, onOpen = { next ->
+            comparisonArticle = null
+            openReader(next, Rect.Zero)
+        })
     }
     if (showCategories) FeedCategoryDialog(settings,
         onDismiss = { showCategories = false },
