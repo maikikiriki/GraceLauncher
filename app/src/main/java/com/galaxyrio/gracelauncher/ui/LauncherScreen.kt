@@ -850,7 +850,16 @@ internal fun LauncherScreen(
     val visibleCategories = remember(appCategories, categoryHeadphones, categoryMinute, categoryDay) {
         appCategories.filter { it.isVisible(categoryHeadphones, categoryMinute, categoryDay) }
     }
-    val categoryMembers = remember(uiState, visibleCategories) {
+    // Calendar/weather/media ticks don't change category membership. Include
+    // profile protection and all item identities so no private row is retained.
+    val categoryMembers = remember(visibleCategories, uiState.apps, uiState.shortcutApps,
+        uiState.privateApps, uiState.privateSpace, uiState.settings.privateSpace,
+        uiState.settings.workProfile, uiState.folders, uiState.folderApps,
+        uiState.privateFolderApp, uiState.workFolderApp, uiState.graceButtonApp,
+        uiState.effectiveHiddenAppKeys, uiState.shownShortcutKeys,
+        uiState.isLoadingSettings, uiState.settingsLoadFailed,
+        uiState.categoryNotifications, uiState.usage.openCounts, uiState.usage.hasAccess,
+        uiState.settings.digitalWellbeing, uiState.settings.listAppearance.recentlyInstalledName) {
         visibleCategories.associate { category -> category.key to uiState.categoryItems(category).mapNotNull(uiState::findItem) }
     }
     val model = remember(appListApps, uiState.folders, privateFolder, privateExpanded, privateApps, recentFolder, workFolder, workExpanded,
