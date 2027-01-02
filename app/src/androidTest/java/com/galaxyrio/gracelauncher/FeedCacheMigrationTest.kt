@@ -53,6 +53,30 @@ class FeedCacheMigrationTest {
         }
     }
 
+    @Test fun episodeUrlPersistsAndLegacyRowsHaveNoAudio() = withCacheDir { context, dir ->
+        SQLiteDatabase.openOrCreateDatabase(File(dir, "feed-cache.db"), null).use { db ->
+            db.execSQL("""CREATE TABLE articles(
+                _id INTEGER PRIMARY KEY, source TEXT, title TEXT, summary TEXT, published INTEGER, link TEXT,
+                icon INTEGER, image INTEGER, media_version INTEGER, inline_images TEXT,
+                body TEXT, author TEXT, links TEXT, updated INTEGER, image_url TEXT, icon_url TEXT, source_url TEXT)""")
+            db.execSQL("CREATE TABLE refresh_state (id INTEGER PRIMARY KEY, updated INTEGER NOT NULL)")
+            db.execSQL("""INSERT INTO articles (_id,source,title,summary,published,link,icon,image,body,updated,source_url)
+                VALUES (1,'Old','Article','Summary',1,'https://example.com/a',0,0,'Body',1,'https://example.com/feed')""")
+            db.version = 3
+        }
+        val url = "https://example.com/feed"
+        val audio = "https://example.com/episode.mp3"
+        FeedCache(context).use { cache ->
+            assertEquals("", cache.rowsForSubscription(url).single().article.audioUrl)
+            val episode = row(2, "Old", url, "Episode")
+            cache.replace(listOf(episode.copy(article = episode.article.copy(audioUrl = audio))))
+            assertEquals(audio, cache.index()!!.articles.single().audioUrl)
+        }
+        FeedCache(context).use { cache ->
+            assertEquals(audio, cache.rowsForSubscription(url).single().article.audioUrl)
+        }
+    }
+
     @Test fun unchangedAndFailedSourcesRetainRowsIndependentlyOfName() = withCacheDir { context, _ ->
         val a = "https://a.example/feed"
         val b = "https://b.example/feed"
