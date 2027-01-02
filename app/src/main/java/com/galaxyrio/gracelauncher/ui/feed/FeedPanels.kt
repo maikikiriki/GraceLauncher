@@ -431,9 +431,9 @@ internal fun DiscoverPanel(settings: FeedScreenSettings, onUpdateFeed: FeedUpdat
                                 if (preview.containsKey(curated.url)) {
                                     preview = preview - curated.url
                                 } else scope.launch {
-                                    val titles = withContext(Dispatchers.IO) {
+                                    val titles = ForegroundNetwork.run {
                                         (runCatching {
-                                            resolveFeedUrl(curated.url, curated.name)
+                                            resolveFeedUrl(curated.url, curated.name, deadlineMs = 25_000L)
                                         }.getOrNull() as? FeedResolution.Found)
                                             ?.rows?.take(3)?.map { it.article.title }
                                             .orEmpty()
@@ -456,8 +456,8 @@ internal fun DiscoverPanel(settings: FeedScreenSettings, onUpdateFeed: FeedUpdat
                             scope.launch {
                                 // Validate with the resolver; save the corrected
                                 // address when it finds one, else the catalogue URL.
-                                val resolution = withContext(Dispatchers.IO) {
-                                    runCatching { resolveFeedUrl(curated.url, curated.name) }
+                                val resolution = ForegroundNetwork.run {
+                                    runCatching { resolveFeedUrl(curated.url, curated.name, deadlineMs = 25_000L) }
                                         .getOrNull()
                                 }
                                 val url = (resolution as? FeedResolution.Found)?.url
