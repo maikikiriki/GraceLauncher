@@ -36,15 +36,31 @@ internal data class ParsedArticle(
  */
 internal object FeedParser {
     private fun document(bytes: ByteArray): Element {
+        // Reject DTD declarations before parsing, including UTF-16/32 XML.
+        // XML markup is ASCII in the supported encodings. Skipping NULs
+        // covers the multi-byte representations without a second full copy.
+        val marker = "<!DOCTYPE"
+        var matched = 0
+        for (byte in bytes) {
+            if (byte == 0.toByte()) continue
+            matched = if (byte == marker[matched].code.toByte()) matched + 1
+                else if (byte == marker[0].code.toByte()) 1 else 0
+            require(matched < marker.length) { "DOCTYPE is not allowed" }
+        }
         val factory = DocumentBuilderFactory.newInstance().apply {
             isNamespaceAware = true
             runCatching { setFeature("http://apache.org/xml/features/disallow-doctype-decl", true) }
             runCatching { setFeature("http://xml.org/sax/features/external-general-entities", false) }
             runCatching { setFeature("http://xml.org/sax/features/external-parameter-entities", false) }
+            runCatching { setFeature(javax.xml.XMLConstants.FEATURE_SECURE_PROCESSING, true) }
             isExpandEntityReferences = false
             runCatching { isXIncludeAware = false }
         }
-        return factory.newDocumentBuilder().parse(ByteArrayInputStream(bytes)).documentElement
+        val builder = factory.newDocumentBuilder()
+        builder.setEntityResolver { _, _ -> throw org.xml.sax.SAXException("External entities are not allowed") }
+        val parsed = builder.parse(ByteArrayInputStream(bytes))
+        require(parsed.doctype == null) { "DOCTYPE is not allowed" }
+        return parsed.documentElement
     }
 
     private fun Element.children(name: String): List<Element> = buildList {
@@ -87,7 +103,8 @@ internal object FeedParser {
         return items.take(50).mapNotNull { item ->
             val title = stripHtml(item.childText("title")).take(1024)
             val link = resolveUrl(itemLink(item), source.url)
-            if (title.isEmpty() && link.isEmpty()) return@mapNotNull null
+            val nativeId = item.childText("guid", "id")
+            if (title.isEmpty() && link.isEmpty() && nativeId.isEmpty()) return@mapNotNull null
             val rawBody = item.childText("encoded", "content", "description", "summary")
             val body = stripHtml(rawBody).take(32_000)
             val summary = stripHtml(item.childText("description", "summary")).ifEmpty { body }
@@ -96,7 +113,7 @@ internal object FeedParser {
             val author = stripHtml(item.childText("creator", "author", "name")).take(512)
             val imageUrl = articleImage(item, rawBody, link.ifEmpty { source.url })
             val article = FeedArticle(
-                id = stableId(source.url, link.ifEmpty { title }),
+                id = stableId(source.url, link.ifEmpty { nativeId.ifEmpty { title } }),
                 source = source.name, title = title.ifEmpty { link }, summary = summary,
                 published = published, link = link,
                 icon = iconUrl.isNotEmpty(), image = imageUrl.isNotEmpty(),
@@ -117,13 +134,14 @@ internal object FeedParser {
             val item = items.optJSONObject(index) ?: return@mapNotNull null
             val title = stripHtml(item.optString("title")).take(1024)
             val link = resolveUrl(item.optString("url").ifEmpty { item.optString("external_url") }, source.url)
-            if (title.isEmpty() && link.isEmpty()) return@mapNotNull null
+            val nativeId = item.optString("id").trim()
+            if (title.isEmpty() && link.isEmpty() && nativeId.isEmpty()) return@mapNotNull null
             val body = stripHtml(item.optString("content_text")
                 .ifEmpty { item.optString("content_html") }).take(32_000)
             val summary = stripHtml(item.optString("summary")).ifEmpty { body }.take(512)
             val imageUrl = webLink(item.optString("image")).orEmpty()
             val article = FeedArticle(
-                id = stableId(source.url, link.ifEmpty { title }),
+                id = stableId(source.url, link.ifEmpty { nativeId.ifEmpty { title } }),
                 source = source.name, title = title.ifEmpty { link }, summary = summary,
                 published = parseDate(item.optString("date_published")
                     .ifEmpty { item.optString("date_modified") }),
