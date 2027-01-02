@@ -14,6 +14,7 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
 import java.io.File
 import java.security.MessageDigest
@@ -21,6 +22,7 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
 internal data class TranslatedFeedText(val title: String, val summary: String)
+internal data class TranslatedFeedBody(val text: String, val partial: Boolean)
 
 /**
  * Which detected language needs translating to Spanish, or null when the text
@@ -101,32 +103,44 @@ internal object FeedTranslator {
      * already Spanish or translation is unavailable; the reader then keeps
      * the original. Each chunk reuses the per-article cache above.
      */
-    suspend fun translateText(context: Context, body: String): String? {
+    suspend fun translateText(context: Context, body: String): String? =
+        translateBody(context, body)?.text
+
+    suspend fun translateBody(context: Context, body: String): TranslatedFeedBody? {
         if (body.isBlank()) return null
         val paragraphs = body.split(Regex("\\n{2,}")).map { it.trim() }
             .filter { it.isNotEmpty() }
-        if (paragraphs.isEmpty()) return null
+        val deadline = monotonicFeedMillis() + 20_000L
         val out = mutableListOf<String>()
         var changed = false
-        for (paragraph in paragraphs.take(80)) {
+        var partial = false
+        for ((index, paragraph) in paragraphs.withIndex()) {
+            if (index >= 80 || monotonicFeedMillis() >= deadline) {
+                partial = true
+                out += paragraph
+                continue
+            }
             var rest = paragraph
             val pieces = mutableListOf<String>()
             while (rest.length > 1200) {
-                val cut = rest.lastIndexOf(' ', 1200).takeIf { it > 400 } ?: 1200
+                var cut = rest.lastIndexOf(' ', 1200).takeIf { it > 400 } ?: 1200
+                if (Character.isHighSurrogate(rest[cut - 1])) cut--
                 pieces += rest.substring(0, cut)
                 rest = rest.substring(cut).trimStart()
             }
             pieces += rest
             val translatedPieces = pieces.map { piece ->
-                translate(context, "", piece)?.summary ?: piece
+                val budget = deadline - monotonicFeedMillis()
+                val translated = if (budget > 0) withTimeoutOrNull(budget) {
+                    translate(context, "", piece)?.summary
+                } else null
+                if (translated == null) partial = true
+                else if (translated != piece) changed = true
+                translated ?: piece
             }
-            val joined = translatedPieces.joinToString(" ")
-            if (joined != paragraph) changed = true
-            out += joined
+            out += translatedPieces.joinToString(" ")
         }
-        // The work cap must never discard the unread remainder of an article.
-        out += paragraphs.drop(80)
-        return if (changed) out.joinToString("\n\n") else null
+        return if (changed) TranslatedFeedBody(out.joinToString("\n\n"), partial) else null
     }
 
     private fun remember(key: String, value: TranslatedFeedText) {
@@ -159,18 +173,25 @@ internal object FeedTranslator {
         if (System.currentTimeMillis() < (failedUntil[language] ?: 0L)) return null
         val translator = translatorFor(language)
         try {
-            translator.downloadModelIfNeeded(
-                DownloadConditions.Builder().requireWifi().build()).awaitTask()
+            try {
+                translator.downloadModelIfNeeded(
+                    DownloadConditions.Builder().requireWifi().build()).awaitTask()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                failedUntil[language] = System.currentTimeMillis() + FailureRetryMs
+                throw failure
+            }
+            val translatedTitle = if (title.isBlank()) title else translator.translate(title).awaitTask()
+            val translatedSummary = if (summary.isBlank()) summary
+                else translator.translate(summary).awaitTask()
+            return TranslatedFeedText(translatedTitle, translatedSummary)
         } catch (cancelled: CancellationException) {
+            // Release the client when its consumer disappears. Model downloads
+            // managed by ML Kit may still finish independently.
+            synchronized(translators) { translators.remove(language)?.close() }
             throw cancelled
-        } catch (failure: Exception) {
-            failedUntil[language] = System.currentTimeMillis() + FailureRetryMs
-            throw failure
         }
-        val translatedTitle = if (title.isBlank()) title else translator.translate(title).awaitTask()
-        val translatedSummary = if (summary.isBlank()) summary
-            else translator.translate(summary).awaitTask()
-        return TranslatedFeedText(translatedTitle, translatedSummary)
     }
 
     private fun translatorFor(language: String): Translator = synchronized(translators) {
