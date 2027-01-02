@@ -330,7 +330,7 @@ internal fun downloadBytesResult(url: String, accept: String, maxBytes: Int = 5 
     val candidates = feedCandidates(target)
     var last = DownloadResult(null, FeedFailureReason.Network)
     for (candidate in candidates) {
-        if (System.currentTimeMillis() >= deadlineAt)
+        if (Thread.currentThread().isInterrupted || System.currentTimeMillis() >= deadlineAt)
             return DownloadResult(null, FeedFailureReason.Timeout)
         last = downloadOnce(candidate, accept, maxBytes, connectMs, readMs, etag, lastModified, deadlineAt)
         if (last.bytes != null || last.notModified) return last
@@ -349,7 +349,8 @@ private fun downloadOnce(start: String, accept: String, maxBytes: Int,
     var current = start
     repeat(6) {
         val remaining = deadlineAt - System.currentTimeMillis()
-        if (remaining <= 0) return DownloadResult(null, FeedFailureReason.Timeout)
+        if (Thread.currentThread().isInterrupted || remaining <= 0)
+            return DownloadResult(null, FeedFailureReason.Timeout)
         val connection = runCatching { URL(current).openConnection() as HttpURLConnection }.getOrNull()
             ?: return DownloadResult(null, FeedFailureReason.Network)
         try {
@@ -377,7 +378,9 @@ private fun downloadOnce(start: String, accept: String, maxBytes: Int,
                 val location = connection.getHeaderField("Location")?.trim().orEmpty()
                 val next = runCatching { URL(URL(current), location).toString() }.getOrNull()
                     ?.let { webLink(it) }
-                if (next == null || next == current) return DownloadResult(null, FeedFailureReason.Http, code)
+                if (next == null || next == current ||
+                    (current.startsWith("https://", ignoreCase = true) && next.startsWith("http://", ignoreCase = true)))
+                    return DownloadResult(null, FeedFailureReason.Http, code)
                 current = next
                 return@repeat
             }
@@ -389,7 +392,7 @@ private fun downloadOnce(start: String, accept: String, maxBytes: Int,
                 val output = java.io.ByteArrayOutputStream()
                 val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
                 while (true) {
-                    if (System.currentTimeMillis() >= deadlineAt)
+                    if (Thread.currentThread().isInterrupted || System.currentTimeMillis() >= deadlineAt)
                         return DownloadResult(null, FeedFailureReason.Timeout)
                     val count = it.read(buffer)
                     if (count < 0) break
