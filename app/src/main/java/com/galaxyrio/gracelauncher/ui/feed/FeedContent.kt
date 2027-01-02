@@ -885,10 +885,6 @@ private fun FeedContentInner(
         })
 }
 
-internal fun useAdaptiveFeedReader(availableWidthDp: Float, fontScale: Float = 1f): Boolean =
-    availableWidthDp.isFinite() && fontScale.isFinite() && fontScale > 0f &&
-        availableWidthDp >= 680f * fontScale.coerceAtLeast(1f)
-
 private fun sectionTitle(section: FeedSection): Int = when (section) {
     FeedSection.News -> R.string.feed_news
     FeedSection.Discover -> R.string.feed_discover
