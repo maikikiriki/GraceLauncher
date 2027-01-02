@@ -115,6 +115,7 @@ internal fun FeedSettings(uiState: LauncherUiState, actions: LauncherActions, ba
                     actions.updateFeed { copy(adaptiveReader = value) }
                 }
             }
+            item { FeedModelSettings() }
             item { SettingsHeading(stringResource(R.string.feed_icons_position)) }
             item { FeedIconsPreview(feed) }
             item {
