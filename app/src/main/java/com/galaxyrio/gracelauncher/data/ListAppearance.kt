@@ -101,6 +101,8 @@ data class ListAppearance(
     val rightScreen: RightScreen = RightScreen.Widget,
     /** Vista Launcher: wide landscape (open foldable) uses one full-width screen instead of split panels. */
     val fullWidthLandscape: Boolean = true,
+    val showPageIndicator: Boolean = false,
+    val pageIndicatorHaptics: Boolean = false,
 ) {
     val appNameText = ListTextAppearance(fontId, fontSize, fontColor)
     val effectiveHomeFontSize: Int get() = homeFontSize ?: fontSize
@@ -145,6 +147,8 @@ data class ListAppearance(
         put("dualColumnHome", safe.dualColumnHome)
         put("rightScreen", safe.rightScreen.name)
         put("fullWidthLandscape", safe.fullWidthLandscape)
+        put("showPageIndicator", safe.showPageIndicator)
+        put("pageIndicatorHaptics", safe.pageIndicatorHaptics)
         put("symbolHorizontalOffset", safe.symbolHorizontalOffset)
         put("hideSymbol", safe.hideSymbol)
         put("symbolText", safe.symbolText.json())
@@ -182,6 +186,8 @@ data class ListAppearance(
                 dualColumnHome = value.optBoolean("dualColumnHome", true),
                 rightScreen = RightScreen.entries.firstOrNull { it.name == value.optString("rightScreen") } ?: RightScreen.Widget,
                 fullWidthLandscape = value.optBoolean("fullWidthLandscape", true),
+                showPageIndicator = value.optBoolean("showPageIndicator", false),
+                pageIndicatorHaptics = value.optBoolean("pageIndicatorHaptics", false),
                 symbolHorizontalOffset = value.optInt("symbolHorizontalOffset", 0),
                 hideSymbol = value.optBoolean("hideSymbol", false),
                 // Older lists used the name's font and color for section symbols and notification previews.
