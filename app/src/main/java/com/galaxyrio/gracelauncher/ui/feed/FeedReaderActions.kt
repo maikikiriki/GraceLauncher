@@ -71,6 +71,7 @@ internal fun ReaderBottomBar(
             Toast.makeText(context, if (written) exportSuccess else exportError, Toast.LENGTH_SHORT).show()
         }
     }
+    var podcastOpen by remember(article.id) { mutableStateOf(false) }
     var summary by remember(article.id) { mutableStateOf<FeedSummary?>(null) }
     var summarizing by remember(article.id) { mutableStateOf(false) }
     var speaking by remember(article.id) { mutableStateOf(false) }
@@ -140,6 +141,8 @@ internal fun ReaderBottomBar(
                 .padding(horizontal = 4.dp, vertical = 6.dp)
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)),
                 horizontalArrangement = Arrangement.SpaceEvenly) {
+                if (article.audioUrl.isNotBlank()) ReaderBarButton(R.drawable.ms_schedule, R.string.vista_podcast_title,
+                    "feed_bar_podcast") { stopSpeech(); summaryJob?.cancel(); podcastOpen = true }
                 if (onRelated != null) ReaderBarButton(R.drawable.ms_search, R.string.vista_feed_related,
                     "feed_bar_related") { onRelated() }
                 ReaderBarButton(R.drawable.ms_edit, R.string.vista_feed_export, "feed_bar_export") {
@@ -224,6 +227,7 @@ internal fun ReaderBottomBar(
             }
         }
     }
+    if (podcastOpen) FeedPodcastDialog(article) { podcastOpen = false }
     if (summarizing) AlertDialog(onDismissRequest = { summaryJob?.cancel() },
         title = { Text(stringResource(R.string.feed_summarize)) },
         text = { LinearProgressIndicator(Modifier.fillMaxWidth()) },
