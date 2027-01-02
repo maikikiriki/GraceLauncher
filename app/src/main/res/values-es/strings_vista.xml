@@ -13,6 +13,8 @@
     <string name="feed_show_original">Ver original</string>
     <string name="feed_show_translated">Ver traducción</string>
     <string name="feed_translated_badge">Traducido en el móvil</string>
+    <string name="feed_translation_partial">Traducción parcial · Resto del texto en el idioma original</string>
+    <string name="feed_request_full_text">Cargar artículo completo</string>
     <string name="feed_power_save">Ahorro extremo</string>
     <string name="feed_power_save_hint">Sin traducción en nube, sin imágenes, solo actualización manual</string>
     <string name="feed_per_source_limit">Máx. artículos por fuente en Todos: %1$d</string>
