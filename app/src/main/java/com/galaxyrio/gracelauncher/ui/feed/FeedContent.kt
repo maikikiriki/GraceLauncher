@@ -1035,7 +1035,7 @@ private fun StateBadges(state: FeedArticleState) {
 private fun FeedListRow(article: FeedArticle, settings: FeedScreenSettings,
     state: FeedArticleState, interactive: Boolean, onOpen: () -> Unit,
     onUpdateFeed: FeedUpdate, menu: @Composable () -> Unit,
-    onLongPress: () -> Unit = {}, onRead: ((FeedArticle, Rect) -> Unit)? = null) {
+    onRead: ((FeedArticle, Rect) -> Unit)? = null, onLongPress: () -> Unit = {}) {
     val shown = rememberTranslated(article, settings, active = interactive)
     val context = LocalContext.current
     var bounds by remember { mutableStateOf(Rect.Zero) }
@@ -1104,7 +1104,7 @@ private fun FeedListRow(article: FeedArticle, settings: FeedScreenSettings,
 private fun FeedMagazineCard(article: FeedArticle, settings: FeedScreenSettings,
     state: FeedArticleState, interactive: Boolean, onOpen: () -> Unit,
     onUpdateFeed: FeedUpdate, menu: @Composable () -> Unit,
-    onLongPress: () -> Unit = {}, onRead: ((FeedArticle, Rect) -> Unit)? = null) {
+    onRead: ((FeedArticle, Rect) -> Unit)? = null, onLongPress: () -> Unit = {}) {
     val shown = rememberTranslated(article, settings, active = interactive)
     val context = LocalContext.current
     var bounds by remember { mutableStateOf(Rect.Zero) }
@@ -1363,7 +1363,7 @@ internal fun FeedImage(article: FeedArticle, modifier: Modifier, active: Boolean
 internal fun FeedCard(article: FeedArticle, settings: FeedScreenSettings, interactive: Boolean = true,
     index: Int = 0, count: Int = 1, state: FeedArticleState = FeedArticleState(),
     onOpen: () -> Unit = {}, onUpdateFeed: FeedUpdate = {},
-    onLongPress: () -> Unit = {}, onRead: ((FeedArticle, Rect) -> Unit)? = null) {
+    onRead: ((FeedArticle, Rect) -> Unit)? = null, onLongPress: () -> Unit = {}) {
     val context = LocalContext.current
     val colors = MaterialTheme.colorScheme
     val shownArticle = rememberTranslated(article, settings, active = interactive)
