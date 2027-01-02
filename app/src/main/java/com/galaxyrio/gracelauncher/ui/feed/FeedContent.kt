@@ -97,6 +97,7 @@ private val readerArticleSaver = Saver<FeedArticle?, Bundle>(
             putString("imageUrl", it.imageUrl.take(4096))
             putString("iconUrl", it.iconUrl.take(4096))
             putString("sourceUrl", it.sourceUrl.take(4096))
+            putString("audioUrl", it.audioUrl.take(4096))
         }
     } },
     restore = { bundle ->
@@ -105,7 +106,7 @@ private val readerArticleSaver = Saver<FeedArticle?, Bundle>(
             published = bundle.getLong("published"), link = bundle.getString("link").orEmpty(),
             icon = bundle.getBoolean("icon"), image = bundle.getBoolean("image"),
             imageUrl = bundle.getString("imageUrl").orEmpty(), iconUrl = bundle.getString("iconUrl").orEmpty(),
-            sourceUrl = bundle.getString("sourceUrl").orEmpty())
+            sourceUrl = bundle.getString("sourceUrl").orEmpty(), audioUrl = bundle.getString("audioUrl").orEmpty())
     },
 )
 
