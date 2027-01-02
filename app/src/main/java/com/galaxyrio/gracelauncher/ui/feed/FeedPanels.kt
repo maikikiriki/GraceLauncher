@@ -21,6 +21,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -34,7 +37,7 @@ import kotlinx.coroutines.withContext
 
 /** Local sections of the Inoreader-style feed; no account sections exist. */
 internal enum class FeedSection {
-    News, Discover, Later, Annotations, History, Saved, Tags,
+    News, Discover, Later, Annotations, History, Saved, Starred, Tags,
     Rules, Focuses, Config, EditFeeds, Properties,
 }
 
@@ -107,6 +110,11 @@ internal fun FeedDrawer(
                     section == FeedSection.Saved, indent = true,
                     counter = library.states.values.count { it.savedPage }
                         .takeIf { settings.showCounters && it > 0 }) { onSection(FeedSection.Saved) }
+                DrawerRow(R.drawable.ms_star, stringResource(R.string.vista_feed_starred_articles),
+                    section == FeedSection.Starred, indent = true,
+                    counter = library.states.values.count { it.starred }.takeIf { settings.showCounters && it > 0 }) {
+                    onSection(FeedSection.Starred)
+                }
                 DrawerRow(R.drawable.ms_label, stringResource(R.string.feed_tags),
                     section == FeedSection.Tags, indent = true,
                     counter = library.allTags.size.takeIf { settings.showCounters && it > 0 }) {
@@ -821,6 +829,10 @@ internal fun EditFeedsPanel(settings: FeedScreenSettings, onUpdateFeed: FeedUpda
             color = MaterialTheme.colorScheme.onSurfaceVariant)
         settings.sources.forEachIndexed { index, source ->
             key(source.url) {
+            val contextMoveUp = stringResource(R.string.vista_feed_move_up)
+            val contextMoveDown = stringResource(R.string.vista_feed_move_down)
+            val dragStep = with(LocalDensity.current) { 100.dp.toPx() }
+            var dragDistance by remember { mutableFloatStateOf(0f) }
             fun move(steps: Int) = onUpdateFeed {
                 val current = sources.indexOfFirst { it.url == source.url }
                 if (current < 0) this else {
@@ -834,8 +846,19 @@ internal fun EditFeedsPanel(settings: FeedScreenSettings, onUpdateFeed: FeedUpda
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
                 modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp)) {
-                    Text(source.name, style = MaterialTheme.typography.bodyLarge,
-                        maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(source.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge,
+                            maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Icon(painterResource(R.drawable.ms_drag_indicator),
+                            stringResource(R.string.vista_feed_drag_source),
+                            Modifier.size(48.dp).padding(10.dp).draggable(Orientation.Vertical,
+                                state = rememberDraggableState { dragDistance += it },
+                                onDragStarted = { dragDistance = 0f }, onDragStopped = {
+                                    val steps = kotlin.math.round(dragDistance / dragStep).toInt()
+                                    dragDistance = 0f
+                                    if (steps != 0) move(steps)
+                                }))
+                    }
                     Text(source.category.ifBlank { source.url },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
