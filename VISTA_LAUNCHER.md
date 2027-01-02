@@ -590,3 +590,27 @@ Límites honestos: sin compilación local ni CI en esta pasada (por
 instrucción, no se lanzó APK); revisión por patrón de imports, llaves y
 strings ES/EN. La primera compilación real es la CI al pedir la APK, y
 el tacto de asas/píldora hay que probarlo en el Fold.
+
+
+## Bloque de estabilización ChatGPT — 2027-01-02 (pendiente de compilación)
+
+Base: 0087133, CI #24. Se acumulan cambios en `maiki/optimizacion-bateria`, sin fusionar PR #2 y sin lanzar Actions. No se modifican firma, applicationId, versionName, workflow ni datos del usuario. Estos cambios son de código fuente, no resultados medidos en el Fold.
+
+| Punto | Estado en fuente |
+|---|---|
+| 60 | Dedupe de imágenes por URL/tamaño/tipo, contador de consumidores, máximo dos cargas simultáneas, cancelación al perder el último consumidor y timeouts menores. La interrupción de HttpURLConnection no garantiza cancelación instantánea de toda I/O nativa. |
+| 61 | La caché conserva la última respuesta válida de fuentes fallidas durante refrescos parciales; las fuentes eliminadas se purgan tras una actualización válida. |
+| 62 | Feed en RESUMED, precarga con visibilidad y presupuesto de 20 s, lecturas interrumpibles y timeouts menores; sigue pendiente el cliente HTTP con cancelación real y presupuesto global que conserve resultados parciales. |
+| 63 y 71 | URI de IA validada, HTTP solo IP privada literal/loopback, sin redirecciones automáticas, límite de respuesta de 1 MiB, cabeceras nativas Anthropic solo a su host exacto. HTTP local sigue sin cifrar: preferir HTTPS. |
+| 64 | Shizuku limita ejecución a 15 s, descarta salida y termina el proceso en caso de bloqueo. Probar en Fold. |
+| 65 y 66 | No se omiten los párrafos posteriores al límite de 80; se conservan en original. Una cancelación no activa el backoff de descarga ML Kit. La UI de traducción parcial y cancelación de tareas internas de ML Kit siguen pendientes. |
+| 67 | Motor de intervalos de widgets limitado a copias interactivas y en viewport; sin bucle si ninguna visible tiene intervalo. Los proveedores externos mantienen su autonomía. |
+| 68 | Migración caché SQLite 2→3 (URL de suscripción independiente de nombre, estado de refresco); conserva hasta 50 artículos por fuente y evita reescribir filas de 304/errores ya cacheadas. Se conserva temporalmente el máximo de 100 artículos en el índice UI; paginación y equidad de fuentes pendientes. |
+| 69 | Identidad única para filas del Feed incluso si se desactiva dedupe; marcado al desplazar según claves de filas y orden visible agrupado, no según offsets de cabeceras. |
+| 70 | Las lecturas meteorológicas se difieren al primer plano y se cancela la tarea activa al salir. |
+| 72 | Rechazo explícito previo de DOCTYPE, defensa de resolución de entidades, procesamiento seguro cuando disponible y comprobación del DOM. |
+| 73 | Enlaces relativos resueltos; GUID/ID nativos para artículos sin enlace, conservando identidad por enlace de los artículos existentes. Soporte completo de xml:base y casos raros pendiente. |
+
+Pruebas añadidas (todavía no ejecutadas en CI): VoiceActionsTest para endpoints privados y malformados; BuiltInFeedParserTest para enlaces relativos, GUID y DTD UTF-16; FeedCacheMigrationTest instrumentado para migración v2, nombres repetidos, preservación de fuentes y eliminación. La CI #24 corresponde a la base, no a estos cambios.
+
+Antes de la próxima APK: revisar todo el diff, ejecutar tests y compilación cuando Maik lo autorice, subir versionCode sin variar versión visible, comprobar que la migración no pierde estados y efectuar pruebas instrumentadas y BBS en el Fold. No eliminar artefactos ni publicar una APK sin verificar. La siguiente fase (75–122 y parciales anteriores) permanece pendiente.
