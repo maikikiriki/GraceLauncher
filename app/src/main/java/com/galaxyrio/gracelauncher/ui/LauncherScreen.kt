@@ -976,7 +976,8 @@ internal fun LauncherScreen(
     var lastHapticPage by remember { mutableStateOf(settledPage) }
     LaunchedEffect(settledPage) {
         if (lastHapticPage != settledPage && uiState.settings.listAppearance.pageIndicatorHaptics &&
-            uiState.settings.allowHapticFeedback && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+            uiState.settings.allowHapticFeedback && !editingHeight && !editingWidgetScreen &&
+            !editingHomeContent && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
             haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
         }
         lastHapticPage = settledPage
@@ -1748,9 +1749,11 @@ internal fun LauncherScreen(
             autoHide = if (listVisible) !alphabet.showInAppList else !showHomeAlphabet || homePager.currentPage != homeIndex,
         )
         if (uiState.settings.listAppearance.showPageIndicator && pagingEnabled &&
-            !homePager.isScrollInProgress && !listVisible) {
+            !homePager.isScrollInProgress) {
             VistaPageIndicator(pages, settledPage,
-                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = bottomInset + 4.dp),
+                modifier = Modifier.align(Alignment.BottomCenter)
+                    .offset(x = if (appsOnRight) -halfWidth / 2 else 0.dp)
+                    .padding(bottom = bottomInset + 4.dp),
                 onSelect = { page -> if (page != settledPage) requestedPage = page })
         }
         // Vista button visibility is per page (home only by default). Split
