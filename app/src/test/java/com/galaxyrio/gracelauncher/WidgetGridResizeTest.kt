@@ -1,5 +1,6 @@
 package com.galaxyrio.gracelauncher
 
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.ui.geometry.Offset
 import com.galaxyrio.gracelauncher.data.WidgetGridCell
 import com.galaxyrio.gracelauncher.data.WidgetGridSize
