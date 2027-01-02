@@ -153,7 +153,7 @@ private fun FeedContentInner(
         if (!settings.enabled || editingLayout) return@produceState
         if (value == null) context.cachedFeed()?.let { value = Index(it.articles, it.updated) }
         if (!enabled) return@produceState
-        owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+        owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             if (settings.sources.isEmpty()) {
                 if (value?.articles?.isNotEmpty() == true) context.refreshBuiltInFeed(emptyList())
                 value = Index(emptyList(), 0L)
@@ -180,7 +180,6 @@ private fun FeedContentInner(
                 return@repeatOnLifecycle
             }
             handledRetry = retry
-            firstLoadDone.value = true
             refreshing = true
             // The pull indicator must always stop: a hung source, a thrown
             // error or leaving the page can no longer leave it spinning.
@@ -196,6 +195,7 @@ private fun FeedContentInner(
             } finally {
                 refreshing = false
             }
+            firstLoadDone.value = true
             if (fresh == null) {
                 value = Index(value?.articles?.takeIf { it.isNotEmpty() },
                     value?.updated ?: 0L, failed = true,
@@ -309,10 +309,14 @@ private fun FeedContentInner(
         change: (FeedArticleState) -> FeedArticleState) =
         changeLibrary(message) { it.withState(article, change) }
     // Preload full text of the first unread articles when asked to.
-    LaunchedEffect(settings.preloadFullText, visibleArticles.map { it.libraryKey() }) {
-        if (settings.preloadFullText && enabled) {
-            visibleArticles.filter { !library.stateOf(it).read }.take(8)
-                .forEach { context.fullArticleText(it) }
+    LaunchedEffect(enabled, owner, settings.preloadFullText, settings.powerSave,
+        visibleArticles.map { it.libraryKey() }) {
+        if (!settings.preloadFullText || !enabled || settings.powerSave) return@LaunchedEffect
+        owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            withTimeoutOrNull(20_000L) {
+                visibleArticles.filter { !library.stateOf(it).read }.take(8)
+                    .forEach { context.fullArticleText(it) }
+            }
         }
     }
     val listState = rememberLazyListState()
