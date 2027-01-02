@@ -66,4 +66,8 @@
     <string name="vista_health_share">Compartir informe local</string>
     <string name="vista_health_explanation">Solo muestras puntuales: sin monitorización en segundo plano. La batería y la temperatura corresponden al dispositivo, no solo a Vista. La CPU se mide entre dos muestras; no equivale al consumo de batería.</string>
     <string name="vista_health_error">No se pudieron obtener los datos de diagnóstico</string>
+    <string name="feed_adaptive_reader">Lector adaptable de dos paneles</string>
+    <string name="feed_adaptive_reader_hint">Mantiene la lista y el artículo uno al lado del otro cuando hay espacio suficiente.</string>
+    <string name="feed_select_article">Selecciona un artículo para leerlo aquí</string>
+    <string name="feed_selected_article">Artículo seleccionado</string>
 </resources>
