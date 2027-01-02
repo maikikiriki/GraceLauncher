@@ -375,6 +375,7 @@ private fun downloadOnce(start: String, accept: String, maxBytes: Int,
         val connection = runCatching { URL(current).openConnection() as HttpURLConnection }.getOrNull()
             ?: return DownloadResult(null, FeedFailureReason.Network)
         try {
+            ForegroundNetwork.attach(connection)
             connection.connectTimeout = minOf(connectMs.toLong(), remaining).toInt().coerceAtLeast(1)
             connection.readTimeout = minOf(readMs.toLong(), remaining).toInt().coerceAtLeast(1)
             connection.instanceFollowRedirects = false
@@ -425,6 +426,8 @@ private fun downloadOnce(start: String, accept: String, maxBytes: Int,
                     etag = connection.getHeaderField("ETag")?.trim().orEmpty().take(512),
                     lastModified = connection.getHeaderField("Last-Modified")?.trim().orEmpty().take(128))
             }
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
         } catch (e: java.net.SocketTimeoutException) {
             return DownloadResult(null, FeedFailureReason.Timeout)
         } catch (e: Exception) {
@@ -433,6 +436,7 @@ private fun downloadOnce(start: String, accept: String, maxBytes: Int,
             return DownloadResult(null,
                 if (cleartext) FeedFailureReason.Cleartext else FeedFailureReason.Network)
         } finally {
+            ForegroundNetwork.detach(connection)
             connection.disconnect()
         }
     }
