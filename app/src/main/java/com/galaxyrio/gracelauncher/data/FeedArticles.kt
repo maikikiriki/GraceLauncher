@@ -96,7 +96,8 @@ internal class FeedRefreshStateStore(context: Context) {
                 root.optJSONObject("lastAttempted")?.let { json ->
                     json.keys().forEach { url -> lastAttempted[url] = json.optLong(url) }
                 }
-                root.optJSONObject("validators")?.let { json ->
+                // Schema 4 adds episode attachments; old 304 snapshots lack them.
+                if (root.optInt("parserRevision") == 4) root.optJSONObject("validators")?.let { json ->
                     json.keys().forEach { url ->
                         val value = json.optJSONObject(url) ?: return@forEach
                         validators[url] = FeedValidators(
@@ -111,6 +112,7 @@ internal class FeedRefreshStateStore(context: Context) {
         runCatching {
             file.parentFile?.mkdirs()
             file.writeText(JSONObject()
+                .put("parserRevision", 4)
                 .put("lastFailureAt", lastFailureAt)
                 .put("repairs", JSONObject().apply {
                     repairs.entries.sortedByDescending { it.value }.take(200)
