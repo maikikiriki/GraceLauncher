@@ -20,6 +20,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
@@ -52,6 +53,17 @@ internal data class HostedWidget(
 @Stable
 internal class WidgetHostState(val host: HomeWidgetHost) {
     var revision by mutableIntStateOf(0)
+    private val visibleCopies = mutableStateMapOf<Int, Int>()
+    val visibleWidgetIds: List<Int> get() = visibleCopies.keys.sorted()
+
+    fun registerVisible(id: Int) {
+        if (id > 0) visibleCopies[id] = (visibleCopies[id] ?: 0) + 1
+    }
+
+    fun unregisterVisible(id: Int) {
+        val remaining = (visibleCopies[id] ?: return) - 1
+        if (remaining > 0) visibleCopies[id] = remaining else visibleCopies.remove(id)
+    }
 }
 
 internal val LocalWidgetHost = staticCompositionLocalOf<WidgetHostState?> { null }
@@ -121,8 +133,16 @@ internal fun HomeWidget(
     val latestDragEnd by rememberUpdatedState(onDragEnd)
     var size by remember { mutableStateOf(IntSize.Zero) }
     var coordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    var inViewport by remember { mutableStateOf(false) }
+    val hostState = LocalWidgetHost.current
     var view by remember(layout.widgetId) { mutableStateOf<HomeWidgetHostView?>(null) }
     var creationFailed by remember(layout.widgetId, widget.info) { mutableStateOf(false) }
+    val registered = enabled && !editing && !previewOnly && !creationFailed &&
+        widget.info != null && view != null && inViewport
+    DisposableEffect(hostState, layout.widgetId, registered) {
+        if (registered) hostState?.registerVisible(layout.widgetId)
+        onDispose { if (registered) hostState?.unregisterVisible(layout.widgetId) }
+    }
     val scale = contentScale.coerceIn(.5f, 1.5f)
     // The slot never changes size. Measure RemoteViews in inverse-scaled space,
     // then scale its entire contents (including touch coordinates) into that slot.
@@ -136,7 +156,10 @@ internal fun HomeWidget(
                 scaleX = scale; scaleY = scale; transformOrigin = TransformOrigin(0f, 0f)
             }
         }
-    }.onGloballyPositioned { coordinates = it }
+    }.onGloballyPositioned {
+        coordinates = it
+        inViewport = it.isAttached && it.boundsInWindow().let { bounds -> bounds.width > 0f && bounds.height > 0f }
+    }
     if (widget.info == null || creationFailed) {
         // A failed RemoteViews must still finish/cancel its grid drag. Other surfaces
         // retain their existing tap/hold menu rather than entering a drag without UP.
