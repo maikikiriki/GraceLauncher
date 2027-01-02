@@ -108,6 +108,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -776,7 +777,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         profileRefreshPending = true
         if (profileRefreshJob?.isActive == true) return
         profileRefreshJob = viewModelScope.launch {
-            while (profileRefreshPending) {
+            while (foreground && profileRefreshPending) {
                 profileRefreshPending = false
                 try {
                     restoreStartupPreview()
@@ -854,7 +855,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         val favorites = favoritesStore.savedFavorites().orEmpty().toSet()
         val priority = favorites + _uiState.value.folders.filter { it.key in favorites }.flatMap { it.appKeys }
         suspend fun publish(entries: List<LauncherApp>) = withContext(Dispatchers.Main.immediate) {
-            if (repositoryRevision == appRepository.revision.value && key == startupCacheKey() &&
+            if (foreground && repositoryRevision == appRepository.revision.value && key == startupCacheKey() &&
                 entryKeys == previewEntryKeys()) publishPreview(entries)
         }
         try {
@@ -879,7 +880,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     }
 
     private fun refreshIconPackChoices() {
-        if (iconPackDiscoveryJob?.isActive == true) return
+        if (!foreground || iconPackDiscoveryJob?.isActive == true) return
         iconPackDiscoveryJob = viewModelScope.launch {
             _uiState.update { it.copy(isLoadingIconPacks = true) }
             try {
@@ -900,8 +901,8 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         appLoadJob = viewModelScope.launch {
             // Resumes share this job. A change during IO queues one pass for the latest inputs.
             while (true) {
-                // A pass already running finishes; no new pass starts in the
-                // background. The pending revision rebuilds on resume.
+                // No new pass starts in background; pause cancels this job.
+                // The pending revision rebuilds on resume.
                 if (!foreground) { catalogDirty = true; break }
                 val request = catalogRefresh.start(catalogInputs()) ?: break
                 val iconSettings = _uiState.value.settings
@@ -949,6 +950,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                         val preview = mutableListOf<LauncherApp>()
                         val ordered = personal.sortedBy { it.key !in favorites }
                         for ((index, app) in ordered.withIndex()) {
+                            kotlinx.coroutines.currentCoroutineContext().ensureActive()
                             preview += decorate(app)
                             if (index == ordered.lastIndex || (app.key in favorites && ordered.getOrNull(index + 1)?.key !in favorites)) {
                                 withContext(Dispatchers.Main.immediate) {
@@ -972,7 +974,10 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                         decorate(current.asApp(owner))
                     }
                     val shown = snapshot.shortcuts.filter { it.showInAppList }.map { it.itemKey }.toSet()
-                    val displayedApps = (apps.map { decorate(it) } + shortcuts.filter { it.key in shown })
+                    val displayedApps = (apps.map {
+                        kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                        decorate(it)
+                    } + shortcuts.filter { it.key in shown })
                         .sortedWith(LauncherAppOrder)
                     // Keep this virtual folder out of the editable folder table, but
                     // render its saved icon through the same item-icon pipeline.
@@ -1190,6 +1195,26 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     fun setCalendarForeground(active: Boolean) {
         foreground = active
+        if (!active) {
+            // Cancel optional catalogue work, not writes initiated by the user.
+            // A cancelled revision stays pending and is rebuilt on resume.
+            if (appLoadJob?.isActive == true || profileRefreshJob?.isActive == true ||
+                privateAppLoadJob?.isActive == true) catalogDirty = true
+            catalogDebounceJob?.cancel()
+            appLoadJob?.cancel()
+            appLoadJob = null
+            profileRefreshJob?.cancel()
+            profileRefreshJob = null
+            profileRefreshPending = false
+            privateAppLoadJob?.cancel()
+            privateAppLoadJob = null
+            iconPackDiscoveryJob?.cancel()
+            iconPackDiscoveryJob = null
+            _uiState.update { state ->
+                if (!state.isLoadingApps && !state.privateAppsLoading && !state.isLoadingIconPacks) state
+                else state.copy(isLoadingApps = false, privateAppsLoading = false, isLoadingIconPacks = false)
+            }
+        }
         if (!active && weatherLoadJob?.isActive == true) {
             weatherLoadJob?.cancel()
             lastWeatherRequest = null
