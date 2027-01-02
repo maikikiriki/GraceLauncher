@@ -159,7 +159,7 @@ internal fun ReaderPreview(article: FeedArticle, settings: FeedScreenSettings) {
             if (FeedText.ReaderTitle !in settings.hidden)
                 Text(article.title, style = settings.style(FeedText.ReaderTitle, FontWeight.Bold, 1.25f))
             BodyParagraph(article.summary, settings)
-            if (settings.readerImages) FeedImage(article,
+            if (settings.readerImages && !settings.powerSave && !settings.noImages) FeedImage(article,
                 Modifier.fillMaxWidth()
                     .height(100.dp).clip(RoundedCornerShape(16.dp)), active = true, full = true)
         }
@@ -382,7 +382,7 @@ private fun ArticleBody(article: FeedArticle, settings: FeedScreenSettings, scro
         // Keep offsets across blank lines and CRLFs so links in later paragraphs still align.
         Regex("[^\r\n]+").findAll(shownBody.orEmpty()).filter { it.value.isNotBlank() }.map { it.range }.toList()
     }
-    val inline = if (settings.readerImages && article.sampleBody == null) {
+    val inline = if (settings.readerImages && !settings.powerSave && !settings.noImages && article.sampleBody == null) {
         article.inlineImages ?: remember(context, article.id) { context.inlineImages(article) }
             .collectAsStateWithLifecycle(emptyList()).value
     } else emptyList()
@@ -462,7 +462,7 @@ private fun ArticleBody(article: FeedArticle, settings: FeedScreenSettings, scro
                     .clip(RoundedCornerShape(20.dp)).testTag("feed_picture:$id"), active = true, full = true, inlineId = id)
             }
         }
-        if (settings.readerImages && !settings.noImages && article.image) picture(null)
+        if (settings.readerImages && !settings.noImages && !settings.powerSave && article.image) picture(null)
         if (body == null) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
         var next = 0
         fun textUntil(end: Int) {
