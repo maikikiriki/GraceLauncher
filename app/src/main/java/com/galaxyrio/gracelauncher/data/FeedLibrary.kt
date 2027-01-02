@@ -49,18 +49,19 @@ data class SavedFeedArticle(
     val iconUrl: String = "",
     val sourceUrl: String = "",
     val articleId: Long? = null,
+    val audioUrl: String = "",
 ) {
     fun toArticle(): FeedArticle = FeedArticle(
         id = articleId ?: key.removePrefix("id:").toLongOrNull() ?: key.hashCode().toLong(), source = source, title = title, summary = summary,
         published = published, link = link, icon = iconUrl.isNotEmpty(),
-        image = imageUrl.isNotEmpty(), imageUrl = imageUrl, iconUrl = iconUrl, sourceUrl = sourceUrl,
+        image = imageUrl.isNotEmpty(), imageUrl = imageUrl, iconUrl = iconUrl, sourceUrl = sourceUrl, audioUrl = audioUrl,
     )
 }
 
 internal fun FeedArticle.snapshot(): SavedFeedArticle = SavedFeedArticle(
     key = libraryKey(), source = source.take(256), title = title.take(1024),
     summary = summary.take(1024), published = published, link = link.take(2048),
-    imageUrl = imageUrl.take(2048), iconUrl = iconUrl.take(2048), sourceUrl = sourceUrl.take(4096), articleId = id,
+    imageUrl = imageUrl.take(2048), iconUrl = iconUrl.take(2048), sourceUrl = sourceUrl.take(4096), articleId = id, audioUrl = audioUrl.take(4096),
 )
 
 enum class FeedRuleAction { Tag, MarkRead, Star, Hide, Notify }
@@ -167,6 +168,7 @@ data class FeedLibraryState(
                 put("summary", item.summary); put("published", item.published)
                 put("link", item.link); put("imageUrl", item.imageUrl); put("iconUrl", item.iconUrl)
                 put("sourceUrl", item.sourceUrl); item.articleId?.let { put("articleId", it) }
+                put("audioUrl", item.audioUrl)
             }) }
         })
         put("rules", JSONArray().apply {
@@ -216,6 +218,8 @@ data class FeedLibraryState(
                             iconUrl = item.optString("iconUrl").take(2048),
                             sourceUrl = item.optString("sourceUrl").take(4096),
                             articleId = if (item.has("articleId")) item.optLong("articleId") else null,
+                            audioUrl = safeFeedWebLink(item.optString("audioUrl").take(4096))
+                                ?.takeIf { it.startsWith("https://", true) }.orEmpty(),
                         ))
                     }
                 }
