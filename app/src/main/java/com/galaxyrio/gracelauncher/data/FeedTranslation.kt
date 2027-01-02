@@ -48,8 +48,8 @@ private suspend fun <T> Task<T>.awaitTask(): T = suspendCancellableCoroutine { c
  * the article text never leaves the phone. Only the per-language model
  * (about 30 MB each) is downloaded, once, and only over Wi-Fi; after that
  * translation works offline. Results are cached per article on disk (no
- * backup) so scrolling or reopening never retranslates, and at most two
- * translation runs at a time to stay light on battery.
+ * backup) so scrolling or reopening never retranslates, and at most one
+ * translation run at a time to stay light on battery.
  */
 internal object FeedTranslator {
     private const val MaxMemoryEntries = 200
@@ -124,6 +124,8 @@ internal object FeedTranslator {
             if (joined != paragraph) changed = true
             out += joined
         }
+        // The work cap must never discard the unread remainder of an article.
+        out += paragraphs.drop(80)
         return if (changed) out.joinToString("\n\n") else null
     }
 
@@ -159,6 +161,8 @@ internal object FeedTranslator {
         try {
             translator.downloadModelIfNeeded(
                 DownloadConditions.Builder().requireWifi().build()).awaitTask()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (failure: Exception) {
             failedUntil[language] = System.currentTimeMillis() + FailureRetryMs
             throw failure
