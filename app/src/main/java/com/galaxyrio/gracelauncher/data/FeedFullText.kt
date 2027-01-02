@@ -6,7 +6,6 @@ import com.galaxyrio.gracelauncher.platform.voice.VoicePrefs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.runInterruptible
 import java.io.File
 import java.security.MessageDigest
 
@@ -26,7 +25,7 @@ internal suspend fun Context.fullArticleText(article: FeedArticle): String? =
         if (file.isFile && file.length() > 0) {
             return@withContext runCatching { file.readText().take(60_000) }.getOrNull()
         }
-        val bytes = runInterruptible {
+        val bytes = ForegroundNetwork.run {
             downloadBytes(link, "text/html,application/xhtml+xml", 3 * 1024 * 1024,
                 connectMs = 5_000, readMs = 8_000, deadlineMs = 20_000)
         } ?: return@withContext null
