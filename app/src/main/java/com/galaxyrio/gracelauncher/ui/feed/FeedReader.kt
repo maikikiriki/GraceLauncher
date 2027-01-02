@@ -203,7 +203,7 @@ internal class FeedReaderSession {
 @Composable
 internal fun ArticleDialog(article: FeedArticle, settings: FeedScreenSettings, origin: Rect,
     onUpdateFeed: FeedUpdate = {}, readerScroll: LazyListState? = null,
-    readerSession: FeedReaderSession? = null, onClosed: () -> Unit) {
+    readerSession: FeedReaderSession? = null, onRelated: (() -> Unit)? = null, onClosed: () -> Unit) {
     var closing by remember { mutableStateOf(false) }
     val progress = remember { Animatable(0f) }
     val colors = MaterialTheme.colorScheme
@@ -250,7 +250,7 @@ internal fun ArticleDialog(article: FeedArticle, settings: FeedScreenSettings, o
                 }.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
                     contentAlignment = Alignment.TopCenter) {
                     FeedReaderPane(article, settings, scroll, session, top, onUpdateFeed = onUpdateFeed,
-                        onClosed = { closing = true })
+                        onRelated = onRelated, onClosed = { closing = true })
                 }
             }
         }
@@ -260,7 +260,8 @@ internal fun ArticleDialog(article: FeedArticle, settings: FeedScreenSettings, o
 /** Same reader in the compact dialog and the expanded two-pane desktop. */
 @Composable
 internal fun FeedReaderPane(article: FeedArticle, settings: FeedScreenSettings, scroll: LazyListState,
-    session: FeedReaderSession, top: Dp, modifier: Modifier = Modifier, onUpdateFeed: FeedUpdate = {}, onClosed: () -> Unit) {
+    session: FeedReaderSession, top: Dp, modifier: Modifier = Modifier, onUpdateFeed: FeedUpdate = {},
+    onRelated: (() -> Unit)? = null, onClosed: () -> Unit) {
     val visible by remember(scroll) { derivedStateOf { !scroll.canScrollBackward || !scroll.lastScrolledForward } }
     var readerBody by remember(article.id) { mutableStateOf("") }
     var showTags by remember(article.id) { mutableStateOf(false) }
@@ -284,7 +285,7 @@ internal fun FeedReaderPane(article: FeedArticle, settings: FeedScreenSettings, 
                         .testTag("feed_reader_progress"))
             }
             ReaderBottomBar(article, settings.library.stateOf(article), readerBody,
-                onUpdateFeed, onTag = { showTags = true }, onAnnotate = { showAnnotate = true })
+                onUpdateFeed, onTag = { showTags = true }, onAnnotate = { showAnnotate = true }, onRelated = onRelated)
         }
         if (showTags) TagDialog(article, settings, onUpdateFeed) { showTags = false }
         if (showAnnotate) AnnotateDialog(article, settings, onUpdateFeed) { showAnnotate = false }
