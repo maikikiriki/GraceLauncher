@@ -15,13 +15,13 @@ internal data class FeedRow(val article: FeedArticle, val body: String?, val aut
 
 /** Only the last successful local snapshot. Keep articles out of backups and out of the settings export. */
 internal class FeedCache(context: Context) : SQLiteOpenHelper(
-    context, File(context.noBackupFilesDir, "feed-cache.db").absolutePath, null, 3,
+    context, File(context.noBackupFilesDir, "feed-cache.db").absolutePath, null, 4,
 ) {
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("""CREATE TABLE articles(
             _id INTEGER PRIMARY KEY, source TEXT, title TEXT, summary TEXT, published INTEGER, link TEXT,
             icon INTEGER, image INTEGER, media_version INTEGER, inline_images TEXT,
-            body TEXT, author TEXT, links TEXT, updated INTEGER, image_url TEXT, icon_url TEXT, source_url TEXT)""")
+            body TEXT, author TEXT, links TEXT, updated INTEGER, image_url TEXT, icon_url TEXT, source_url TEXT, audio_url TEXT)""")
         db.execSQL("CREATE INDEX IF NOT EXISTS articles_source_url ON articles(source_url)")
         createRefreshState(db)
     }
@@ -42,10 +42,11 @@ internal class FeedCache(context: Context) : SQLiteOpenHelper(
             db.execSQL("CREATE INDEX IF NOT EXISTS articles_source_url ON articles(source_url)")
             createRefreshState(db)
         }
+        if (oldVersion < 4) db.execSQL("ALTER TABLE articles ADD COLUMN audio_url TEXT")
     }
 
     fun index(): CachedFeed? = readableDatabase.rawQuery(
-        """SELECT _id,source,title,summary,published,link,icon,image,media_version,inline_images,updated,image_url,icon_url,source_url
+        """SELECT _id,source,title,summary,published,link,icon,image,media_version,inline_images,updated,image_url,icon_url,source_url,audio_url
             FROM articles ORDER BY published DESC,_id DESC LIMIT 100""", null,
     ).use { cursor ->
         if (!cursor.moveToFirst()) return@use null
@@ -60,7 +61,7 @@ internal class FeedCache(context: Context) : SQLiteOpenHelper(
     /** Rows of one source, for a 304 answer: the cached snapshot is the feed. */
     fun rowsForSubscription(url: String, legacyUniqueName: String? = null): List<FeedRow> = readableDatabase.rawQuery(
         """SELECT _id,source,title,summary,published,link,icon,image,media_version,inline_images,
-            image_url,icon_url,source_url,body,author,links FROM articles
+            image_url,icon_url,source_url,audio_url,body,author,links FROM articles
             WHERE source_url=? OR ((source_url IS NULL OR source_url='') AND source=?)
             ORDER BY published DESC,_id DESC LIMIT 50""", arrayOf(url, legacyUniqueName ?: ""),
     ).use { cursor ->
@@ -95,7 +96,7 @@ internal class FeedCache(context: Context) : SQLiteOpenHelper(
                     "inline_images" to article.inlineImages?.joinToString(",") { "${it.id}:${it.position}" },
                     "body" to body, "author" to author, "links" to links, "updated" to updated,
                     "image_url" to article.imageUrl, "icon_url" to article.iconUrl,
-                    "source_url" to article.sourceUrl,
+                    "source_url" to article.sourceUrl, "audio_url" to article.audioUrl,
                 ))
             }
             insertWithOnConflict("refresh_state", null, contentValuesOf("id" to 1, "updated" to updated),
@@ -130,6 +131,7 @@ internal fun Cursor.feedArticle(): FeedArticle {
         imageUrl = webLink(field("image_url")).orEmpty(),
         iconUrl = webLink(field("icon_url")).orEmpty(),
         sourceUrl = field("source_url").orEmpty(),
+        audioUrl = safeFeedWebLink(field("audio_url").orEmpty())?.takeIf { it.startsWith("https://", true) }.orEmpty(),
     )
 }
 
