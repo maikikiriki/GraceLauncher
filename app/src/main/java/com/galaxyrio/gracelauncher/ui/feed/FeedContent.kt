@@ -155,6 +155,10 @@ private fun FeedContentInner(
     var query by rememberSaveable { mutableStateOf("") }
     var favoritesOnly by rememberSaveable { mutableStateOf(false) }
     var comparisonArticle by remember { mutableStateOf<FeedArticle?>(null) }
+    LaunchedEffect(settings.sources, settings.favoriteSourceUrls) {
+        if (settings.sources.none { it.url == selectedSource }) selectedSource = null
+        if (settings.sources.none { it.url in settings.favoriteSourceUrls }) favoritesOnly = false
+    }
     var ruleInitialSource by rememberSaveable { mutableStateOf("") }
     var readerKey by rememberSaveable { mutableStateOf<String?>(null) }
     var readerSnapshot by rememberSaveable(stateSaver = readerArticleSaver) { mutableStateOf<FeedArticle?>(null) }
@@ -551,7 +555,7 @@ private fun FeedContentInner(
                 }
                 if (split) Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp),
                     horizontalArrangement = Arrangement.Center) { headerActions() }
-                if (section == FeedSection.News && settings.favoriteSourceUrls.isNotEmpty()) {
+                if (section == FeedSection.News && settings.sources.any { it.url in settings.favoriteSourceUrls }) {
                     FilterChip(selected = favoritesOnly, onClick = { favoritesOnly = !favoritesOnly; selectedSource = null },
                         label = { Text(stringResource(R.string.vista_feed_favorites)) },
                         modifier = Modifier.padding(horizontal = 16.dp).testTag("feed_favorites_only"))
