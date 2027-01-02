@@ -20,6 +20,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -229,14 +230,14 @@ private fun ReaderBarButton(icon: Int, label: Int, tag: String, selected: Boolea
     onClick: () -> Unit) {
     Column(horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier.width(56.dp)) {
-        FilledTonalIconButton(onClick = onClick, modifier = Modifier.size(44.dp).testTag(tag),
+        FilledTonalIconButton(onClick = onClick, modifier = Modifier.size(48.dp).testTag(tag),
             colors = if (selected) IconButtonDefaults.filledTonalIconButtonColors(
                 containerColor = MaterialTheme.colorScheme.primaryContainer)
                 else IconButtonDefaults.filledTonalIconButtonColors()) {
             Icon(painterResource(icon), stringResource(label), Modifier.size(22.dp))
         }
-        Text(stringResource(label), style = MaterialTheme.typography.labelSmall,
-            maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(stringResource(label), modifier = Modifier.clearAndSetSemantics {},
+            style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
